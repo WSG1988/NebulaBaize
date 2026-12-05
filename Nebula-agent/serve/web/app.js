@@ -9230,9 +9230,7 @@ function bugBoxEntries() {
 function bugBoxFindByTs(ts) {
   return bugBoxEntries().find((e) => String(e.ts) === String(ts)) || null;
 }
-function bugBoxSave(box) {
-  store.set(BUGBOX_KEY, (Array.isArray(box) ? box : []).slice(-BUGBOX_MAX));
-}
+// bugBoxSave moved to app_data.js (B-tier phase2 stage-5: the bug-box persistence Save; a sibling of the already-moved expandSetSave). COL-0-EXEC=0 -> its 6 callers (the add/drop/verify/clear/bulk handlers + bugBoxAdd) are all RUNTIME. Its body reads store + BUGBOX_KEY + BUGBOX_MAX via the SHARED classic-script global realm, resolved at CALL time -- strictly after app.js top-level initialized them. Those constants STAY in app.js (single source). Byte-identical, no param injection (shared-realm runtime-only).
 function bugCardDiagnose(e) {
   // Reflection-layer verdict reuses diagnoseStream front-end-error semantics: an off-turn
   // exception is a front-end code issue; phrased with the captured source tab.

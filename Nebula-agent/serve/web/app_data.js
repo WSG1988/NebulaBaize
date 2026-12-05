@@ -42,3 +42,12 @@ function privateGateLoad() {
 function privateGateSave() {
   store.set(PRIVATE_GATE_KEY, String(settings.privateGateSha || ""));
 }
+
+// bugBoxSave: persist the bug collection box to its own localStorage key, trimming to the newest
+// BUGBOX_MAX. The bug-box's Save is a single-store persistence leaf (a direct sibling of expandSetSave).
+// Its body reads store + BUGBOX_KEY + BUGBOX_MAX from the SHARED classic-script global realm at CALL
+// time; every call is runtime (the box add/drop/verify/clear/bulk handlers) -> TDZ-safe. Those three
+// consts STAY in app.js (single source). Byte-identical move, no param injection.
+function bugBoxSave(box) {
+  store.set(BUGBOX_KEY, (Array.isArray(box) ? box : []).slice(-BUGBOX_MAX));
+}

@@ -25,7 +25,7 @@ const CALC  = join(WEB, "app_calc.js");
 const DATA  = join(WEB, "app_data.js");
 const APPJS = join(WEB, "app.js");
 
-const MOVED = ["galleryCategory", "expandSetSave", "privateGateLoad", "privateGateSave"];
+const MOVED = ["galleryCategory", "expandSetSave", "privateGateLoad", "privateGateSave", "bugBoxSave"];
 const STAY  = ["expandSetLoad", "seedbookLoad", "seedbookSave"];
 
 let fails = 0;
@@ -97,6 +97,19 @@ const eslDecoy = appjs.replace(/(^|\n)(const|let)\s+[^\n=]*=[^\n]*expandSetLoad\
 const eslDecoyHits = eslDecoy.split("\n").some(l =>
   /^[A-Za-z]/.test(l) && /^(const|let|var)\b/.test(l) && /\bexpandSetLoad\s*\(/.test(l));
 ok(!eslDecoyHits, "L4c-DECOY indenting the expandSetLoad boot init trips the keep-boot-reached lock");
+// L4d (round task 2, 阶段一-5): bugBoxSave is the 4th moved leaf and likewise RUNTIME-ONLY -- it is never
+// called from a col-0 const/let init (all 6 calls sit inside indented event/render handlers). Mirror the L4b
+// expandSetSave proof so a future edit that boot-ifies bugBoxSave (e.g. calling it in a top-level init) trips
+// this lock instead of silently re-breaking the ~90 win.eval(app.js) boot tests.
+const bbBootLine = appjs.split("\n").some(l =>
+  /^[A-Za-z]/.test(l) && /^(const|let|var)\b/.test(l) && /\bbugBoxSave\s*\(/.test(l));
+ok(!bbBootLine, "L4d bugBoxSave is NOT called from a col-0 top-level init line (runtime-only)");
+// decoy: introduce a col-0 init that calls bugBoxSave (the boot-ify mistake) -> the lock flips red, proving
+// L4d is load-bearing on the runtime-only invariant.
+const bbDecoy = appjs + "\nconst _bb = bugBoxSave([]);\n";
+const bbDecoyBoot = bbDecoy.split("\n").some(l =>
+  /^[A-Za-z]/.test(l) && /^(const|let|var)\b/.test(l) && /\bbugBoxSave\s*\(/.test(l));
+ok(bbDecoyBoot, "L4d-DECOY adding a col-0 bugBoxSave init trips the runtime-only lock");
 
 // ---- L5 classic script ----
 ok(/<script[^>]+src=["'][^"']*app_data\.js["'][^>]*>/.test(index) &&
