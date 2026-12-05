@@ -25,7 +25,7 @@ const CALC  = join(WEB, "app_calc.js");
 const DATA  = join(WEB, "app_data.js");
 const APPJS = join(WEB, "app.js");
 
-const MOVED = ["galleryCategory", "expandSetSave"];
+const MOVED = ["galleryCategory", "expandSetSave", "privateGateLoad", "privateGateSave"];
 const STAY  = ["expandSetLoad", "seedbookLoad", "seedbookSave"];
 
 let fails = 0;
@@ -83,6 +83,20 @@ ok(!gcallBootLine, "L4 galleryCategory is NOT called from a top-level const/let 
 const esBootLine = appjs.split("\n").some(l =>
   /^[A-Za-z]/.test(l) && /^(const|let|var)\b/.test(l) && /\bexpandSetSave\s*\(/.test(l));
 ok(!esBootLine, "L4b expandSetSave is NOT called from a col-0 top-level init line (runtime-only)");
+// L4c (round task 2): expandSetLoad is DELIBERATELY boot-reached -- it IS called from a COL-0
+// `const/let ... = ...expandSetLoad(...)` top-level init in app.js. That init is exactly why it CANNOT
+// move (boot runs it before any move target loads; 'seedbookLoad is not defined' proved this shape churns
+// every win.eval(app.js) boot test). Lock that such a col-0 init STILL exists so a future opportunistic
+// extractor can't break the invariant by wrongly assuming expandSetLoad is runtime-only.
+const eslBootInits = appjs.split("\n").filter(l =>
+  /^[A-Za-z]/.test(l) && /^(const|let|var)\b/.test(l) && /\bexpandSetLoad\s*\(/.test(l));
+ok(eslBootInits.length >= 1, "L4c expandSetLoad IS still called from a col-0 const/let boot init (genuinely boot-reached, must stay)");
+// decoy: indenting those inits (the mistake a careless extractor makes assuming runtime-only) removes the
+// col-0 shape and flips the lock -> proves L4c is load-bearing on the col-0 position.
+const eslDecoy = appjs.replace(/(^|\n)(const|let)\s+[^\n=]*=[^\n]*expandSetLoad\(/g, "\n  $2 x");
+const eslDecoyHits = eslDecoy.split("\n").some(l =>
+  /^[A-Za-z]/.test(l) && /^(const|let|var)\b/.test(l) && /\bexpandSetLoad\s*\(/.test(l));
+ok(!eslDecoyHits, "L4c-DECOY indenting the expandSetLoad boot init trips the keep-boot-reached lock");
 
 // ---- L5 classic script ----
 ok(/<script[^>]+src=["'][^"']*app_data\.js["'][^>]*>/.test(index) &&

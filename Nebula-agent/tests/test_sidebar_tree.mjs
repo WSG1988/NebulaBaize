@@ -76,7 +76,7 @@ win.fetch = async (url, opts = {}) => {
 
 // i18n first so the very first render already has real labels; app.js reads window.i18n at call time.
 win.eval(fs.readFileSync(path.join(WEB, "i18n.js"), "utf8"));
-let appCode = (fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8"));
+let appCode = (fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app_data.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8"));
 appCode += `
 ;window.__api = {
   t: (k, p) => t(k, p),

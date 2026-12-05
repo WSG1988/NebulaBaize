@@ -28,3 +28,17 @@ function galleryCategory(x){ return x.category || (x.saved ? "saved" : "session"
 // a top-level Set const, which would need one). expandSetLoad (its reader) is BOOT-reached (called in
 // a col-0 const init L3394/L6702) and therefore STAYS in app.js.
 function expandSetSave(key, set){ try { localStorage.setItem(key, JSON.stringify([...set])); } catch (e) {} }
+
+// privateGateLoad/Save: hydrate/persist the private-memory gate sha (settings.privateGateSha) to/from
+// its own localStorage key. First moved leaf whose BODY references an app.js top-level const (PRIVATE_GATE_KEY)
+// + store + settings -- safe because classic scripts share ONE global realm; those names resolve at CALL time
+// and every call is runtime (loadMemoryState body / setPrivateGate handlers), strictly after app.js top-level
+// initialized them (TDZ-safe). PRIVATE_GATE_KEY STAYS in app.js (single source). Pair co-located.
+function privateGateLoad() {
+  // hydrate the in-memory gate sha from its own persisted key (boot / memory refresh).
+  const v = store.get(PRIVATE_GATE_KEY, "");
+  settings.privateGateSha = typeof v === "string" ? v : "";
+}
+function privateGateSave() {
+  store.set(PRIVATE_GATE_KEY, String(settings.privateGateSha || ""));
+}

@@ -46,10 +46,11 @@ win.fetch = async (url, opts) => {
 
 const I18N = sloppy(fs.readFileSync(path.join(WEB, "i18n.js"), "utf8"));
 const APP_UTIL = sloppy(fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8"));
+const APP_DATA = sloppy(fs.readFileSync(path.join(WEB, "app_data.js"), "utf8"));
 const APP = sloppy(fs.readFileSync(path.join(WEB, "app.js"), "utf8"));
 
 win.eval(
-  "try{\n" + I18N + "\n" + APP_UTIL + "\n" + APP + "\n"
+  "try{\n" + I18N + "\n" + APP_UTIL + "\n" + APP_DATA + "\n" + APP + "\n"
   + ";window.__api = { renderPrivateCard, privateGateLoad, privateGateSave, privateGateClosed,"
   + " setPrivateGate, setPrivateMemory, lockPrivate, unlockPrivate, privateShaReady, askConfirm,"
   + " getSettings: () => settings };\n"

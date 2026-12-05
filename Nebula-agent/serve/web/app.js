@@ -6557,14 +6557,7 @@ $("ledger-mgr-list").addEventListener("click", async (e) => {
 // cleared => plaintext shows directly. The gate sha is stored in its own localStorage key
 // (strata.privateGate), NOT inside the sampling object, so the drawer "Apply" rebuild cannot wipe it.
 const PRIVATE_GATE_KEY = "privateGate";
-function privateGateLoad() {
-  // hydrate the in-memory gate sha from its own persisted key (boot / memory refresh).
-  const v = store.get(PRIVATE_GATE_KEY, "");
-  settings.privateGateSha = typeof v === "string" ? v : "";
-}
-function privateGateSave() {
-  store.set(PRIVATE_GATE_KEY, String(settings.privateGateSha || ""));
-}
+// privateGateLoad + privateGateSave moved to app_data.js (B-tier phase2 stage-4: the private-gate persistence pair; COL-0-EXEC=0 -> their only callers are loadMemoryState's body (L5595) and the setPrivateGate event handlers (L6631/6645) = RUNTIME). Their bodies reference PRIVATE_GATE_KEY (const, STAYS in app.js) + store + settings via the SHARED classic-script global realm, resolved at CALL time -- runtime so strictly after app.js top-level initialized them (TDZ-safe: no col-0 loadMemoryState call precedes PRIVATE_GATE_KEY's def line). Loaded earlier, call sites unchanged, byte-identical.
 async function renderPrivateCard() {
   const card = document.querySelector('.mem-tabpanel[data-mem="private"]'); if (!card) return;
   card.hidden = false;
