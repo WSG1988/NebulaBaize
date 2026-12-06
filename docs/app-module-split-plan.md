@@ -34,6 +34,18 @@ i18n.js → app_utils.js → [app_calc.js] → [app_data.js] → app.js
 - **接线**：`index.html` 加载序 `i18n → app_utils → app_calc → app`（classic script 共享全局 realm，调用点不改名）。新契约门禁 `test_app_calc_contract.mjs`（加载序锁 + export set + app.js 不重定义 + 共址对 + 3 decoy 证 load-bearing）登记进 `tools/run_tests.py` SUITES。
 - **收尾硬证**：全套回归 `REGRESSION: ALL GREEN`（RC=0，含 app_calc 契约门禁）；`node --check` 过；`git numstat == --ignore-cr-at-eol` 零行尾污染。本阶段的真正价值不是减行，而是建起 `app_calc.js` 这个合法、回归全绿、可回滚的 A 档起点。
 
+## 阶段三（C 档）进度（2026-12-05→12-06，AppState 接缝 commit 48e35c3 + 三视图叶子，tag -c/-d）
+
+C 档前置闸门已建、真拆已开始，按「0 引用起步→逐个读研判→byte-identical 承载」纪律推进：
+
+- **AppState 接缝（前置，已立）**：新建 `app_core.js` 立 `window.AppState` 装配命名空间（`register` 不覆盖既有槽位 / `get` / `set` / `has` / `keys`，IIFE + `__core__` 幂等守卫防 boot harness 二次 eval 重置）。`index.html` 加载序演进为 `i18n → app_utils → app_calc → app_data → app_core → app`（全 classic script 共享同一 realm）。契约门禁 `test_app_core_contract.mjs`（加载序锁 L1 + 命名空间/装配 API 锁 L2 + app.js 不重复声明 AppState L3 + 现 0 AppState 引用/无 col-0 装配初始化 L4 + classic script L5…，各配 decoy）。接缝 commit HEAD `48e35c3` = **tag `v-baseline-2026-12-05-c`**（仅本地）。
+- **首个真拆视图叶子 `isCE`**（contenteditable 家族守卫谓词，记忆铁律「全局快捷键守卫必须认 isCE」的本体）：byte-identical 从 app.js 摘出承载于 app_core 顶层，app.js 6 调用点经共享 realm 解析。commit `06041e7` = **tag `v-baseline-2026-12-05-d`**（专项固化首拆实质点，仅本地）。门禁 +L5（byte-exact + RUN 行为 + 双 decoy）。
+- **第二叶子 `renderEditAttachments`**（编辑弹窗附件盒渲染器）：同机制。commit `8c2972e`。门禁 +L6。
+- **第三叶子 `makeDraggableCard`**（弹窗拖拽把手绑定器，**首个 DOM 交互/事件绑定型**视图叶子）：同机制，把「视图函数经 app_core 承载」先例从纯渲染器深化到事件绑定维度。commit `84d3e1e`。门禁 +L7（RUN 假 DOM 探针断言加 draggable 类 + 绑 mousedown/mousemove/mouseup）。
+- **接线机制（实测坐实，C 档反复踩点的总结）**：三叶子都是 `function` 声明，sloppy 顶层声明 **hoists 到 realm global、跨 eval 词法可见**，故凡 boot 触达它们的测试只需在 boot eval 前拼入 `app_core.js` 即可。唯一特例：app.js 顶层是 `"use strict"`——把 app_core 与 app.js 拼进同一次 eval 会使整段程序变 strict，strict eval 里顶层 function **不 hoist 到 window**；因此凡断言「`window.isCE` 存在」的测试（`test_question_key_contenteditable.mjs`）必须**分两步 eval**（先单独 sloppy eval app_core 让 isCE 上 window，再 eval app.js），并把其原 grep app.js 源文本的静态锁**正当改 grep app_core.js**（迁移推翻旧落点形态，锁「是真函数」事实）。`makeDraggableCard` 在测试树里 0 引用、handler 不在 boot 链，故第三拆 **0 接线**（全套实测坐实 RED=0）。
+- **逐个读研判（load-bearing）**：数据驱动 ext=0 扫描（ext = body 内读的模块全局名，减参数减局部声明；不做 property-key 剥离以免漏报真依赖）出候选后**逐个读 body 核验**——扫描器 property-key-as-local 启发式会把引用模块级 `const fmt` 的 `renderTotals`、含 `typeof API_KEY`/`location` 灰区的 `buildRequestCurl` 误报 ext=0，二者实非纯叶子，留 app.js 待 AppState 承载其状态，不强搬。
+- **收尾硬证**：每拆一次全套回归 `REGRESSION: ALL GREEN`（含 APP_CORE_CONTRACT 全 L1–L7）；`git numstat == --ignore-cr-at-eol` 零行尾污染（含 i/-text 测试文件按 HEAD blob 字节重建）；commit + push origin/main 同步 0 0。C 档真正的价值是把「视图函数经 app_core 承载、调用点经共享 classic-script realm 解析」立成合法、回归全绿、可逐项回滚的先例——三叶子各有独立 commit 可单点回滚。
+
 ## 每阶段统一纪律（沿用既有铁律）
 
 1. 改 app.js 前先备份 `app.js.bak-<主题>`。
