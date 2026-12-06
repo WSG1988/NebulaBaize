@@ -8,7 +8,8 @@
 按下方命令即可重建。旧 bundle（E/F 盘各保留最新 14 份）亦含这些 tag，clone 旧 bundle 同样可恢复。
 
 ## 当前回滚点（速览 · 以本节为准）
-> 当前最新回滚点 = `v-baseline-2026-12-05-c`（commit `48e35c3165f4b37b0c4ce6d5baac3bbba968c6fa` = `48e35c3`，固化本轮「C 档 phase-3 前置脚手架：新建 app_core.js 立 window.AppState 装配命名空间（register/get/set/has/keys，IIFE + __core__ 幂等守卫）+ index.html 加载序 app_data<app_core<app + 契约门禁 test_app_core_contract.mjs（静态锁加载序/命名空间+装配 API/0-ref+无 col-0 初始化/classic script，加 vm 真跑探针断言 register 幂等不覆盖·get/set 往返·keys 排除 __core__·二次 eval 幂等）登记 run_tests SUITES」：全套回归 ALL GREEN（rc=0，含新门禁 APP_CORE_CONTRACT: ALL GREEN）、fingerprint_scan ALL GREEN（自扫 marker 用非断行连字符断开防 S4）、numstat==--ignore-cr-at-eol 零行尾污染、远端 0 0；0 引用起步不迁任何 app.js 逻辑故回归天然不动、一键可回滚（删一个加载 tag + 删一个文件））
+> 当前最新回滚点 = `v-baseline-2026-12-05-d`（commit `06041e7478ca2058c8c34e574a6a605baec387de` = `06041e7`，固化本轮「C 档 phase-3 首个真拆视图叶子 isCE 实质回滚点」：byte-identical 从 app.js 摘出 isCE（contenteditable 家族守卫谓词，记忆铁律「全局快捷键守卫必须认 isCE」的本体）承载于 app_core.js 顶层（sloppy→hoists 到 realm global），app.js 6 处调用点经共享 classic-script realm 解析（galleryCategory 同机制）；数据驱动 ext=0 扫描 + 逐个读 body 研判后选定（姊妹 renderTotals 因引用模块级 fmt 被排除、扫描器 property-key 启发式漏判，证逐个读研判 load-bearing）。契约门禁 test_app_core_contract.mjs +L5（byte-exact + RUN 行为 + 双 decoy），6 boot 测试接线 app_core（isCE 移出致 boot eval 缺它），question_key L42 静态锁正当更新为 grep app_core.js。全套回归 ALL GREEN、numstat 零污染、远端 0 0。注：此为「首拆实质点」专项 tag，第二个叶子 renderEditAttachments 真拆在其后（8c2972e，已 push、由最新 bundle 兜底））
+> 当前最新回滚点（上一） = `v-baseline-2026-12-05-c`（commit `48e35c3165f4b37b0c4ce6d5baac3bbba968c6fa` = `48e35c3`，固化本轮「C 档 phase-3 前置脚手架：新建 app_core.js 立 window.AppState 装配命名空间（register/get/set/has/keys，IIFE + __core__ 幂等守卫）+ index.html 加载序 app_data<app_core<app + 契约门禁 test_app_core_contract.mjs（静态锁加载序/命名空间+装配 API/0-ref+无 col-0 初始化/classic script，加 vm 真跑探针断言 register 幂等不覆盖·get/set 往返·keys 排除 __core__·二次 eval 幂等）登记 run_tests SUITES」：全套回归 ALL GREEN（rc=0，含新门禁 APP_CORE_CONTRACT: ALL GREEN）、fingerprint_scan ALL GREEN（自扫 marker 用非断行连字符断开防 S4）、numstat==--ignore-cr-at-eol 零行尾污染、远端 0 0；0 引用起步不迁任何 app.js 逻辑故回归天然不动、一键可回滚（删一个加载 tag + 删一个文件））
 > 当前最新回滚点（上一） = `v-baseline-2026-12-05-b`（commit `c144398cd2ffb960095a3a6fa5fab9e8623ffb87` = `c144398`，固化本轮「B 档 app_data.js 安全起点：摘唯一运行时纯叶子 galleryCategory（boot-reached 的 expandSetLoad/Save + seedbookLoad/Save 实测留在 app.js）+ index.html 加载序 i18n<app_utils<app_calc<app_data<app + 新静态契约门禁 test_app_data_contract.mjs 登记 run_tests」：全套回归 ALL GREEN（rc=0）、byte-identical 204B 硬证、零行尾污染、远端 0 0）
 > 当前最新回滚点（上一） = `v-baseline-2026-12-05-a`（commit `0e6649e93c08ad4fef9e25fe2b5d4df1ae18234f` = `0e6649e`，固化「A 档 app_calc.js 抽取」补登：该 tag 由上一会话按系统日 2026-12-05 打但当时漏登账本，本轮随 -b 一并补登以保 12-05 字母连续；deref 实测坐实）
 > 当前最新回滚点（上一） = `v-baseline-2026-12-04-d`（commit `693923b8769e9c2b18725ebc6851af2e243b8231` = `693923b`，固化卡顿修复「perf(chat): 对话页执行任务卡顿——workspaceSystem 加引用一致性 memo」：已在 origin/main，本 tag 本地 tag、按惯例未推、留待拍板，E/F 双盘 bundle 兜底；真流式 longtask 10+ 个各 1.4s→仅 1 个 1.3s，全套回归 ALL GREEN）
@@ -2368,4 +2369,22 @@ git tag -a v-baseline-2026-12-03-e f4991c08d4db78eca2eb87545610d14c6032e6e6 -F <
 **重建命令**（如需复原）：
 ```
 git tag -a v-baseline-2026-12-05-c 48e35c3165f4b37b0c4ce6d5baac3bbba968c6fa -F <msg-file>
+```
+## 2026-12-05 系列（续）：当前最新回滚点升级到 d（C 档首个真拆视图叶子 isCE 实质回滚点）
+
+本轮打专项回滚点 `v-baseline-2026-12-05-d`，落在 isCE 首拆的权威 HEAD `06041e7478ca2058c8c34e574a6a605baec387de`（= `06041e7`），固化 C 档 phase-3「真拆」第一步的实质成果：isCE（contenteditable 家族守卫谓词，记忆铁律「全局快捷键守卫必须认 isCE」的本体）byte-identical 从 app.js 摘出，承载于 app_core.js 顶层（其顶层 sloppy -> col-0 function 声明 hoists 到 realm global），app.js 的 6 处调用点（全 runtime、COL-0 初始化读取=0）经共享 classic-script global realm 解析（app_data 叶子同机制）。它读 0 共享状态故无需 AppState 接缝，但它是 app_core 承载的首个真实视图叶子，确立「视图函数经 app_core 承载、调用点经共享 realm 解析」先例。
+
+**选定靠逐个读研判**：数据驱动 ext=0 扫描出 55 个候选，逐个读 body 后 isCE 真 ext=0（3 行 body 仅参数+builtin），而 renderTotals/renderEditAttachments/makeDraggableCard 等被扫描器 property-key-as-local 启发式误报 ext=0（实引用全局 costEl/esc/t/addPersist/fmt）——逐个读 body 研判正是为防此类误报（与「扫描 ext=0 但读实有依赖」同型）。
+
+**实测证据**：`test_app_core_contract.mjs` +L5（L5a app_core 字节相同定义 isCE、L5b app.js 不再定义、L5c 仍调用、RUN 段 vm 跑真 core 断言 isCE contenteditable 行为正确 + 双 decoy 证 load-bearing），全 PASS；6 boot 测试接线 app_core（stream_intel/edit_modal*/paste/ce_text_extract 单 eval 拼接即可——function 声明 sloppy hoist 跨 eval 词法可见；question_key 须分步 sloppy eval app_core——app.js 顶层 "use strict" 令单 concat 整程序 strict、顶层 fn 不 hoist 到 window，其 static 断言读 window.isCE 故须分步）；question_key L42 静态锁正当更新从 grep app.js 源文本 改为 grep app_core.js（迁移正当推翻旧落点，锁「isCE 是真函数」事实）；全套 `run_tests.py` 跑出 `REGRESSION: ALL GREEN`；9 文件 `git diff --cached --numstat` == `--ignore-cr-at-eol`（含 i/-text 的 test_ce_text_extract 从 HEAD blob 字节重建、diff 收敛 1 行）。
+
+| tag | commit | 内容 |
+|---|---|---|
+| v-baseline-2026-12-05-d | `06041e7478ca2058c8c34e574a6a605baec387de` | C 档首个真拆视图叶子 isCE 实质回滚点（= 首拆 HEAD） |
+
+**是否已在远端**：本地 tag，按 baseline 惯例未推（ls-remote origin refs/tags/v-baseline-2026-12-05-d 实测为空）；由 E/F 双盘 bundle 兜底。
+
+**重建命令**（如需复原）：
+```
+git tag -a v-baseline-2026-12-05-d 06041e7478ca2058c8c34e574a6a605baec387de -F <msg-file>
 ```
