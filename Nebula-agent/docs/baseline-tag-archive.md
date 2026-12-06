@@ -2454,3 +2454,16 @@ git tag -a v-baseline-2026-12-06-c 302bd2e1408713bc31a20fbfcde868cd71a09d57 -F <
 ```
 git tag -a v-baseline-2026-12-06-d 135945a3d3df5477e7ee84e50e20d2d298ec6b51 -m "C-tier phase-3 post-completion full-chain test fixes"
 ```
+
+## 2026-12-07 系列：当前最新回滚点升级到 a（toolResultText/renderMsgForCompact 迁 app_core + 三方脚本对账门禁，全套绿）
+
+**tag**: `v-baseline-2026-12-07-a` -> `74118149fc281c70845eb6228d6252c8b30dafd0`
+
+本轮两拍板落地：（1）C 档判留符号 toolResultText/renderMsgForCompact 逐字节迁入 app_core.js（commit a79d1b6）——两者纯叶子、调用点均在函数体内无 TDZ，为 splitForCompact/assistantMessages 解锁随迁路径；（2）新增三方脚本对账门禁 tests/test_tri_party_scripts.mjs（commit ab90e33）——index.html script 清单（权威）vs 测试 concat boot 链（冻结基线 _tri_party_baseline.json 82 文件，只许增腿不许丢腿）vs 真页 e2e 复制清单完整性，decoy 剥腿翻红实证 load-bearing；同步更新 5 处迁移波及测试锁。全套 --full REGRESSION ALL GREEN（incl. post-green）；numstat==--ignore-cr-at-eol 零行尾污染。E/F 双盘 bundle 星云白泽-bundle-20261207-001540.bundle 已含本 tag（ls-remote 探针坐实）。
+
+**是否已在远端？**: 本地 tag、按惯例未推、留待拍板。
+
+**重建命令**（如需精确复原）：
+```
+git tag -a v-baseline-2026-12-07-a 74118149fc281c70845eb6228d6252c8b30dafd0 -m "toolResultText/renderMsgForCompact migrate to app_core + tri-party script gate; full-suite green"
+```
