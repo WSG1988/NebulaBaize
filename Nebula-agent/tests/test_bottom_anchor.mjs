@@ -53,8 +53,13 @@ win.localStorage.setItem("strata.lang", "en");
 win.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) });
 
 const appCode = fs.readFileSync(path.join(WEB, "app.js"), "utf8");
+// revealNode was moved out of app.js onto app_core.js (C-tier phase 3 leaf #4). Concatenate app_core.js
+// into the SAME eval below: its SLOPPY top-level function declaration stays lexically visible to the joined
+// program (app.js's own "use strict" only affects strict-mode hoist-to-window, not intra-program lexical lookup),
+// so window.__api can still capture revealNode exactly as before.
+const appCore = fs.readFileSync(path.join(WEB, "app_core.js"), "utf8");
 win.eval(fs.readFileSync(path.join(WEB, "i18n.js"), "utf8"));
-win.eval(appCode + `
+win.eval(appCode + "\n" + appCore + `
 ;window.__api = {
   scrollDown, settleBottom, revealNode, liveTailEl,
   setBusy: (v) => { busy = v; },

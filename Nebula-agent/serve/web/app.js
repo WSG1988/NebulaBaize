@@ -4835,13 +4835,6 @@ function liveTailEl() {
 }
 // Scroll just enough to bring `n` into view - unlike scrollIntoView it never yanks a block taller than the
 // viewport to the top, because the interesting end of a growing block is its bottom.
-function revealNode(n, s) {
-  if (!n || !s || !s.getBoundingClientRect) return;
-  const r = n.getBoundingClientRect(), sr = s.getBoundingClientRect();
-  const over = r.bottom - (sr.bottom - 12);
-  if (over > 0) { s.scrollTop += over; return; }
-  if (r.top < sr.top + 12 && r.height < sr.height - 24) s.scrollTop -= (sr.top + 12 - r.top);
-}
 function revealBlock(d) { try { d.scrollIntoView({block: "nearest"}); } catch (e) { /* jsdom */ } }
 function scrollDown(force) {
   const s = $("chat-scroll");

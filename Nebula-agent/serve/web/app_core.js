@@ -87,3 +87,20 @@ function makeDraggableCard(m){
   document.addEventListener("mousemove", (e)=>{ if(!dragging) return; card.style.transform="translate("+(e.clientX-sx+ox)+"px,"+(e.clientY-sy+oy)+"px)"; });
   document.addEventListener("mouseup", (e)=>{ if(!dragging) return; dragging=false; card.classList.remove("is-dragging"); ox=ox+(e.clientX-sx); oy=oy+(e.clientY-sy); sx=e.clientX; sy=e.clientY; });
 }
+
+// ---- C-tier REAL view leaf #4 (phase 3, fourth function carried by app_core.js) -----------------------
+// revealNode scrolls an element into a scroller's visible band (pure getBoundingClientRect + scrollTop maths).
+// It reads NO shared state (only its two element args + DOM geometry builtins) and is runtime-only (its 2 call
+// sites sit inside a render/update handler; COL-0 boot init = 0), so it moves BYTE-IDENTICAL and needs no
+// AppState seam. A scan v2 first fixed the template-string blind spot (v1 wrongly reported thinkNode ext=0
+// because strip_code swallowed icon/t/esc inside ${...}); after that fix revealNode is the next TRUE leaf in the
+// DOM-interaction family makeDraggableCard opened, here on the SCROLL dimension (thinkNode -> depends on the
+// module-global thinkHtml, sleep -> binds an abort signal and is an async utility not a view handler: both
+// rejected).
+function revealNode(n, s) {
+  if (!n || !s || !s.getBoundingClientRect) return;
+  const r = n.getBoundingClientRect(), sr = s.getBoundingClientRect();
+  const over = r.bottom - (sr.bottom - 12);
+  if (over > 0) { s.scrollTop += over; return; }
+  if (r.top < sr.top + 12 && r.height < sr.height - 24) s.scrollTop -= (sr.top + 12 - r.top);
+}

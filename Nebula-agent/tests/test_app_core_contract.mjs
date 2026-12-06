@@ -212,5 +212,47 @@ try {
      "RUN makeDraggableCard binds mousedown on the head and mousemove/mouseup on the document");
 } catch (e) { ok(false, "RUN makeDraggableCard probe threw: " + e.message); }
 
+// ---- L8 revealNode migration (C-tier FOURTH REAL view leaf on app_core.js) ---------------------------
+// revealNode scrolls an element into a scroller's visible band (getBoundingClientRect + scrollTop maths). It
+// reads no shared state (two element args + DOM geometry builtins) and is runtime-only (its 2 call sites sit
+// inside a render handler; COL-0-init = 0), so it hoists to the realm global from app_core's SLOPPY top level.
+// It is the SECOND DOM-interaction leaf (after makeDraggableCard), here on the SCROLL dimension. Chosen by scan
+// v2 (which fixed the template-string blind spot); thinkNode (needs the module-global thinkHtml) and sleep (an
+// async abort-signal utility, not a view handler) were read and REJECTED, so they stay in app.js.
+ok(core.includes("function revealNode(n, s) {") && core.includes("getBoundingClientRect")
+   && core.includes("s.scrollTop += over"),
+   "L8a app_core.js defines function revealNode with its body (getBoundingClientRect + scrollTop maths)");
+ok(!/function\s+revealNode\s*\(/.test(appjs), "L8b app.js no longer DEFINES revealNode (moved out)");
+ok(/[^\w]revealNode\(/.test(appjs), "L8c app.js still CALLS revealNode( (both call sites intact)");
+// decoy1: stripping revealNode from core trips L8a
+const coreNoRn = core.replace(/function\s+revealNode\s*\(n,\s*s\)\s*\{[\s\S]*?\n\}/, "");
+ok(coreNoRn.includes("function revealNode(n, s) {") === false && core.includes("function revealNode(n, s) {"),
+   "L8-DECOY strip revealNode from core trips the definition lock");
+// decoy2: re-adding a def to app.js trips L8b
+const appjsAddRn = appjs + "\nfunction revealNode(n, s) { return 1; }\n";
+ok(!/function\s+revealNode\s*\(/.test(appjs) && /function\s+revealNode\s*\(/.test(appjsAddRn),
+   "L8-DECOY re-adding revealNode def to app.js trips the moved-out lock");
+// RUN revealNode scroll maths: a tall element overflowing the scroller bottom scrolls DOWN; a short element
+// already inside the band must NOT move the scroll (the yank-back guard from test_bottom_anchor T5).
+try {
+  const rnCtx = { window: {}, Object, Math, RegExp, Function, Array, document: {} };
+  vm.createContext(rnCtx);
+  vm.runInContext(core, rnCtx, { filename: "app_core.js#rn" });
+  const rn = (typeof rnCtx.revealNode === "function") ? rnCtx.revealNode : rnCtx.window.revealNode;
+  ok(typeof rn === "function", "RUN revealNode is a function on the global after real core eval");
+  const sc = { scrollTop: 0, getBoundingClientRect: () => ({ top: 0, bottom: 600, height: 600 }) };
+  // The element rect is DOCUMENT-space projected through scrollTop, exactly like a real scroller / the
+  // bottom_anchor harness: scrolling down moves content up, which is what makes revealNode self-limiting.
+  const tall = { getBoundingClientRect: () => ({ top: -700 - sc.scrollTop, bottom: 900 - sc.scrollTop, height: 1200 }) };
+  rn(tall, sc);
+  ok(sc.scrollTop > 0, "RUN revealNode scrolls DOWN for a tall element over the fold");
+  const after = sc.scrollTop; rn(tall, sc);
+  ok(sc.scrollTop === after, "RUN revealNode is self-limiting: the element bottom lands on the band so a second call does not re-scroll");
+  let sc2 = { scrollTop: 50, getBoundingClientRect: () => ({ top: 0, bottom: 600, height: 600 }) };
+  let short = { getBoundingClientRect: () => ({ top: 200, bottom: 300, height: 100 }) }; // inside band
+  rn(short, sc2);
+  ok(sc2.scrollTop === 50, "RUN revealNode leaves an in-band short element untouched");
+} catch (e) { ok(false, "RUN revealNode probe threw: " + e.message); }
+
 console.log(fails === 0 ? "APP_CORE_CONTRACT: ALL GREEN" : "APP_CORE_CONTRACT: " + fails + " FAIL");
 process.exit(fails === 0 ? 0 : 1);
