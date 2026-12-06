@@ -1,0 +1,30 @@
+# pub-leak-audit：把"已发布的公开内容里有没有明文密钥/隐私词"这道审计固化成 CI 自动守护，
+# 每次 push main / PR 都自动跑全树脱敏审计。与 secret-scan.yml 同族（on: push + PR +
+# workflow_dispatch；纯 stdlib 自带门禁，无外部二进制），但职责互补：
+#   - secret_scan.py = 扫 checkout 工作区里被 git 跟踪的文件（push 前拦截）；
+#   - pub_leak_audit.py = 扫默认远端跟踪 ref origin/main 的【提交树】（git grep 提交树），
+#     即实际公开在外的内容全集，并额外含个人信息词扫描、默认跳过版权头署名行。
+# 判据唯一真相源是 Nebula-agent/tools/secret_scan.py（密钥形态集被 pub_leak_audit import
+# 复用）+ Nebula-agent/tools/pub_leak_audit.py（树扫描/隐私词/脱敏渲染）。
+# 退出码 0=干净、1=有发现，CI 据此红/绿。
+name: pub-leak-audit
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  pub-leak-audit:
+    runs-on: ubuntu-latest
+    steps:
+      # 需要 origin/main 这个 ref 才能扫提交树：actions/checkout 默认只建单分支浅克隆，
+      # 显式 fetch 出 origin/main（与仓库既有 CI 工作流的 fetch-depth 0 + fetch --tags
+      # 惯例同族）。
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Audit origin/main tree for leaked secrets / privacy words
+        run: python3 Nebula-agent/tools/pub_leak_audit.py origin/main

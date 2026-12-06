@@ -1,5 +1,5 @@
 {
-  "selected": "qwen3.8-flash-next-iq3_s",
+  "selected": "qwen4-35b-a3b-balanced-abliterated.strata",
   "models": [
     {
       "id": "qwen3.8-flash-next-iq3_s",
@@ -55,6 +55,42 @@
       "think_default": "auto",
       "ctx_in": 172032,
       "context_window": 1024000
+    },
+    {
+      "id": "qwen4-35b-a3b-balanced-abliterated.strata",
+      "name": "qwen4-35b-a3b-ud-q4_k_xl",
+      "kind": "local",
+      "base_url": "http://127.0.0.1:8080/v1",
+      "model": "qwen4-35b-a3b-ud-q4_k_xl",
+      "tools": true,
+      "vision": true,
+      "think_modes": [
+        "off",
+        "low",
+        "medium",
+        "high"
+      ],
+      "think_default": "auto",
+      "ctx_in": 172032,
+      "context_window": 172032
+    },
+    {
+      "id": "qwen3.8-flash-next-unsloth-ud-iq4_xs",
+      "name": "qwen3.8-flash-next-unsloth-ud-iq4_xs",
+      "kind": "local",
+      "base_url": "http://127.0.0.1:8080/v1",
+      "model": "qwen3.8-flash-next-unsloth-ud-iq4_xs",
+      "tools": true,
+      "vision": true,
+      "think_modes": [
+        "off",
+        "low",
+        "medium",
+        "high"
+      ],
+      "think_default": "auto",
+      "ctx_in": 172032,
+      "context_window": 172032
     }
   ]
 }
