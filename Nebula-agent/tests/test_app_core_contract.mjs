@@ -174,5 +174,43 @@ try {
   ok(box.hidden === true && box.innerHTML === "", "RUN renderEditAttachments hides and clears the #edit-attachments box");
 } catch (e) { ok(false, "RUN renderEditAttachments probe threw: " + e.message); }
 
+// ---- L7 makeDraggableCard migration (C-tier THIRD REAL view leaf on app_core.js) ---------------------
+// makeDraggableCard (the modal drag-handle binder) moved BYTE-IDENTICALLY from app.js to app_core.js. It is a
+// DOM-interaction function that reads no shared state (the passed modal element + DOM builtins + its own
+// locals) and is runtime-only (its single call site is inside a handler; COL-0-init = 0), so it hoists to the
+// realm global from app_core's SLOPPY top level and app.js's call site resolves it via the shared realm. It
+// deepens the carried-view-leaf precedent beyond pure renderers (isCE predicate + renderEditAttachments) into
+// an event-binding function. Siblings renderTotals / buildRequestCurl were REJECTED (module-global fmt / a
+// typeof API_KEY|location grey area), so they stay in app.js until the AppState seam carries their state.
+ok(core.includes("function makeDraggableCard(m){") && core.includes('querySelector(".st-modal__card")')
+   && core.includes('classList.add("st-modal__head--draggable")'),
+   "L7a app_core.js defines function makeDraggableCard with its body (querySelector + draggable class)");
+ok(!/function\s+makeDraggableCard\s*\(/.test(appjs), "L7b app.js no longer DEFINES makeDraggableCard (moved out)");
+ok(/[^\w]makeDraggableCard\(/.test(appjs), "L7c app.js still CALLS makeDraggableCard( (call site intact)");
+// decoy1: stripping the function from core trips L7a
+const coreNoMdc = core.replace(/function\s+makeDraggableCard\s*\(m\)\s*\{[\s\S]*?\n\}/, "");
+ok(coreNoMdc.includes("function makeDraggableCard(m){") === false && core.includes("function makeDraggableCard(m){"),
+   "L7-DECOY strip makeDraggableCard from core trips the definition lock");
+// decoy2: re-adding a def to app.js trips L7b
+const appjsAddMdc = appjs + "\nfunction makeDraggableCard(m) { return 1; }\n";
+ok(!/function\s+makeDraggableCard\s*\(/.test(appjs) && /function\s+makeDraggableCard\s*\(/.test(appjsAddMdc),
+   "L7-DECOY re-adding makeDraggableCard def to app.js trips the moved-out lock");
+// RUN makeDraggableCard behaviour: a mocked modal gets the draggable class + drag events bound
+try {
+  const headAdds = []; const headH = []; const docH = [];
+  const card = { style: {}, classList: { add: () => {}, remove: () => {} } };
+  const head = { classList: { add: (c) => headAdds.push(c) }, addEventListener: (t) => headH.push(t) };
+  const m7 = { querySelector: (sel) => (sel === ".st-modal__card" ? card : (sel === ".st-modal__head" ? head : null)), firstElementChild: null };
+  const sb7 = { window: {}, Object, RegExp, Function, Array, document: { addEventListener: (t) => docH.push(t) } };
+  vm.createContext(sb7);
+  vm.runInContext(core, sb7, { filename: "app_core.js#mdc" });
+  const mdc = (typeof sb7.makeDraggableCard === "function") ? sb7.makeDraggableCard : sb7.window.makeDraggableCard;
+  ok(typeof mdc === "function", "RUN makeDraggableCard is a function on the global after real core eval");
+  mdc(m7);
+  ok(headAdds.indexOf("st-modal__head--draggable") >= 0, "RUN makeDraggableCard adds the draggable-handle class to the head");
+  ok(headH.indexOf("mousedown") >= 0 && docH.indexOf("mousemove") >= 0 && docH.indexOf("mouseup") >= 0,
+     "RUN makeDraggableCard binds mousedown on the head and mousemove/mouseup on the document");
+} catch (e) { ok(false, "RUN makeDraggableCard probe threw: " + e.message); }
+
 console.log(fails === 0 ? "APP_CORE_CONTRACT: ALL GREEN" : "APP_CORE_CONTRACT: " + fails + " FAIL");
 process.exit(fails === 0 ? 0 : 1);

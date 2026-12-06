@@ -69,3 +69,21 @@ function renderEditAttachments() {
   box.hidden = true;
   box.innerHTML = "";
 }
+
+// ---- C-tier REAL view leaf #3 (phase 3, third function carried by app_core.js) -----------------------
+// makeDraggableCard wires a modal card's drag handle. It reads NO shared state (it only touches the modal
+// element it is passed plus DOM builtins and its own locals) and is runtime-only (its single call site is
+// inside a handler; COL-0 boot init = 0), so it moves BYTE-IDENTICAL from app.js and needs no AppState seam.
+// Selected via the data-driven ext=0 scan then eyeball-verified. Chosen as the THIRD leaf to deepen the
+// 'view functions carried by app_core, call sites resolved through the shared realm' precedent beyond the two
+// pure renderers (isCE predicate + renderEditAttachments) into a DOM-interaction (event-binding) function.
+function makeDraggableCard(m){
+  const card = m.querySelector(".st-modal__card") || m.firstElementChild;
+  const head = m.querySelector(".st-modal__head");
+  if (!card || !head) return;
+  head.classList.add("st-modal__head--draggable");
+  let ox=0, oy=0, sx=0, sy=0, dragging=false;
+  head.addEventListener("mousedown", (e)=>{ if(e.target.closest("button")) return; dragging=true; sx=e.clientX; sy=e.clientY; card.style.transform="translate("+ox+"px,"+oy+"px)"; card.classList.add("is-dragging"); e.preventDefault(); });
+  document.addEventListener("mousemove", (e)=>{ if(!dragging) return; card.style.transform="translate("+(e.clientX-sx+ox)+"px,"+(e.clientY-sy+oy)+"px)"; });
+  document.addEventListener("mouseup", (e)=>{ if(!dragging) return; dragging=false; card.classList.remove("is-dragging"); ox=ox+(e.clientX-sx); oy=oy+(e.clientY-sy); sx=e.clientX; sy=e.clientY; });
+}
