@@ -143,5 +143,36 @@ try {
      "RUN isCE returns false for a plain element and is null-safe");
 } catch (e) { ok(false, "RUN isCE probe threw: " + e.message); }
 
+// ---- L6 renderEditAttachments migration (C-tier SECOND REAL view leaf on app_core.js) ----------------
+// renderEditAttachments (the edit-modal attachment chip-box renderer) moved BYTE-IDENTICALLY from app.js to
+// app_core.js. It reads no shared state (builtins + a local element it fetches) and is runtime-only, so it
+// hoists to the realm global from app_core's SLOPPY top level and app.js's call sites resolve it via the
+// shared classic-script realm. The sibling renderTotals was REJECTED (it reads the module-global fmt), which
+// is why this C-tier move goes candidate-by-candidate rather than in bulk.
+ok(core.includes("function renderEditAttachments() {") && core.includes("document.getElementById(\"edit-attachments\")")
+   && core.includes("box.hidden = true;") && core.includes("box.innerHTML = \"\";"),
+   "L6a app_core.js defines function renderEditAttachments with its full body (getElementById + hidden + clear)");
+ok(!/function\s+renderEditAttachments\s*\(/.test(appjs), "L6b app.js no longer DEFINES renderEditAttachments (moved out)");
+ok(/[^\w]renderEditAttachments\(/.test(appjs), "L6c app.js still CALLS renderEditAttachments( (call sites intact)");
+// decoy1: stripping the function from core trips L6a
+const coreNoRea = core.replace(/function\s+renderEditAttachments\s*\(\)\s*\{[\s\S]*?\n\}/, "");
+ok(coreNoRea.includes("function renderEditAttachments() {") === false && core.includes("function renderEditAttachments() {"),
+   "L6-DECOY strip renderEditAttachments from core trips the definition lock");
+// decoy2: re-adding a def to app.js trips L6b
+const appjsAddRea = appjs + "\nfunction renderEditAttachments() { return 1; }\n";
+ok(!/function\s+renderEditAttachments\s*\(/.test(appjs) && /function\s+renderEditAttachments\s*\(/.test(appjsAddRea),
+   "L6-DECOY re-adding renderEditAttachments def to app.js trips the moved-out lock");
+// RUN renderEditAttachments behaviour: a fake #edit-attachments box must end up hidden + cleared
+try {
+  const box = { hidden: false, innerHTML: "stale-chips" };
+  const sb6 = { window: {}, Object, RegExp, Function, Array, document: { getElementById: (id) => (id === "edit-attachments" ? box : null) } };
+  vm.createContext(sb6);
+  vm.runInContext(core, sb6, { filename: "app_core.js#rea" });
+  const rea = (typeof sb6.renderEditAttachments === "function") ? sb6.renderEditAttachments : sb6.window.renderEditAttachments;
+  ok(typeof rea === "function", "RUN renderEditAttachments is a function on the global after real core eval");
+  rea();
+  ok(box.hidden === true && box.innerHTML === "", "RUN renderEditAttachments hides and clears the #edit-attachments box");
+} catch (e) { ok(false, "RUN renderEditAttachments probe threw: " + e.message); }
+
 console.log(fails === 0 ? "APP_CORE_CONTRACT: ALL GREEN" : "APP_CORE_CONTRACT: " + fails + " FAIL");
 process.exit(fails === 0 ? 0 : 1);

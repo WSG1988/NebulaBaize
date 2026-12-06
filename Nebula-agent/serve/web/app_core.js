@@ -53,3 +53,19 @@
 function isCE(el) {
   return !!(el && (el.isContentEditable || el.getAttribute("contenteditable") === "true"));
 }
+
+// ---- C-tier REAL view leaf #2 (phase 3, second function carried by app_core.js) -----------------------
+// renderEditAttachments paints the edit-modal attachment chip box. It reads NO shared state (it only touches
+// the #edit-attachments element it fetches via a builtin getElementById, plus local writes) and is runtime-
+// only (its 4 call sites are all inside handlers; COL-0 boot init = 0), so it moves BYTE-IDENTICAL from
+// app.js and needs no AppState seam. Selected via the data-driven ext=0 scan then eyeball-verified: the
+// sibling renderTotals was REJECTED because it reads the module-global `fmt` (a real cross-function dep the
+// scanner under-reports), proving the per-candidate source-read step is load-bearing.
+function renderEditAttachments() {
+  const box = document.getElementById("edit-attachments");
+  if (!box) return;
+  // the modal body (#edit-area) now carries the inline thumbnails; the chip box has no file-only
+  // role here, so it stays hidden. Images are managed on the inline thumbnail (hover reveal).
+  box.hidden = true;
+  box.innerHTML = "";
+}

@@ -10589,14 +10589,6 @@ function renderAttachments(list) {
     box.appendChild(c);
   });
 }
-function renderEditAttachments() {
-  const box = document.getElementById("edit-attachments");
-  if (!box) return;
-  // the modal body (#edit-area) now carries the inline thumbnails; the chip box has no file-only
-  // role here, so it stays hidden. Images are managed on the inline thumbnail (hover reveal).
-  box.hidden = true;
-  box.innerHTML = "";
-}
 $("attach-btn").onclick = () => $("file").click();
 // drop files on the chat or the message box
 for (const id of ["chat", "composer"]) {
