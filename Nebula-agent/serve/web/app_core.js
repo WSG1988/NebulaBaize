@@ -275,3 +275,37 @@ function onTool(m, x) {
     if (!t._userTouched) t.open = false;           // collapse once it finishes (unless the user pinned it open)
   }
 }
+
+// ---- C-tier phase-3 consolidation (2026-12-07): moved verbatim from app_utils.js ----
+// toolResultText / renderMsgForCompact lived in app_utils.js only to serve app.js's
+// splitForCompact / assistantMessages, which stay in app.js until the AppState seam
+// absorbs them. Both are pure (builtins only, no DOM, no app.js globals) and both
+// callers are function bodies (no col-0 TDZ at boot). Moving them here lets the two
+// stuck leaves move next once their own dependency closure is clean.
+// NOTE: moved byte-identical (comments included); call sites in app.js unchanged --
+// same global realm, classic script loads earlier.
+// ---- string/identifier normalization (extracted from app.js): pure helpers that sanitize
+// or canonicalize string inputs into safe identifiers, filenames, URL match-keys, tag arrays,
+// or coerced text. All zero-dependency: argument fields + Array/String/JSON builtins only,
+// no DOM, no app.js module globals, no mutation. ----
+function toolResultText(v) {
+  if (v == null) return "";
+  if (typeof v === "string") return v;
+  try { return JSON.stringify(v); } catch (e) { return String(v); }
+}
+
+
+function renderMsgForCompact(m, cap) {
+  const tag = m.role === "user" ? "[用户]" : m.role === "assistant" ? "[助手]" : "[" + (m.role || "system") + "]";
+  let s = m.text || (typeof m.content === "string" ? m.content : "");
+  const tcs = m.tool_calls || m.tools || [];
+  if (tcs.length) s += "\n" + tcs.map((tc) => {
+    const fn = (tc.function || tc) || {};
+    return "[工具调用] " + (fn.name || "") + " " + (typeof fn.arguments === "string" ? fn.arguments : JSON.stringify(fn.arguments || ""));
+  }).join("\n");
+  if (m.images && m.images.length) s += ` [图片×${m.images.length}]`;
+  if (m.files && m.files.length) s += ` [文件×${m.files.length}]`;
+  s = (tag + " " + s).trim();
+  if (s.length > cap) s = s.slice(0, cap) + "…[过长已截断]";
+  return s;
+}

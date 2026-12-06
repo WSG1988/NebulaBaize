@@ -1,10 +1,10 @@
 // serve/web/app_utils.js - shared pure formatting helpers for app.js.
 
 // ====================================================================
-// FAMILY INDEX  app_utils.js groups (42 exported symbols in 14 families).
-// Classic script; app_utils.js loads BEFORE app.js, so every name below is a
-// bare global that app.js call sites reference by original name. Truth source
-// for the export set: tests/test_app_utils_contract.mjs EXPORTS.
+// FAMILY INDEX  app_utils.js groups (40 exported symbols in 14 families;
+//   toolResultText + renderMsgForCompact moved to app_core.js 2026-12-07 -- they serve
+//   app.js's splitForCompact / assistantMessages and will migrate back together).
+//   Truth source for the export set: tests/test_app_utils_contract.mjs EXPORTS.
 //  F1  timeStr, fmtBytesSel
 //  F2  parsePlanItems
 //  F3  extractNextSteps, extractProposalsFromText, detectLang
@@ -17,13 +17,11 @@
 //  F10 assembleStreamBubbles, computeWaterfall
 //  F11 nebTaskFromTool, inflightToolName
 //  F12 mdKindOf, mdImageTag, proposalMarkdown  (markdown render; MD_EXT_* Sets)
-//  F13 designFileName, safeGroup, endpointKey, normalizeTags, toolResultText
-//      (string/identifier normalization)
-//  F14 _memEstTokens, _memEntryCount
-//      (memory text metrics)
-//  then buildCtxArr, renderMsgForCompact (compaction) and sparkIsExecuted,
-//  sparkTimeCompare (spark) close the file; they are exported but not fenced
-//  by their own index family banner above.
+//  F13 designFileName, safeGroup, endpointKey, normalizeTags  (string/identifier
+//      normalization)
+//  F14 _memEstTokens, _memEntryCount  (memory text metrics)
+//  then buildCtxArr (compaction) and sparkIsExecuted, sparkTimeCompare (spark) close
+//  the file; they are exported but not fenced by their own index family banner above.
 // ====================================================================
 // Loaded BEFORE app.js (see index.html). Classic script: top-level function
 // declarations land on the global scope, so app.js's call sites stay unchanged.
@@ -45,7 +43,6 @@ function parsePlanItems(raw) {
     return {done, label};
   }).filter((it) => it.label);
 }
-
 
 // ---- next-steps / proposal fence extractors + language detect (pure text tools) ----
 
@@ -104,7 +101,6 @@ function detectLang(text) {
   const cjk = (s.match(/[\u4e00-\u9fff]/g) || []).length;
   return cjk > s.replace(/\s/g, "").length * 0.15 ? "zh" : "en";
 }
-
 
 // ---- path / scope / deep-clone pure helpers (extracted from app.js) ----
 
@@ -178,7 +174,6 @@ function classifyTool(t) {
   return null;
 }
 
-
 // ---- bug-box pure aggregation trio (extracted from app.js): signature key, status counts, fold-by-signature groups. Pure over the passed array, no app.js state. ----
 function bugBoxSigKey(e) {          // signature = same key the capture uses for merge
   return (e && e.sig != null) ? e.sig : (e && e.msg != null ? e.msg : '');
@@ -204,7 +199,6 @@ function bugBoxGroups(entriesDesc) { // fold same-signature rows into one repres
   }
   return order;
 }
-
 
 // ---- think-text pure transforms (extracted from app.js): thinkPeek = collapsed one-liner summary (skips fenced code); dedupeThink = fold >=3 identical consecutive lines to one. Pure string -> string, no DOM / no app.js state. ----
 function thinkPeek(src) {                                // collapsed one-liner: the first sentence, at most ~90 chars
@@ -237,7 +231,6 @@ function dedupeThink(src) {
   }
   return out.join("\n");
 }
-
 
 // ---- stateless micro-utils (extracted from app.js): configValue = coerce a config <input> value by kind; safeCut = back up a streaming cut point to a line/blank-line/unclosed-fence edge; taskOrder = pinned-first then updatedAt-desc comparator; pickSeed = crypto-backed 1..2^31 seed. All pure/leaf: args-only or stdlib (crypto/Math), no app.js module globals, no DOM side effects. ----
 function taskOrder(a, b) {
@@ -275,7 +268,6 @@ function pickSeed() {
   }
 }
 
-
 // ---- stream/think-path helpers (extracted from app.js): snapSent = snap a streaming cut index forward to the next newline/CJK-terminator; toolSeq = fold consecutive identical (tool,server) calls into an {i,n} sequence badge or null; noteStreamPhase = tag the passed message object with the current streaming phase (+ alive tool name). All operate on their arguments only -- no app.js module globals, no DOM (noteStreamPhase mutates its `m` argument by design). ----
 function snapSent(src, to, limit) {
   for (let i = to; i <= limit; i++) {
@@ -296,7 +288,6 @@ function noteStreamPhase(m, phase, tool) {
   m._phase = phase;
   m._phaseTool = phase === "tool" ? (tool || m._phaseTool || null) : null;
 }
-
 
 // ---- stream/session-record pure transforms (extracted from app.js): assembleStreamBubbles = group schedule stream entries by session and fold multi-chunk runs into one bubble (sort by seq, join text, carry last ok/done); computeWaterfall = turn a chunk_timeline into {total, segs[]} phase segments (queue/think/gen/tool/tail) for the debug waterfall bar. Both are pure data-in/data-out: only Array/Map/sort on their arguments, no DOM, no app.js module globals. ----
 function computeWaterfall(rec) {
@@ -344,7 +335,6 @@ function assembleStreamBubbles(entries) {
   return out;
 }
 
-
 // ---- tool/task-name pure resolvers (extracted from app.js): nebTaskFromTool = map a tool name to a coarse task bucket (search/code/shell/image/read) by keyword regex or null; inflightToolName = scan a message's tools newest-first and return the name of the one still running/writing or never settled, else empty string. Both pure: only read their argument (String/regex/array scan), no DOM, no app.js module globals, no mutation. ----
 function nebTaskFromTool(tool) {
   const n = String(tool || "").toLowerCase();
@@ -366,7 +356,6 @@ function inflightToolName(m) {
   }
   return "";
 }
-
 
 // ---- markdown media type/tag pure helpers (extracted from app.js): mdKindOf = classify a url/data:-URI into img/video/audio/doc/link by stripped extension or MIME half; mdImageTag = emit the lazy <img> tag. Both pure: String/RegExp only over their argument, read the co-moved MD_EXT_* keyword Sets (plain literals), no DOM, no app.js module globals, no mutation. ----
 const MD_EXT_IMG = new Set(["png", "jpg", "jpeg", "gif", "webp", "apng", "avif", "bmp", "svg"]);
@@ -395,7 +384,6 @@ function mdImageTag(alt, url) {
   return `<img class="md-img" src="${url}" alt="${alt}" loading="lazy">`;
 }
 
-
 // ---- markdown decision-card render (extracted from app.js): proposalMarkdown turns a
 // proposal object into a human-readable markdown document (title + verified-state + options
 // comparison table + evidence + next). Pure: Array/String/template builtins only over its
@@ -415,17 +403,6 @@ function proposalMarkdown(p) {
   if (p.evidence) lines.push("## 验证方式", "", p.evidence, "");
   if (p.next) lines.push("## 下一步", "", p.next, "");
   return lines.join("\n");
-}
-
-
-// ---- string/identifier normalization (extracted from app.js): pure helpers that sanitize
-// or canonicalize string inputs into safe identifiers, filenames, URL match-keys, tag arrays,
-// or coerced text. All zero-dependency: argument fields + Array/String/JSON builtins only,
-// no DOM, no app.js module globals, no mutation. ----
-function toolResultText(v) {
-  if (v == null) return "";
-  if (typeof v === "string") return v;
-  try { return JSON.stringify(v); } catch (e) { return String(v); }
 }
 
 function normalizeTags(v) {
@@ -636,22 +613,6 @@ function buildCtxArr(msgs) {
     out.push(Math.round(100 * (mm.stats.ctxUsed || 0) / mm.stats.ctxMax));
   return out;
 }
-
-function renderMsgForCompact(m, cap) {
-  const tag = m.role === "user" ? "[用户]" : m.role === "assistant" ? "[助手]" : "[" + (m.role || "system") + "]";
-  let s = m.text || (typeof m.content === "string" ? m.content : "");
-  const tcs = m.tool_calls || m.tools || [];
-  if (tcs.length) s += "\n" + tcs.map((tc) => {
-    const fn = (tc.function || tc) || {};
-    return "[工具调用] " + (fn.name || "") + " " + (typeof fn.arguments === "string" ? fn.arguments : JSON.stringify(fn.arguments || ""));
-  }).join("\n");
-  if (m.images && m.images.length) s += ` [图片×${m.images.length}]`;
-  if (m.files && m.files.length) s += ` [文件×${m.files.length}]`;
-  s = (tag + " " + s).trim();
-  if (s.length > cap) s = s.slice(0, cap) + "…[过长已截断]";
-  return s;
-}
-
 
 // ---- spark execution-state / sort pure helpers (extracted from app.js): sparkIsExecuted = true when a note has run (executedAt set or status done); sparkTimeCompare = the time-mode sort comparator (unexecuted first, newest-created on top; executed below, most-recently-executed on top). Both pure: read only their argument's fields, no DOM, no app.js module globals, no mutation. ----
 // [排序方式 2026-11-24] time-mode comparator (NOT persisted; render-only).
