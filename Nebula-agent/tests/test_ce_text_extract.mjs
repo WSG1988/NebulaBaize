@@ -45,7 +45,7 @@ if (!doc.getElementById("toasts")) { const d = doc.createElement("div"); d.id = 
 win.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) });
 
 win.eval(fs.readFileSync(path.join(WEB, "i18n.js"), "utf8"));
-const appCode = fs.readFileSync(path.join(WEB, "app.js"), "utf8") + `
+const appCode = fs.readFileSync(path.join(WEB, "app_core.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8") + `
 ;window.__api = { ceText, ceSetText, isCE, insertPlaceholder, removePlaceholder, attachNextPid, sparkHtmlToText, pasteLinkOnlyIfNeeded, linkifyUrls };`;
 win.eval(appCode);
 const api = win.__api;

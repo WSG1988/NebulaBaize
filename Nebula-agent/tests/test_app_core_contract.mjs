@@ -113,5 +113,35 @@ try {
   ok(false, "RUN app_core eval threw: " + e.message);
 }
 
+// ---- L5 isCE migration (C-tier first REAL view leaf carried by app_core.js) ---------------------------
+// isCE (the contenteditable-family guard predicate) moved BYTE-IDENTICALLY from app.js to app_core.js. It
+// reads no shared state (params + builtins) and is runtime-only, so it hoists to the realm global from
+// app_core's SLOPPY top level and app.js's runtime call sites resolve it via the shared classic-script realm.
+const ISCE_SRC = "function isCE(el) {\n  return !!(el && (el.isContentEditable || el.getAttribute(\"contenteditable\") === \"true\"));\n}";
+ok(core.includes(ISCE_SRC), "L5a app_core.js defines function isCE byte-identically");
+ok(!/function\s+isCE\s*\(/.test(appjs), "L5b app.js no longer DEFINES isCE (it was moved out)");
+ok(/[^\w]isCE\(/.test(appjs), "L5c app.js still CALLS isCE( (call sites intact, resolve via app_core global)");
+// decoy: stripping isCE from app_core trips L5a
+const coreNoIsc = core.replace(/function\s+isCE\s*\(el\)\s*\{[\s\S]*?\n\}/, "");
+ok(coreNoIsc.includes(ISCE_SRC) === false && core.includes(ISCE_SRC), "L5-DECOY strip isCE from core trips the byte-identical lock");
+// decoy: re-adding an isCE definition to app.js trips L5b
+const appjsAddIsc = appjs + "\nfunction isCE(el) { return false; }\n";
+ok(!/function\s+isCE\s*\(/.test(appjs) && /function\s+isCE\s*\(/.test(appjsAddIsc),
+   "L5-DECOY re-adding isCE def to app.js trips the moved-out lock");
+// RUN isCE behaviour in a fresh vm over the REAL core (the recorded guard must actually work)
+try {
+  const sb2 = { window: {}, Object, RegExp, Function, Array };
+  vm.createContext(sb2);
+  vm.runInContext(core, sb2, { filename: "app_core.js#isce" });
+  // a bare top-level `function isCE` binds to the vm context global (sb2); app_core's AppState uses an
+  // explicit `window.AppState=` assignment so it lands on sb2.window. Read host-agnostically.
+  const isCE = (typeof sb2.isCE === "function") ? sb2.isCE : sb2.window.isCE;
+  ok(typeof isCE === "function", "RUN isCE is a function on the global after real core eval");
+  ok(isCE({ isContentEditable: true }) === true, "RUN isCE honours isContentEditable=true");
+  ok(isCE({ getAttribute: () => "true" }) === true, "RUN isCE honours getAttribute(contenteditable)=true");
+  ok(isCE({ isContentEditable: false, getAttribute: () => null }) === false && isCE(null) === false,
+     "RUN isCE returns false for a plain element and is null-safe");
+} catch (e) { ok(false, "RUN isCE probe threw: " + e.message); }
+
 console.log(fails === 0 ? "APP_CORE_CONTRACT: ALL GREEN" : "APP_CORE_CONTRACT: " + fails + " FAIL");
 process.exit(fails === 0 ? 0 : 1);

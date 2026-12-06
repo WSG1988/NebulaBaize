@@ -43,3 +43,13 @@
   AppState.has = function (key) { return Object.prototype.hasOwnProperty.call(AppState, key); };
   AppState.keys = function () { return Object.keys(AppState).filter(function (k) { return k !== "__core__"; }); };
 })();
+
+// ---- C-tier REAL view leaf (phase 3, first function actually carried by app_core.js) -------------------
+// isCE is the contenteditable-family guard predicate (the one the recorded global-shortcut rule says every
+// key handler MUST honour). It reads NO shared state (params + builtins only) and is runtime-only (its call
+// sites are all inside handlers; COL-0 boot init count = 0), so it moves BYTE-IDENTICAL from app.js and needs
+// no AppState seam -- but it establishes the precedent that real view functions are carried here and resolved
+// by app.js callers through the shared classic-script global realm (same mechanism as app_data's leaves).
+function isCE(el) {
+  return !!(el && (el.isContentEditable || el.getAttribute("contenteditable") === "true"));
+}

@@ -24,9 +24,12 @@ const win = dom.window; const doc = win.document;
 win.matchMedia = () => ({matches:false, addEventListener(){}, removeEventListener(){}});
 if (typeof win.requestAnimationFrame !== "function") win.requestAnimationFrame = (cb) => setTimeout(() => cb(0), 0);
 win.fetch = async () => ({ok:true, status:200, json:async()=>({})});
-let appCode = fs.readFileSync(path.join(WEB, "app.js"), "utf8");
-appCode += `\n;globalThis.__api={isCE};`;
 win.eval(fs.readFileSync(path.join(WEB, "i18n.js"), "utf8"));
+// app_core must be a SEPARATE SLOPPY eval so its top-level `function isCE` hoists onto window (app.js is
+// "use strict";, and a strict eval does not hoist function decls to the global object -- window.isCE would
+// stay absent). Then app.js + bridge run next; app.js's runtime isCE(...) calls resolve via that window global.
+win.eval(fs.readFileSync(path.join(WEB, "app_core.js"), "utf8"));
+let appCode = fs.readFileSync(path.join(WEB, "app.js"), "utf8") + `\n;globalThis.__api={isCE:(typeof window!=="undefined"&&typeof window.isCE==="function")?window.isCE:(typeof isCE==="function"?isCE:undefined)};`;
 win.eval(appCode);
 const api = win.__api;
 const results = []; let fails = 0;
@@ -36,7 +39,7 @@ const ok = (l, c, extra) => { results.push((c?"OK  ":"FAIL")+" "+l+(extra?("  ["
 const src = fs.readFileSync(path.join(WEB, "app.js"), "utf8");
 ok("static: exemption now includes isCE(ae) on the ? guard", src.includes('ae.tagName === "TEXTAREA" || isCE(ae)'));
 ok("static: original id+TEXTAREA branches intact (composer #input still exempt)", src.includes('ae.id === "input" || ae.tagName === "TEXTAREA"'));
-ok("static: isCE helper is a real function", src.includes("function isCE(el)"));
+ok("static: isCE helper is a real function (moved to app_core.js)", fs.readFileSync(path.join(WEB, "app_core.js"), "utf8").includes("function isCE(el)"));
 
 // ---------- runtime differential: isCE on the exact shapes the gate read in the source ----------
 function shape(tag, attrs) {

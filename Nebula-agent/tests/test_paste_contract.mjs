@@ -55,7 +55,7 @@ if (typeof win.requestAnimationFrame !== "function") win.requestAnimationFrame =
 if (!doc.getElementById("toasts")) { const d = doc.createElement("div"); d.id = "toasts"; doc.body.appendChild(d); }
 win.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) });
 
-let appCode = fs.readFileSync(path.join(WEB, "app.js"), "utf8");
+let appCode = fs.readFileSync(path.join(WEB, "app_core.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
 appCode += `
 ;window.__api = { attachNextPid, insertPlaceholder, removePlaceholder, mixedSegments,
   getInput:()=>ceText(document.getElementById("input")) };`;

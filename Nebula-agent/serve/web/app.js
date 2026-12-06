@@ -9065,9 +9065,6 @@ function ceSetRich(el, text, images) {
   autosize(el);
 }
 
-function isCE(el) {
-  return !!(el && (el.isContentEditable || el.getAttribute("contenteditable") === "true"));
-}
 
 async function send(human = true, targetSession = null) {
   // Owner-binding (2026-11): the auto-resume / compaction-resume / auto-drive chains may fire the
