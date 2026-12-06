@@ -1626,8 +1626,7 @@ const wsKey = (p) => wsNorm(p).toLowerCase();
 const wsLeaf = (p) => { const n = wsNorm(p); return n.split(/[\\/]/).filter(Boolean).pop() || ""; };
 function wsFind(p) { const k = wsKey(p); return workspaces.find((w) => wsKey(w.path) === k) || null; }
 function wsLabel(p) { const w = wsFind(p); return (w && w.name) || wsLeaf(p) || t("side.noworkspace"); }
-function saveWorkspaces() { store.set("workspaces", workspaces); }
-
+// saveWorkspaces moved to app_data.js (B-tier phase2 stage-6: the LAST clean B-tier leaf -- the workspace-list persistence Save; a sibling of the already-moved expandSetSave / bugBoxSave). COL-0-EXEC=0 -> all 8 callers (the workspace pin/apply/remove/perm handlers) are RUNTIME. Its body reads store + workspaces via the SHARED classic-script global realm, resolved at CALL time -- strictly after app.js top-level initialized them. Those top-level names STAY in app.js (single source). Byte-identical, no param injection (shared-realm runtime-only).
 // ---- workspace drag-reorder (方案C: pinned floats top fixed, loose bottom fixed, middle sortable) ----
 let wsDragId = null;
 function reorderWorkspace(dragPath, dropPath, before) {

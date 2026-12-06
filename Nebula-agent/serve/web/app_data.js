@@ -51,3 +51,10 @@ function privateGateSave() {
 function bugBoxSave(box) {
   store.set(BUGBOX_KEY, (Array.isArray(box) ? box : []).slice(-BUGBOX_MAX));
 }
+
+// saveWorkspaces: persist the workspace list (the sidebar tree model) to the "workspaces" store key.
+// The LAST clean B-tier leaf (single-store persistence Save, a direct sibling of expandSetSave / bugBoxSave).
+// Its body reads store + workspaces from the SHARED classic-script global realm at CALL time; every call
+// is runtime (the workspace pin/apply/remove/perm handlers) -> TDZ-safe. Those top-level names STAY in
+// app.js (single source). Byte-identical move, no param injection.
+function saveWorkspaces() { store.set("workspaces", workspaces); }

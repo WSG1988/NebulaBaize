@@ -25,7 +25,7 @@ const CALC  = join(WEB, "app_calc.js");
 const DATA  = join(WEB, "app_data.js");
 const APPJS = join(WEB, "app.js");
 
-const MOVED = ["galleryCategory", "expandSetSave", "privateGateLoad", "privateGateSave", "bugBoxSave"];
+const MOVED = ["galleryCategory", "expandSetSave", "privateGateLoad", "privateGateSave", "bugBoxSave", "saveWorkspaces"];
 const STAY  = ["expandSetLoad", "seedbookLoad", "seedbookSave"];
 
 let fails = 0;
@@ -110,6 +110,18 @@ const bbDecoy = appjs + "\nconst _bb = bugBoxSave([]);\n";
 const bbDecoyBoot = bbDecoy.split("\n").some(l =>
   /^[A-Za-z]/.test(l) && /^(const|let|var)\b/.test(l) && /\bbugBoxSave\s*\(/.test(l));
 ok(bbDecoyBoot, "L4d-DECOY adding a col-0 bugBoxSave init trips the runtime-only lock");
+// L4e (round task 3, 阶段一-6): saveWorkspaces is the 5th/last clean B-tier leaf and likewise RUNTIME-ONLY --
+// never called from a col-0 const/let init (its 8 calls sit inside indented workspace handlers). Mirror the
+// L4b expandSetSave / L4d bugBoxSave proof so a future edit that boot-ifies it trips this lock instead of
+// silently re-breaking the ~90 win.eval(app.js) boot tests.
+const swBootLine = appjs.split("\n").some(l =>
+  /^[A-Za-z]/.test(l) && /^(const|let|var)\b/.test(l) && /\bsaveWorkspaces\s*\(/.test(l));
+ok(!swBootLine, "L4e saveWorkspaces is NOT called from a col-0 top-level init line (runtime-only)");
+// decoy: introduce a col-0 init that calls saveWorkspaces (the boot-ify mistake) -> the lock flips red.
+const swDecoy = appjs + "\nconst _sw = saveWorkspaces();\n";
+const swDecoyBoot = swDecoy.split("\n").some(l =>
+  /^[A-Za-z]/.test(l) && /^(const|let|var)\b/.test(l) && /\bsaveWorkspaces\s*\(/.test(l));
+ok(swDecoyBoot, "L4e-DECOY adding a col-0 saveWorkspaces init trips the runtime-only lock");
 
 // ---- L5 classic script ----
 ok(/<script[^>]+src=["'][^"']*app_data\.js["'][^>]*>/.test(index) &&
