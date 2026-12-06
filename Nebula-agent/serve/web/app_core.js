@@ -41,7 +41,35 @@
   AppState.set = function (key, value) { AppState[key] = value; return value; };
   // has / keys: introspection for gates and diagnostics.
   AppState.has = function (key) { return Object.prototype.hasOwnProperty.call(AppState, key); };
-  AppState.keys = function () { return Object.keys(AppState).filter(function (k) { return k !== "__core__"; }); };
+  // keys: state slots only -- __core__ (the re-entry guard) and helpers (the separate helper sub-namespace)
+  // below are filtered out, so keys() keeps exposing exactly the registered state slots.
+  AppState.keys = function () { return Object.keys(AppState).filter(function (k) { return k !== "__core__" && k !== "helpers"; }); };
+  // ---- HELPER-REFERENCE SEAM (phase-3 unlock target) -----------------------------------------------
+  // The leaves moved so far (isCE/renderEditAttachments/makeDraggableCard/revealNode) read ZERO shared state,
+  // so they resolve purely as realm globals. The NEXT batch (scopeBadge/renderTotals) instead calls app.js's
+  // top-level esc/fmt/scopeName -- but esc/fmt are app.js top-level `const` ARROW functions, which are NOT
+  // hoisted onto window, so a function cut out here could only reach them by same-realm LEXICAL visibility +
+  // fragile load order. This seam gives extracted leaves an EXPLICIT assembly point instead: an extracted leaf
+  // calls AppState.resolveHelper('esc'); when app.js (or a later assembler) is cut, it wires esc into the seam
+  // via registerHelper. helpers live in their OWN sub-namespace so helper functions never collide with the
+  // state slots register() manages. 0 registrations today (inert by design; app.js still has 0 AppState refs),
+  // so this lays down the legal unlock target -- regression-green and independently rollback-able -- exactly as
+  // the AppState scaffold itself did before the first leaf moved.
+  var helpers = (AppState.helpers = AppState.helpers || {});
+  // registerHelper: store a cross-module helper without clobbering an existing one (same no-clobber contract
+  // as register(), so load order between app_core and later assemblers never races). Returns the effective fn.
+  AppState.registerHelper = function (name, fn) {
+    if (!Object.prototype.hasOwnProperty.call(helpers, name)) helpers[name] = fn;
+    return helpers[name];
+  };
+  // resolveHelper: prefer an explicitly registered helper; else fall back to a realm global of the same name
+  // (so a leaf can move BEFORE app.js has wired it, without breaking). Returns undefined if neither exists --
+  // the CALLER decides the fallback, so resolution never silently throws on a missing helper.
+  AppState.resolveHelper = function (name) {
+    if (Object.prototype.hasOwnProperty.call(helpers, name)) return helpers[name];
+    return (typeof window !== "undefined" && window[name] !== undefined) ? window[name] : undefined;
+  };
+  AppState.helperKeys = function () { return Object.keys(helpers); };
 })();
 
 // ---- C-tier REAL view leaf (phase 3, first function actually carried by app_core.js) -------------------

@@ -254,5 +254,46 @@ try {
   ok(sc2.scrollTop === 50, "RUN revealNode leaves an in-band short element untouched");
 } catch (e) { ok(false, "RUN revealNode probe threw: " + e.message); }
 
+// ---- L9 HELPER-REFERENCE SEAM (phase-3 unlock target; 0 registrations today, inert by design) ----------
+// The four moved leaves read zero shared state. scopeBadge/renderTotals instead call app.js's top-level
+// esc/fmt/scopeName, and esc/fmt are app.js `const` ARROW functions (NOT hoisted onto window), so an extracted
+// leaf could only reach them by fragile same-realm lexical reachability + load order. The seam gives extracted
+// leaves an EXPLICIT assembly point (resolveHelper), and helpers live in their own sub-namespace so they never
+// collide with register()'s state slots. This round adds the seam with 0 registrations, so app.js still has 0
+// AppState references (L3a holds) and the unlock target is established regression-green + rollback-able.
+ok(core.includes("AppState.helpers = AppState.helpers") && /AppState\.registerHelper\s*=\s*function/.test(core)
+   && /AppState\.resolveHelper\s*=\s*function/.test(core) && /AppState\.helperKeys\s*=\s*function/.test(core),
+   "L9a app_core.js declares the helper seam (helpers sub-namespace + registerHelper + resolveHelper + helperKeys)");
+ok(/keys[\s\S]{0,120}k !== "__core__"[\s\S]{0,40}k !== "helpers"/.test(core),
+   "L9b app_core keys() filters BOTH __core__ and helpers (state-slot exposure unchanged)");
+// decoy: stripping registerHelper from core trips L9a
+const coreNoRegH = core.replace(/AppState\.registerHelper\s*=\s*function[\s\S]*?\n\s*\};/, "");
+ok(/AppState\.registerHelper\s*=\s*function/.test(core) && !/AppState\.registerHelper\s*=\s*function/.test(coreNoRegH),
+   "L9-DECOY strip registerHelper from core trips the seam-definition lock");
+// RUN the seam against the REAL core: empty is inert, registerHelper is no-clobber, resolveHelper prefers
+// registered over a window global and falls back to one when nothing is registered.
+try {
+  const w9 = {};
+  const sb9 = { window: w9, Object, RegExp, Function, Array };
+  vm.createContext(sb9);
+  vm.runInContext(core, sb9, { filename: "app_core.js#seam" });
+  const AS9 = sb9.window.AppState;
+  ok(AS9 && AS9.helpers && typeof AS9.helpers === "object" && Object.keys(AS9.helpers).length === 0,
+     "RUN seam starts with an EMPTY helpers namespace (0 registrations, inert by design)");
+  ok(AS9.resolveHelper("esc") === undefined,
+     "RUN seam is inert: resolveHelper('esc') is undefined with nothing registered (caller decides fallback)");
+  const escA = function (s) { return "A" + s; };
+  AS9.registerHelper("esc", escA);
+  const escB = function (s) { return "B" + s; };
+  AS9.registerHelper("esc", escB);                         // must NOT clobber
+  ok(AS9.resolveHelper("esc") === escA, "RUN registerHelper is idempotent (no clobber)");
+  w9.esc = function (s) { return "W" + s; };               // a realm-global of the same name
+  ok(AS9.resolveHelper("esc") === escA, "RUN resolveHelper prefers a REGISTERED helper over a window global");
+  w9.onlyGlobal = function () { return "g"; };
+  ok(AS9.resolveHelper("onlyGlobal") === w9.onlyGlobal, "RUN resolveHelper falls back to a window global");
+  ok(AS9.helperKeys().includes("esc") && AS9.keys().indexOf("helpers") === -1 && AS9.keys().indexOf("esc") === -1,
+     "RUN helperKeys() lists registrations while keys() excludes helpers (no state-slot collision)");
+} catch (e) { ok(false, "RUN seam probe threw: " + e.message); }
+
 console.log(fails === 0 ? "APP_CORE_CONTRACT: ALL GREEN" : "APP_CORE_CONTRACT: " + fails + " FAIL");
 process.exit(fails === 0 ? 0 : 1);
