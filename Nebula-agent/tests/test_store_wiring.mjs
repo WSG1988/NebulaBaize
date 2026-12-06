@@ -56,7 +56,7 @@ lock("G7-under-keep-untouched", g7);
 lock("G8-short-untouched", g8);
 
 // ── ② 静态接线锁 ──
-lock("S1-store-set-enqueue", /localStorage\.setItem\("strata\."\s*\+\s*k,\s*payload\);\s*\n\s*_uiEnqueue\(k,\s*payload\)/.test(fe));
+lock("S1-store-set-enqueue", /_uiEnqueue\(k,\s*payload\);/.test(fe) && /set\(k, v\)\s*\{[\s\S]*?_uiEnqueue\(k,\s*payload\);[\s\S]*?return true;/.test(fe));   // 2026-12-10 IndexedDB 换层后：_uiEnqueue 移出 setItem 的 try，无条件执行（配额满不再跳过）
 lock("S2-ui-keys-critical", fe.includes('const UI_KEYS = ["sessions", "session.active", "workspaces", "ws.order.default", "chat", "branches"'));
 lock("S3-flush-posts-store", fe.includes('fetch("api/store", { method: "POST", headers: headers(true)'));
 lock("S4-boot-call", /^uiStateBoot\(\);/m.test(fe));
@@ -73,7 +73,7 @@ lock("S14-be-atomic-replace", be.includes("os.replace(tmp, path)"));
 
 // ── ③ decoy 差分证 load-bearing ──
 const stripEnqueue = fe.replace(/_uiEnqueue\(k, payload\);/, "/*gone*/");
-lock("D1-strip-enqueue-red", !/localStorage\.setItem\("strata\."\s*\+\s*k,\s*payload\);\s*\n\s*_uiEnqueue\(k, payload\)/.test(stripEnqueue));
+lock("D1-strip-enqueue-red", !/_uiEnqueue\(k,\s*payload\);/.test(stripEnqueue));
 const stripBoot = fe.replace(/^uiStateBoot\(\);/m, "");
 lock("D2-strip-boot-red", !/^uiStateBoot\(\);/m.test(stripBoot));
 const stripBeRoute = be.replace('self._api_store(method)   ', "pass   ");

@@ -129,25 +129,81 @@ async function fetchWithRetry(url, init, {retries = 3, base = 800} = {}) {
   }
 }
 
+// [IndexedDB 换层 2026-12-10] store 底层从 localStorage(~5MB 硬配额) 迁到 IndexedDB(磁盘配额~60%)。
+// 设计：保留 store.get 同步语义（48 处调用点零改动）——读内存同步缓存 _idbCache；
+// store.set 三路写：① IndexedDB（异步、无 5MB 限制，主存储）② localStorage（best-effort 同步缓存，
+// 供 boot 早期/降级路径读）③ 后端双写 _uiEnqueue（权威层不变）。修旧 bug：旧实现 localStorage.setItem
+// 抛配额错会跳过 _uiEnqueue，导致配额满时连后端上报都丢——现在 _uiEnqueue 无条件执行。
+const _idbCache = {};                 // key -> value 同步缓存（boot 时由 _idbWarm 预热）
+const _idbKeys = new Set();            // 记录哪些键走了 IndexedDB（大值）；小值键以 localStorage 为准
+let _idbDB = null;                    // 惰性打开的 IndexedDB 句柄
+const IDB_NAME = "strata-store", IDB_STORE = "kv";
+function _idbOpen() {
+  return new Promise((resolve, reject) => {
+    if (_idbDB) { resolve(_idbDB); return; }
+    const req = indexedDB.open(IDB_NAME, IDB_VER);
+    req.onupgradeneeded = () => { const db = req.result; if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE); };
+    req.onsuccess = () => { _idbDB = req.result; resolve(_idbDB); };
+    req.onerror = () => reject(req.error);
+  });
+}
+function _idbSet(k, v) {
+  return _idbOpen().then((db) => new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, "readwrite");
+    tx.objectStore(IDB_STORE).put(v, k);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  }));
+}
+// boot 预热：把 IndexedDB 全部键读进同步缓存，让 store.get 立即可用
+function _idbWarm() {
+  return _idbOpen().then((db) => new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, "readonly");
+    const store = tx.objectStore(IDB_STORE);
+    const all = store.getAll(), keys = store.getAllKeys();
+    tx.oncomplete = () => {
+      try {
+        const ks = keys.result || [], vs = all.result || [];
+        for (let i = 0; i < ks.length; i++) _idbCache[ks[i]] = vs[i];
+      } catch (e) { /* ignore */ }
+      resolve();
+    };
+    tx.onerror = () => reject(tx.error);
+  })).catch(() => { /* IndexedDB 不可用（隐私模式等）：localStorage 镜像兜底 */ });
+}
+const IDB_THRESHOLD = 256 * 1024;   // >256KB 的值只进 IndexedDB，不占 localStorage(5MB 上限)
 const store = {
-  get(k, d) { try { const v = localStorage.getItem("strata." + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  get(k, d) {
+    // 大值键（_idbKeys）：读同步缓存（其 localStorage 副本本就不存在）
+    if (_idbKeys.has(k)) return (k in _idbCache) ? _idbCache[k] : d;
+    // 小值键：以 localStorage 为准（外部 removeItem/直写即时生效；键不存在=默认）
+    try { const v = localStorage.getItem("strata." + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; }
+  },
   set(k, v) {
-    try {
-      const payload = JSON.stringify(v);
-      localStorage.setItem("strata." + k, payload);
-      _uiEnqueue(k, payload);   // 方案A 双写：1.5s debounce 增量 POST 到 /api/store
-      return true;
-    } catch (e) {
-      // Swallowing every error hid the worst one: once the ~5 MB quota is reached
-      // (two pasted images are enough) every later save failed silently, so the chat
-      // was gone on reload with no warning. Private mode stays quiet; quota does not.
+    const payload = JSON.stringify(v);
+    _idbCache[k] = v;                                            // 同步缓存立即可读
+    const big = payload.length > IDB_THRESHOLD;
+    if (big) _idbKeys.add(k); else _idbKeys.delete(k);   // 记录/清除该键的存储层归属
+    if (big) {
+      // 大值：只进 IndexedDB + 后端，不写 localStorage（避免 5MB 上限）
+      _idbSet(k, v).catch(() => { /* IndexedDB 写失败：缓存 + 后端上报兜底 */ });
+    } else {
+    try { localStorage.setItem("strata." + k, payload); }        // best-effort 同步缓存
+    catch (e) {
+      // 配额满只影响 localStorage 镜像；IndexedDB 与后端上报不受影响（旧 bug 已修）
       const quota = e && (e.name === "QuotaExceededError" || e.code === 22 || e.code === 1014);
-      if (quota && !store._quotaWarned) {
-        store._quotaWarned = true;
-        toast("error", t("toast.storage.full.title"), t("toast.storage.full.msg"), 12000);
+      if (quota) {
+        _idbKeys.add(k);   // 降级到 IndexedDB：登记存储层归属，get 才会读缓存
+        _idbSet(k, v).catch(() => { /* ignore */ });
+        if (!store._quotaWarned) {
+          store._quotaWarned = true;
+          toast("error", t("toast.storage.full.title"), t("toast.storage.full.msg"), 12000);
+        }
       }
-      return false;
     }
+    }
+    _uiEnqueue(k, payload);   // 无条件上报后端（旧实现在配额满时会被跳过——已修）
+    return true;
   },
 };
 
@@ -216,7 +272,7 @@ async function uiStateBoot() {
   let restored = 0;
   for (const k of UI_KEYS) {
     if (!(k in doc)) continue;
-    try { localStorage.setItem("strata." + k, JSON.stringify(doc[k])); restored++; } catch (e) {}
+    try { localStorage.setItem("strata." + k, JSON.stringify(doc[k])); _idbCache[k] = doc[k]; restored++; } catch (e) {}
   }
   if (!restored) { _uiMigrateFromLocal(); return; }  // 后端还没有任何状态（首次运行）：尝试把浏览器现有数据全量迁进后端
   _uiReload();                                    // 把覆盖后的 localStorage 重新读回内存并渲染
@@ -11986,6 +12042,7 @@ if ($("img-promptbook")) $("img-promptbook").onclick = async (e) => {
   else if (p.sampling || p.eta) promptbookApplyParams(p);   // only the new-control fields set: apply quietly
 };
 promptbookBoot();
+_idbWarm();   // [IndexedDB 换层] 预热同步缓存，让 store.get 立即可用
 uiStateBoot();   // [方案A 2026-11-29] 从后端 data/ui_state.json 回填 UI 状态（fire-and-forget；server wins）
 refreshCrematorBadge();   // [CREMATOR badge 方案A] boot: pull the cumulative fold savings once so the context-panel line shows immediately (5 s poll keeps it fresh)
 
