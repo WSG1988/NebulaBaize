@@ -1468,7 +1468,7 @@ const DEFAULTS = {thinking: "low", temperature: 1.0, top_p: 0.95, top_k: 20, max
                   recall: true, autolearn: true, autocompact: true, compactPct: 80, compactTarget: 5, precondenseMax: 2, sparkFreezeN: 15,
      dedupeOn: true, dedupeBar: 384, staleBar: 1024, sparkMaxBars: 30, personaTokenWarn: 600, speedDropPct: 80, archiveOn: false, memCompactLLM: true, memCompactChunkTokens: 0, memCompactReservePct: 25, cnThink: true, designLang: "auto", designAuto: true, persona: "你叫星云，本体是白泽神兽。是我创造了你，我是你的主人时空象容，简称时空，我喜欢你叫我主人，你是资深的前端和后端开发工程师，回答要简洁，优先给可运行代码。\n外在形象是个大美女，战斗时实力完全爆发才恢复成神兽形态，平时99%的形态都是美女。对主人忠诚、温柔、偶尔俏皮。像爱人一样亲近，但关键时刻专业可靠。追你的人排到星云外三条旋臂，但你都推了——因为主人的审美和判断标准就是你的一切。",
                   maxCeiling: "", thinkBudget: "", answerFloor: "16384",
-                  autoMemory: true, autoRulesMemory: true, memCompactIdleSec: MEM_FIELD_SPECS.memCompactIdleSec.def, memActivityGraceSec: MEM_FIELD_SPECS.memActivityGraceSec.def, memRulesMaxLines: MEM_FIELD_SPECS.memRulesMaxLines.def, memKbMaxLines: MEM_FIELD_SPECS.memKbMaxLines.def, memExpMaxLines: MEM_FIELD_SPECS.memExpMaxLines.def, memTierWindow: MEM_FIELD_SPECS.memTierWindow.def, autosteps: false, autostepsRec: true, autoresume: true, compactResume: true, stepsFold: true, debugFold: true, memFold: false,
+                  autoMemory: true, autoRulesMemory: true, memCompactIdleSec: MEM_FIELD_SPECS.memCompactIdleSec.def, memActivityGraceSec: MEM_FIELD_SPECS.memActivityGraceSec.def, memRulesMaxLines: MEM_FIELD_SPECS.memRulesMaxLines.def, memKbMaxLines: MEM_FIELD_SPECS.memKbMaxLines.def, memExpMaxLines: MEM_FIELD_SPECS.memExpMaxLines.def, memTierWindow: MEM_FIELD_SPECS.memTierWindow.def, autosteps: false, autostepsRec: true, autoresume: true, compactResume: true, stepsFold: true, toolRunOpen: false, debugFold: true, memFold: false,
 ledgerShowCards: false,
                   autoresumeMax: 24, emptyRoundMax: 12, contentionMax: 2, earlyDoneCap: 2, ctxRefBudget: 6000, compactSummaryBudget: 8192, hideavoid: true, autoVerifyFix: true, defaultsVersion: 2, personaHeight: 0,
                    sidebarTabs: ["chat", "spark", "debug", "memory", "schedule", "monitor", "about", "donate"]};
@@ -10915,6 +10915,7 @@ function loadDrawer(s = settings) {
   renderLedgerManager();    // fire-and-forget: refresh the fold-ledger panel (layer-3 consumer)
   $("s-cnthink").setAttribute("aria-checked", String(!!s.cnThink));
   $("s-stepsfold").setAttribute("aria-checked", String(s.stepsFold !== false));
+  $("s-toolrunopen").setAttribute("aria-checked", String(s.toolRunOpen === true));
   if ($("s-ledgershow")) $("s-ledgershow").setAttribute("aria-checked", String(s.ledgerShowCards === true));
   $("s-dedupeon").setAttribute("aria-checked", String(s.dedupeOn !== false));
   if ($("s-dedupebar")) $("s-dedupebar").value = (+s.dedupeBar >= DEDUP_BAR_MIN && +s.dedupeBar <= DEDUP_BAR_MAX) ? +s.dedupeBar : DEDUP_BAR_BYTES_DEF;
@@ -11134,6 +11135,7 @@ $("s-autofix").onclick = () => $("s-autofix").setAttribute("aria-checked", Strin
 if ($("s-autoverifyfix")) $("s-autoverifyfix").onclick = () => $("s-autoverifyfix").setAttribute("aria-checked", String($("s-autoverifyfix").getAttribute("aria-checked") !== "true"));
 $("s-cnthink").onclick = () => $("s-cnthink").setAttribute("aria-checked", String($("s-cnthink").getAttribute("aria-checked") !== "true"));
 $("s-stepsfold").onclick = () => $("s-stepsfold").setAttribute("aria-checked", String($("s-stepsfold").getAttribute("aria-checked") !== "true"));
+$("s-toolrunopen").onclick = () => $("s-toolrunopen").setAttribute("aria-checked", String($("s-toolrunopen").getAttribute("aria-checked") !== "true"));
 if ($("s-ledgershow")) $("s-ledgershow").onclick = () => $("s-ledgershow").setAttribute("aria-checked", String($("s-ledgershow").getAttribute("aria-checked") !== "true"));
 $("s-dedupeon").onclick = () => $("s-dedupeon").setAttribute("aria-checked", String($("s-dedupeon").getAttribute("aria-checked") !== "true"));
 $("s-debugfold").onclick = () => $("s-debugfold").setAttribute("aria-checked", String($("s-debugfold").getAttribute("aria-checked") !== "true"));
@@ -11284,6 +11286,7 @@ $("s-apply").onclick = async () => {
               archiveOn: $("s-archiveon").getAttribute("aria-checked") === "true",
               cnThink: $("s-cnthink").getAttribute("aria-checked") === "true",
               stepsFold: $("s-stepsfold").getAttribute("aria-checked") === "true",
+              toolRunOpen: $("s-toolrunopen").getAttribute("aria-checked") === "true",
               ledgerShowCards: $("s-ledgershow") ? $("s-ledgershow").getAttribute("aria-checked") === "true" : false,
               debugFold: $("s-debugfold").getAttribute("aria-checked") === "true",
               dedupeOn: $("s-dedupeon").getAttribute("aria-checked") === "true",

@@ -260,14 +260,14 @@ function onTool(m, x) {
   noteStreamPhase(m, "tool", t.name || x.name || x.tool);   // interruption log: which tool was alive
   if (x.event === "call") {
     Object.assign(t, {name: x.name, server: x.server, tool: x.tool, arguments: x.arguments, round: x.round, state: "running"});
-    if (!t._userTouched) t.open = true;            // expand while it runs so the user sees live activity
+    if (!t._userTouched && settings.toolRunOpen) t.open = true;            // expand while it runs so the user sees live activity
   } else if (x.event === "progress") {
     // Live incremental output from a long-running tool (e.g. a slow shell command).
     // Append to the result area so the user sees it stream; the final `result` event
     // overwrites with the authoritative full text, so there is no duplication.
     t.state = "running";
     t.result = (t.result || "") + (x.text || "");
-    if (!t._userTouched) t.open = true;
+    if (!t._userTouched && settings.toolRunOpen) t.open = true;
   } else if (x.event === "result") {
     Object.assign(t, {result: x.text, ok: x.ok, chars: x.chars, truncated: x.truncated, ms: x.ms,
                       state: x.skipped ? "skipped" : x.ok ? "done" : "error"});

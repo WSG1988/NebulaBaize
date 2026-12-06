@@ -469,7 +469,9 @@ try {
 // app.js; pure over its arguments, no DOM, no app_utils symbols. Its tier-B sibling assistantMessages
 // was deliberately LEFT behind (it calls toolResultText from app_utils.js, a later script -- same
 // boot-order trap as splitForCompact).
-const ONTOOL_SRC = "function onTool(m, x) {\n  if (x.event === \"limit\") { m.limit = x.max_rounds; m.canContinue = true; return; }\n  m.tools = m.tools || [];\n  let t = m.tools.find((y) => y.id === x.id);\n  if (!t) { t = {id: x.id, name: x.name, at: m.text.length, rat: m.reasoning.length, state: \"writing\"}; m.tools.push(t); }\n  noteStreamPhase(m, \"tool\", t.name || x.name || x.tool);   // interruption log: which tool was alive\n  if (x.event === \"call\") {\n    Object.assign(t, {name: x.name, server: x.server, tool: x.tool, arguments: x.arguments, round: x.round, state: \"running\"});\n    if (!t._userTouched) t.open = true;            // expand while it runs so the user sees live activity\n  } else if (x.event === \"progress\") {\n    // Live incremental output from a long-running tool (e.g. a slow shell command).\n    // Append to the result area so the user sees it stream; the final `result` event\n    // overwrites with the authoritative full text, so there is no duplication.\n    t.state = \"running\";\n    t.result = (t.result || \"\") + (x.text || \"\");\n    if (!t._userTouched) t.open = true;\n  } else if (x.event === \"result\") {\n    Object.assign(t, {result: x.text, ok: x.ok, chars: x.chars, truncated: x.truncated, ms: x.ms,\n                      state: x.skipped ? \"skipped\" : x.ok ? \"done\" : \"error\"});\n                      t.skipreason = x.skipreason || null;\n    if (!t._userTouched) t.open = false;           // collapse once it finishes (unless the user pinned it open)\n  }\n}";
+// 2026-12-08: onTool expand branch gated by settings.toolRunOpen (default OFF);
+// RUN probe injects settings:{toolRunOpen:false}; switch lock: tests/test_toolrun_open.mjs.
+const ONTOOL_SRC = "function onTool(m, x) {\n  if (x.event === \"limit\") { m.limit = x.max_rounds; m.canContinue = true; return; }\n  m.tools = m.tools || [];\n  let t = m.tools.find((y) => y.id === x.id);\n  if (!t) { t = {id: x.id, name: x.name, at: m.text.length, rat: m.reasoning.length, state: \"writing\"}; m.tools.push(t); }\n  noteStreamPhase(m, \"tool\", t.name || x.name || x.tool);   // interruption log: which tool was alive\n  if (x.event === \"call\") {\n    Object.assign(t, {name: x.name, server: x.server, tool: x.tool, arguments: x.arguments, round: x.round, state: \"running\"});\n    if (!t._userTouched && settings.toolRunOpen) t.open = true;            // expand while it runs so the user sees live activity\n  } else if (x.event === \"progress\") {\n    // Live incremental output from a long-running tool (e.g. a slow shell command).\n    // Append to the result area so the user sees it stream; the final `result` event\n    // overwrites with the authoritative full text, so there is no duplication.\n    t.state = \"running\";\n    t.result = (t.result || \"\") + (x.text || \"\");\n    if (!t._userTouched && settings.toolRunOpen) t.open = true;\n  } else if (x.event === \"result\") {\n    Object.assign(t, {result: x.text, ok: x.ok, chars: x.chars, truncated: x.truncated, ms: x.ms,\n                      state: x.skipped ? \"skipped\" : x.ok ? \"done\" : \"error\"});\n                      t.skipreason = x.skipreason || null;\n    if (!t._userTouched) t.open = false;           // collapse once it finishes (unless the user pinned it open)\n  }\n}\n";
 ok(core.includes(ONTOOL_SRC), "L14a core defines onTool byte-identically");
 ok(!/function\s+onTool\s*\(/.test(appjs), "L14b app.js no longer DEFINES onTool");
 ok(/[^\w]onTool\(m,\s*j\.strata_mcp\)/.test(appjs), "L14c app.js call site intact");
@@ -479,7 +481,7 @@ const coreNoOT = core.replace(ONTOOL_SRC, "");
 ok(core.includes(ONTOOL_SRC) && !coreNoOT.includes(ONTOOL_SRC), "L14-DECOY strip onTool trips the lock");
 // RUN the reducer on the real core
 try {
-  const sb14 = { window: {}, Object, Array, Math, JSON };
+  const sb14 = { window: {}, Object, Array, Math, JSON, settings: { toolRunOpen: false } };
   vm.createContext(sb14);
   vm.runInContext(core, sb14, { filename: "app_core.js#ontool" });
   ok(typeof sb14.onTool === "function", "RUN onTool is a function on the global after real core eval");
@@ -489,8 +491,8 @@ try {
   ok(m.limit === 3 && m.canContinue === true, "RUN onTool folds a limit event");
   sb14.onTool(m, { event: "call", id: "t1", name: "shell", server: "s", tool: "shell", arguments: "ls" });
   ok(Array.isArray(m.tools) && m.tools.length === 1 && m.tools[0].name === "shell"
-     && m.tools[0].state === "running" && m.tools[0].open === true,
-     "RUN onTool opens a running call record and auto-expands it");
+     && m.tools[0].state === "running" && m.tools[0].open !== true,
+     "RUN onTool opens a running call record and leaves it folded while toolRunOpen is off");
   sb14.onTool(m, { event: "result", id: "t1", text: "done", ok: true });
   ok(m.tools[0].result === "done" && m.tools[0].state === "done" && m.tools[0].open === false,
      "RUN onTool folds the result event and collapses the record");
