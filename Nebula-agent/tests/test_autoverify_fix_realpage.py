@@ -183,7 +183,7 @@ def main() -> int:
     # Only copy what the page loads: i18n.js, app_utils.js, app.js, admin.js, tokens.css, components.css, app.css, favicon.svg, sprite.svg, img/
     # Faster than full copy and sufficient for the harness.
     os.makedirs(web_copy, exist_ok=True)
-    for fname in ["i18n.js", "app_utils.js", "app_core.js", "app.js", "admin.js", "tokens.css", "components.css", "app.css"]:
+    for fname in ["i18n.js", "app_utils.js", "app_calc.js", "app_data.js", "app_core.js", "app.js", "admin.js", "tokens.css", "components.css", "app.css"]:
         src_f = os.path.join(WEB, fname)
         if os.path.isfile(src_f):
             shutil.copy2(src_f, os.path.join(web_copy, fname))
