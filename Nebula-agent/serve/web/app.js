@@ -8089,18 +8089,6 @@ function reorderSpark(dragId, dropId) {
 // the caller) means the only markup reaching innerHTML is our own <a> -- XSS-safe, no double-escaping.
 // Trailing sentence punctuation (.,;:!?) and a closing )/]/} are kept OUTSIDE the link so prose reads
 // right; newlines become <br> to preserve the line breaks the old textContent= path kept.
-function linkifyUrls(raw) {
-  if (!raw) return "";
-  const esc2 = String(raw).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const urlRe = /(?:https?:\/\/|mailto:)[^\s<>"')\]]+/gi;
-  const html = esc2.replace(urlRe, (u) => {
-    let tail = "";
-    const m = u.match(/[.,;:!?)\]}\"]+$/);            // trailing punctuation that is likely NOT part of the URL
-    if (m) { tail = m[0]; u = u.slice(0, u.length - tail.length); }
-    return '<a class="st-url" href="' + u + '" target="_blank" rel="noopener noreferrer">' + u + '</a>' + tail;
-  });
-  return html.replace(/\n/g, "<br>");
-}
 // Paste-a-single-link layer (2026-12): returns true if it handled the event by inserting ONLY the
 // link's href as plain text. Guards: not an image paste, clipboard HTML holds EXACTLY one anchor whose
 // href is external (http/mailto), and removing that anchor leaves no other visible text (so a link

@@ -364,5 +364,40 @@ try {
      "RUN renderTotals USES the registered fmt (summary changes -> the seam is load-bearing, not decorative)");
 } catch (e) { ok(false, "RUN renderTotals probe threw: " + e.message); }
 
+// ---- L11 linkifyUrls migration (C-tier SEVENTH leaf; a PURE string transform) ----------------------
+// linkifyUrls (bare http(s)/mailto -> clickable colored <a>) moved BYTE-IDENTICALLY from app.js to
+// app_core.js. It reads no shared state (String/replace/match/slice + regex literals), no document, no
+// AppState -- so it hoists to the realm global from app_core's SLOPPY top level and app.js's two render
+// call sites resolve it via the shared classic-script realm (same mechanism as the isCE leaf #1). Chosen
+// over grey-area siblings (mdEmbedOrLink/codeBlock read module globals; hasValidImageHtml reads document).
+const LI_SRC = "function linkifyUrls(raw) {\n  if (!raw) return \"\";\n  const esc2 = String(raw).replace(/&/g, \"&amp;\").replace(/</g, \"&lt;\").replace(/>/g, \"&gt;\");\n  const urlRe = /(?:https?:\\/\\/|mailto:)[^\\s<>\"')\\]]+/gi;\n  const html = esc2.replace(urlRe, (u) => {\n    let tail = \"\";\n    const m = u.match(/[.,;:!?)\\]}\\\"]+$/);            // trailing punctuation that is likely NOT part of the URL\n    if (m) { tail = m[0]; u = u.slice(0, u.length - tail.length); }\n    return '<a class=\"st-url\" href=\"' + u + '\" target=\"_blank\" rel=\"noopener noreferrer\">' + u + '</a>' + tail;\n  });\n  return html.replace(/\\n/g, \"<br>\");\n}";
+ok(core.includes(LI_SRC), "L11a app_core.js defines function linkifyUrls byte-identically");
+ok(!/function\s+linkifyUrls\s*\(/.test(appjs), "L11b app.js no longer DEFINES linkifyUrls (moved out)");
+ok(/[^\w]linkifyUrls\(/.test(appjs), "L11c app.js still CALLS linkifyUrls( (render call sites intact)");
+// decoy1: stripping linkifyUrls from core trips L11a
+const coreNoLi = core.replace(/function\s+linkifyUrls\(raw\)\s*\{[\s\S]*?\n\}/, "");
+ok(core.includes(LI_SRC) && !coreNoLi.includes(LI_SRC), "L11-DECOY strip linkifyUrls from core trips the byte-identical lock");
+// decoy2: re-adding a def to app.js trips L11b
+const appjsAddLi = appjs + "\nfunction linkifyUrls(r) { return r; }\n";
+ok(!/function\s+linkifyUrls\s*\(/.test(appjs) && /function\s+linkifyUrls\s*\(/.test(appjsAddLi),
+   "L11-DECOY re-adding linkifyUrls def to app.js trips the moved-out lock");
+// RUN linkifyUrls behaviour in a fresh vm over the REAL core: bare URL -> colored clickable anchor;
+// trailing punctuation outside the link; newline -> <br>; empty -> "".
+try {
+  const sb11 = { window: {}, Object, RegExp, Function, Array, String };
+  vm.createContext(sb11);
+  vm.runInContext(core, sb11, { filename: "app_core.js#li" });
+  const li = (typeof sb11.linkifyUrls === "function") ? sb11.linkifyUrls : sb11.window.linkifyUrls;
+  ok(typeof li === "function", "RUN linkifyUrls is a function on the global after real core eval");
+  const out = li("see https://example.org/a for details");
+  ok(out.includes("<a class=\"st-url\" href=\"https://example.org/a\"") && out.includes("target=\"_blank\""),
+     "RUN linkifyUrls wraps a bare URL in a colored clickable anchor");
+  ok(li("") === "" && li(null) === "", "RUN linkifyUrls is null/empty safe");
+  const brOut = li("a https://x.org/p\nb");
+  ok(brOut.includes("<br>"), "RUN linkifyUrls converts newlines to <br>");
+  const tailOut = li("visit https://example.org/a.");
+  ok(tailOut.includes("href=\"https://example.org/a\"") && tailOut.trim().endsWith(".") && !tailOut.includes("a.</a>"),
+     "RUN linkifyUrls keeps trailing punctuation OUTSIDE the link");
+} catch (e) { ok(false, "RUN linkifyUrls probe threw: " + e.message); }
 console.log(fails === 0 ? "APP_CORE_CONTRACT: ALL GREEN" : "APP_CORE_CONTRACT: " + fails + " FAIL");
 process.exit(fails === 0 ? 0 : 1);

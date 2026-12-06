@@ -171,3 +171,24 @@ function renderTotals(t) {
   return `Since ${since}: ${n(t.requests)} requests \u00b7 ${n(read)} prompt tokens read${pSpeed} (${n(t.reused)} reused) \u00b7 ` +
          `${n(t.output_tokens)} written${oSpeed}`;
 }
+// ---- C-tier REAL view leaf #7 (phase 3) ---------------------------------------------------------
+// linkifyUrls turns bare http(s)/mailto URLs in a message into clickable colored <a> links. It is a pure
+// string transform: it reads NO shared state (String/replace/match/slice + regex literals only), touches no
+// document and needs no AppState seam, so it moves BYTE-IDENTICAL from app.js and resolves at app.js's call
+// sites via the shared classic-script realm global (same mechanism as the isCE leaf #1). It is the recorded
+// "bare-URL clickable links" rendering half of the paste-link-only mechanism; the input half,
+// pasteLinkOnlyIfNeeded, stays in app.js (it reads the clipboard/DOM). Chosen over grey-area siblings:
+// mdEmbedOrLink (module-global mdKindOf/mdImageTag/t), codeBlock (esc/t/icon/hl), hasValidImageHtml
+// (reads document) were read and REJECTED as non-pure.
+function linkifyUrls(raw) {
+  if (!raw) return "";
+  const esc2 = String(raw).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const urlRe = /(?:https?:\/\/|mailto:)[^\s<>"')\]]+/gi;
+  const html = esc2.replace(urlRe, (u) => {
+    let tail = "";
+    const m = u.match(/[.,;:!?)\]}\"]+$/);            // trailing punctuation that is likely NOT part of the URL
+    if (m) { tail = m[0]; u = u.slice(0, u.length - tail.length); }
+    return '<a class="st-url" href="' + u + '" target="_blank" rel="noopener noreferrer">' + u + '</a>' + tail;
+  });
+  return html.replace(/\n/g, "<br>");
+}
