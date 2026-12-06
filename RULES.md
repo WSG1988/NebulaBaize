@@ -380,3 +380,5 @@ jsdom 里 new Function 求值"含外层局部变量(如 inject/hist)的生产赋
 文档 commit 晚于首份 bundle 时，push 新 HEAD 后必须重跑 backup-bundle --keep 14 让双盘含最终权威 HEAD；验证用 git ls-remote <bundle文件> 同时探针 refs/heads/main 与 refs/tags/<tag>，E/F 两盘各探一次
 计划文档标题行的日期段（如 12-05→12-10）记录的是阶段活跃区间，新增叶子时须同步把区间末端改到最新工作日，勿只加条目不改日期
 IndexedDB 换层/重写 store 块时，常量声明（IDB_NAME/IDB_STORE/IDB_VER）易随整块替换丢失——重写后必须 node --check + 跑一次 _idbSet/_idbSize 探针坐实全链路，不能只看语法过
+三方脚本对账门禁 tests/test_tri_party_scripts.mjs 已登记 SUITES：移动 app_*.js 符号后若改变任何测试的 concat boot 链腿集合，须同 commit 重跑 tools/_q 基线生成脚本刷新 tests/_tri_party_baseline.json（只许增腿；丢腿即 T2 红、新链未登记即 T3 红）
+app_utils→app_core 迁移的 TDZ 前置判据（已两轮验证）：调用点均在函数体内（非 col-0 const/let 初始化器）才可后移；app.js 的 266 条 col-0 声明扫描是标准核查法

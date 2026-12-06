@@ -53,6 +53,8 @@ C 档前置闸门已建、真拆已开始，按「0 引用起步→逐个读研�
 - **C 档判留总账（截至十三拆）**：`splitForCompact` / `assistantMessages` 因跨脚本依赖（引用 app_utils 符号）判留；`mdEmbedOrLink`/`codeBlock`（读模块全局）、`hasValidImageHtml`（读 document）、`restoreMemExpand`/`memExpandAll`（经 $ 读 DOM）非纯不拆；C 档真叶子累计 = **13 枚**（四纯叶子 + 两走接缝 + linkifyUrls + A 组三叶子 + CREMATOR 对 + onTool）。
 - **接线机制（实测坐实，C 档反复踩点的总结）**：四个叶子都是 `function` 声明，sloppy 顶层声明 **hoists 到 realm global、跨 eval 词法可见**，故凡 boot 触达它们的测试只需在 boot eval 前拼入 `app_core.js` 即可。唯一特例：app.js 顶层是 `"use strict"`——把 app_core 与 app.js 拼进同一次 eval 会使整段程序变 strict，strict eval 里顶层 function **不 hoist 到 window**；因此凡断言「`window.isCE` 存在」的测试（`test_question_key_contenteditable.mjs`）必须**分两步 eval**（先单独 sloppy eval app_core 让 isCE 上 window，再 eval app.js），并把其原 grep app.js 源文本的静态锁**正当改 grep app_core.js**（迁移推翻旧落点形态，锁「是真函数」事实）。`makeDraggableCard` 在测试树里 0 引用、handler 不在 boot 链，故第三拆 **0 接线**（全套实测坐实 RED=0）。
 - **逐个读研判（load-bearing）**：数据驱动 ext=0 扫描（ext = body 内读的模块全局名，减参数减局部声明；不做 property-key 剥离以免漏报真依赖）出候选后**逐个读 body 核验**——扫描器 property-key-as-local 启发式会把引用模块级 `const fmt` 的 `renderTotals`、含 `typeof API_KEY`/`location` 灰区的 `buildRequestCurl` 误报 ext=0，二者实非纯叶子，留 app.js 待 AppState 承载其状态，不强搬。
+- **第十四/十五叶子 = splitForCompact + assistantMessages（B 组收尾，2026-12-07，commit `1db0a0e`）**：两叶此前因调用 app_utils 符号（renderMsgForCompact/toolResultText）判留；先整合把两 helper 迁入 app_core（commit `a79d1b6`），再按 TDZ 前置铁律（调用点均在函数体内、外部依赖仅内置对象+已迁 helper）把两叶逐字节迁入 app_core，app.js 留 tombstone。**判留决策被正当推翻时L13d/L14d 同 commit 更新为锁新事实**（core 有定义 + app.js 无定义 + 调用点完好），并同步 app_core #11-#12/#13 两处陈旧注释。C 档真叶子累计 = **15 枚**。
+- **配套门禁（2026-12-07）**：`tests/test_tri_party_scripts.mjs` 三方对账——index.html script 清单（权威）vs 测试 concat boot 链（冻结基线 `tests/_tri_party_baseline.json`，只许增腿不许丢腿）vs 真页 e2e 复制清单（必含全部 app 脚本）。搬叶子后凡测试 boot 链获得新腿须重生成基线，否则 T3 红（该机制已实咬一次：app_utils_jsdom 加 app_core 腿后即时翻红）。
 - **收尾硬证**：每拆一次全套回归 `REGRESSION: ALL GREEN`（含 APP_CORE_CONTRACT 全 L1–L11）；`git numstat == --ignore-cr-at-eol` 零行尾污染（含 i/-text 测试文件按 HEAD blob 字节重建）；commit + push origin/main 同步 0 0。C 档真正的价值是把「视图函数经 app_core 承载、调用点经共享 classic-script realm 解析」立成合法、回归全绿、可逐项回滚的先例——四叶子 + helper 接缝各有独立 commit 可单点回滚。
 
 ## 每阶段统一纪律（沿用既有铁律）
@@ -64,6 +66,7 @@ C 档前置闸门已建、真拆已开始，按「0 引用起步→逐个读研�
 5. 新模块加契约门禁（导出集合即真相源，仿 `test_app_utils_contract.mjs`）并登记进 `tools/run_tests.py` SUITES。
 6. 收尾：node --check → 对应 jsdom 门禁 → run_tests.py 全套 ALL GREEN → git numstat==--ignore-cr-at-eol 零行尾污染 → commit -F。
 7. app.js/app_calc.js 写回统一 CRLF。
+8. **TDZ 前置铁律（2026-12-07 增补）**：摘任何叶子前，先扫其全部调用点是否落在 col-0 `const/let` 初始化器（boot 期即求值）里——若是，函数声明虽 hoist，初始化器求值时刻仍可能撞上 TDZ/未初始化引用，须先确认调用序或改注。判据脚本化：对 app.js 全文 grep `^(const|let|var)\s.*\b<fnName>\b`，零命中才可安全后移。splitForCompact/assistantMessages 两叶即按此判据（调用点均在函数体内）完成迁移。
 ## 阶段三（C 档）验收：APP_CORE_CONTRACT L1–L14 门禁清单
 
 所有 C 档叶子由单一 jsdom 门禁 `tests/test_app_core_contract.mjs` 逐层锁死（每层 = 定义 byte-identical + app.js 定义移出 + 调用点在 + 可选判留/DECOY/RUN）：

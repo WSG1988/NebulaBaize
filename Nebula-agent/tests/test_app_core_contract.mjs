@@ -438,8 +438,8 @@ try {
 // ---- L13 the CREMATOR pair migration (C-tier leaves #11-#12) --------------------------------------
 // ledgerKey (FNV-1a bubble-id hash) + normalizeForReconcile (markdown/HTML -> plain-text bubble
 // normaliser) moved BYTE-IDENTICALLY from app.js; both are pure string transforms. splitForCompact
-// was deliberately LEFT behind (it calls renderMsgForCompact in app_utils.js, a later script --
-// moving it into the earlier app_core.js would break boot order for app_core+app-only tests).
+// was LEFT behind at the time (it called renderMsgForCompact in app_utils.js, a later script);
+// 2026-12-07 both moved into app_core after the helper consolidation (see L13d/L13e).
 const LEDGERKEY_SRC = "function ledgerKey(s) {\n  let h = 0x811c9dc5 >>> 0;\n  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }\n  return h.toString(16).padStart(8, \"0\");\n}";
 const NORMREC_SRC = "function normalizeForReconcile(s) {\n  if (!s) return \"\";\n  let x = String(s);\n  x = x.replace(/```(?:proposal|nextsteps|plan)[\\s\\S]*?```/g, \" \");  // structured blocks are moved out of the bubble\n  x = x.replace(/```[\\s\\S]*?```/g, \" \");                              // code fences (rendered as <pre>, symmetric)\n  x = x.replace(/`([^`]*)`/g, \"$1\");                                   // inline code markers\n  x = x.replace(/[>*_~#]/g, \"\");                                       // markdown emphasis/heading/blockquote markers\n  x = x.replace(/^\\s*[-*+]\\s+/gm, \"\");                                // list bullets (rendered without the marker)\n  x = x.replace(/<[^>]+>/g, \" \");                                      // any HTML tags\n  x = x.replace(/\\s+/g, \" \").trim();\n  return x;\n}";
 ok(core.includes(LEDGERKEY_SRC), "L13a core defines ledgerKey byte-identically");
@@ -448,7 +448,11 @@ ok(!/function\s+ledgerKey\s*\(/.test(appjs) && !/function\s+normalizeForReconcil
    "L13b app.js no longer DEFINES the pair");
 ok(/[^\w]ledgerKey\(/.test(appjs) && /[^\w]normalizeForReconcile\(/.test(appjs),
    "L13c app.js call sites intact");
-ok(/function\s+splitForCompact\s*\(/.test(appjs), "L13d splitForCompact was LEFT in app.js (depends on app_utils renderMsgForCompact)");
+// 2026-12-07: the LEFT-behind decision was overturned -- renderMsgForCompact moved into
+// app_core first, then splitForCompact followed (phase-3 completion). Lock the new facts.
+ok(/function\s+splitForCompact\s*\(/.test(core) && !/function\s+splitForCompact\s*\(/.test(appjs),
+   "L13d splitForCompact now lives in app_core (moved 2026-12-07, no longer in app.js)");
+ok(/splitForCompact\(original,\s*budget\)/.test(appjs), "L13e app.js call site intact");
 const coreNoPair = core.replace(LEDGERKEY_SRC, "");
 ok(core.includes(LEDGERKEY_SRC) && !coreNoPair.includes(LEDGERKEY_SRC), "L13-DECOY strip ledgerKey trips the lock");
 // RUN the pair on the real core
@@ -467,16 +471,18 @@ try {
 // ---- L14 the stream event reducer migration (C-tier real leaf #13; tier-B first cut) ------------------
 // onTool (folds one strata_mcp stream event into the bubble tool records) moved BYTE-IDENTICALLY from
 // app.js; pure over its arguments, no DOM, no app_utils symbols. Its tier-B sibling assistantMessages
-// was deliberately LEFT behind (it calls toolResultText from app_utils.js, a later script -- same
-// boot-order trap as splitForCompact).
+// was LEFT behind at the time (it called toolResultText from app_utils.js -- same boot-order
+// trap as splitForCompact); 2026-12-07 both moved into app_core after the helper consolidation.
 // 2026-12-08: onTool expand branch gated by settings.toolRunOpen (default OFF);
 // RUN probe injects settings:{toolRunOpen:false}; switch lock: tests/test_toolrun_open.mjs.
 const ONTOOL_SRC = "function onTool(m, x) {\n  if (x.event === \"limit\") { m.limit = x.max_rounds; m.canContinue = true; return; }\n  m.tools = m.tools || [];\n  let t = m.tools.find((y) => y.id === x.id);\n  if (!t) { t = {id: x.id, name: x.name, at: m.text.length, rat: m.reasoning.length, state: \"writing\"}; m.tools.push(t); }\n  noteStreamPhase(m, \"tool\", t.name || x.name || x.tool);   // interruption log: which tool was alive\n  if (x.event === \"call\") {\n    Object.assign(t, {name: x.name, server: x.server, tool: x.tool, arguments: x.arguments, round: x.round, state: \"running\"});\n    if (!t._userTouched && settings.toolRunOpen) t.open = true;            // expand while it runs so the user sees live activity\n  } else if (x.event === \"progress\") {\n    // Live incremental output from a long-running tool (e.g. a slow shell command).\n    // Append to the result area so the user sees it stream; the final `result` event\n    // overwrites with the authoritative full text, so there is no duplication.\n    t.state = \"running\";\n    t.result = (t.result || \"\") + (x.text || \"\");\n    if (!t._userTouched && settings.toolRunOpen) t.open = true;\n  } else if (x.event === \"result\") {\n    Object.assign(t, {result: x.text, ok: x.ok, chars: x.chars, truncated: x.truncated, ms: x.ms,\n                      state: x.skipped ? \"skipped\" : x.ok ? \"done\" : \"error\"});\n                      t.skipreason = x.skipreason || null;\n    if (!t._userTouched) t.open = false;           // collapse once it finishes (unless the user pinned it open)\n  }\n}\n";
 ok(core.includes(ONTOOL_SRC), "L14a core defines onTool byte-identically");
 ok(!/function\s+onTool\s*\(/.test(appjs), "L14b app.js no longer DEFINES onTool");
 ok(/[^\w]onTool\(m,\s*j\.strata_mcp\)/.test(appjs), "L14c app.js call site intact");
-ok(/function\s+assistantMessages\s*\(/.test(appjs),
-   "L14d assistantMessages LEFT in app.js (depends on app_utils toolResultText)");
+// 2026-12-07: same overturn as L13d -- toolResultText moved first, assistantMessages followed.
+ok(/function\s+assistantMessages\s*\(/.test(core) && !/function\s+assistantMessages\s*\(/.test(appjs),
+   "L14d assistantMessages now lives in app_core (moved 2026-12-07, no longer in app.js)");
+ok(/\.\.\.assistantMessages\(m\)/.test(appjs), "L14e app.js call site intact");
 const coreNoOT = core.replace(ONTOOL_SRC, "");
 ok(core.includes(ONTOOL_SRC) && !coreNoOT.includes(ONTOOL_SRC), "L14-DECOY strip onTool trips the lock");
 // RUN the reducer on the real core
