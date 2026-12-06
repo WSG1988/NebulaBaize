@@ -1,5 +1,5 @@
 {
-  "selected": "qwen4-35b-a3b-balanced-abliterated.strata",
+  "selected": "qwen3.8-flash-next-iq3_s",
   "models": [
     {
       "id": "qwen3.8-flash-next-iq3_s",
