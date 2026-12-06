@@ -28,12 +28,12 @@ const EXPORTS = [
   "assembleStreamBubbles", "computeWaterfall",
   "nebTaskFromTool", "inflightToolName",
   "mdKindOf", "mdImageTag",
-  "buildCtxArr", "renderMsgForCompact",
+  "buildCtxArr",
   "sparkIsExecuted", "sparkTimeCompare",
   "splitPath",
   "proposalMarkdown",
   "designFileName", "safeGroup", "endpointKey",
-  "normalizeTags", "toolResultText",
+  "normalizeTags",
   "_memEstTokens", "_memEntryCount",
 ];
 
@@ -77,6 +77,15 @@ for (const name of EXPORTS) {
 for (const name of EXPORTS) {
   const re = new RegExp("function\\s+" + name + "\\s*\\(");
   ok(!re.test(appjs), "L2b app.js does NOT redefine " + name);
+}
+
+// ---- L2m: 2026-12-07 migration -- these two left app_utils for app_core ----
+const CORE = join(WEB, "app_core.js");
+const core = readFileSync(CORE, "utf8").replace(/\r\n/g, "\n");
+for (const name of ["renderMsgForCompact", "toolResultText"]) {
+  const re = new RegExp("function\\s+" + name + "\\s*\\(");
+  ok(re.test(core), "L2m app_core defines " + name + " (migrated 2026-12-07)");
+  ok(!re.test(utils), "L2m app_utils no longer defines " + name);
 }
 
 // ---- L2-DECOY: if app.js redefined one, the no-redefine lock flips red ----
