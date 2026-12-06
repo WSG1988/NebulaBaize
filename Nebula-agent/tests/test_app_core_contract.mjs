@@ -399,5 +399,41 @@ try {
   ok(tailOut.includes("href=\"https://example.org/a\"") && tailOut.trim().endsWith(".") && !tailOut.includes("a.</a>"),
      "RUN linkifyUrls keeps trailing punctuation OUTSIDE the link");
 } catch (e) { ok(false, "RUN linkifyUrls probe threw: " + e.message); }
+// ---- L12 memory-text trio migration (C-tier leaves #8-#10; A-group) ----------------------------
+// parseMemoryScope / sealFruitlessBody / parseAudit (three PURE regex/string parsers: memory-line
+// scope prefix, zero-hits seal decision, audit-line parsing) moved BYTE-IDENTICALLY from app.js.
+// Same realm-global mechanism as the isCE / linkifyUrls leaves. LI_SRC literals are generated from
+// the actual core file (js_dq) to avoid hand-escaping errors.
+const PARSEMEMORYSCOPE_SRC = "function parseMemoryScope(line) {\n  const g = /^\\[\\s*global\\s*\\]\\s*(.*)$/i.exec(line || \"\");\n  if (g) { const t = g[1].trim(); return t ? {scope: \"global\", text: t} : {scope: \"workspace\", text: \"\"}; }\n  const w = /^\\[\\s*workspace\\s*\\]\\s*(.*)$/i.exec(line || \"\");\n  if (w) return {scope: \"workspace\", text: w[1].trim()};\n  return {scope: \"workspace\", text: line};\n}";
+const SEALFRUITLESSBODY_SRC = "function sealFruitlessBody(body) {\n  if (typeof body !== \"string\") return false;\n  const t = body.trim().toLowerCase();\n  if (t.length === 0) return true;                  // an empty result is a miss\n  if (t.length > 240) return false;                 // a long body is a real hit, never sealed\n  return /^(no results|no match(es)?|nothing found|no chunks for|not found:|no hits|0 results)/.test(t);\n}";
+const PARSEAUDIT_SRC = "function parseAudit(text) {\n  if (!text) return [];\n  return text.split(\"\\n\").map((l) => l.trim()).filter(Boolean).map((l) => {\n    const m = l.match(/^-\\s*\\[(\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2})\\]\\s*(.*)$/);\n    return m ? {ts: m[1], text: m[2]} : {ts: \"\", text: l.replace(/^-\\s*/, \"\")};\n  });\n}";
+ok(core.includes(PARSEMEMORYSCOPE_SRC), "L12a core defines parseMemoryScope byte-identically");
+ok(core.includes(SEALFRUITLESSBODY_SRC), "L12a core defines sealFruitlessBody byte-identically");
+ok(core.includes(PARSEAUDIT_SRC), "L12a core defines parseAudit byte-identically");
+ok(!/function\s+parseMemoryScope\s*\(/.test(appjs) && !/function\s+sealFruitlessBody\s*\(/.test(appjs)
+   && !/function\s+parseAudit\s*\(/.test(appjs), "L12b app.js no longer DEFINES the trio");
+ok(/map\(parseMemoryScope\)/.test(appjs) && /[^\w]sealFruitlessBody\(/.test(appjs)
+   && /[^\w]parseAudit\(/.test(appjs), "L12c app.js call sites intact");
+// decoy: stripping one member trips its byte-identical lock
+const coreNoTrio = core.replace(PARSEAUDIT_SRC, "");
+ok(core.includes(PARSEAUDIT_SRC) && !coreNoTrio.includes(PARSEAUDIT_SRC), "L12-DECOY strip parseAudit trips the lock");
+// RUN the trio's real behaviour on the realm global
+try {
+  const sb12 = { window: {}, Object, RegExp, Function, Array, String, JSON };
+  vm.createContext(sb12);
+  vm.runInContext(core, sb12, { filename: "app_core.js#trio" });
+  const f = (n) => (typeof sb12[n] === "function") ? sb12[n] : sb12.window[n];
+  ok(typeof f("parseMemoryScope") === "function" && typeof f("sealFruitlessBody") === "function"
+     && typeof f("parseAudit") === "function", "RUN the trio are functions on the global after real core eval");
+  ok(f("parseMemoryScope")("[global] x").scope === "global" && f("parseMemoryScope")("[global] x").text === "x",
+     "RUN parseMemoryScope parses a [global] prefix");
+  ok(f("parseMemoryScope")("plain").scope === "workspace", "RUN parseMemoryScope defaults to workspace");
+  ok(f("sealFruitlessBody")("No results") === true && f("sealFruitlessBody")("a long real hit body ".repeat(20)) === false,
+     "RUN sealFruitlessBody seals zero-hits and passes real hits");
+  const au = f("parseAudit")("- [2026-12-06 12:00] did a thing");
+  ok(au.length === 1 && au[0].ts === "2026-12-06 12:00" && au[0].text === "did a thing",
+     "RUN parseAudit parses an audit line");
+  ok(f("parseAudit")("") .length === 0, "RUN parseAudit is empty-safe");
+} catch (e) { ok(false, "RUN trio probe threw: " + e.message); }
 console.log(fails === 0 ? "APP_CORE_CONTRACT: ALL GREEN" : "APP_CORE_CONTRACT: " + fails + " FAIL");
 process.exit(fails === 0 ? 0 : 1);

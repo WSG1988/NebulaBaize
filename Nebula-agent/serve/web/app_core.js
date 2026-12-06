@@ -192,3 +192,31 @@ function linkifyUrls(raw) {
   });
   return html.replace(/\n/g, "<br>");
 }
+// ---- C-tier REAL memory-text trio, leaves #8-#10 (phase 3, A-group) -------------------------------
+// parseMemoryScope (parse a memory line's [global]/[workspace] scope prefix), sealFruitlessBody
+// (the CREMATOR zero-hits seal decision), parseAudit (audit-line parsing) form the A-group:
+// three PURE regex/string parsers with zero shared state and zero DOM. They move byte-identically
+// and resolve at app.js's call sites via the shared classic-script realm global (same mechanism
+// as the isCE / linkifyUrls leaves). Chosen as the last cohesive pure trio; remaining ext=0
+// candidates are either pseudo-pure (DOM via $) or belong to the CREMATOR cluster / tier B.
+function parseMemoryScope(line) {
+  const g = /^\[\s*global\s*\]\s*(.*)$/i.exec(line || "");
+  if (g) { const t = g[1].trim(); return t ? {scope: "global", text: t} : {scope: "workspace", text: ""}; }
+  const w = /^\[\s*workspace\s*\]\s*(.*)$/i.exec(line || "");
+  if (w) return {scope: "workspace", text: w[1].trim()};
+  return {scope: "workspace", text: line};
+}
+function sealFruitlessBody(body) {
+  if (typeof body !== "string") return false;
+  const t = body.trim().toLowerCase();
+  if (t.length === 0) return true;                  // an empty result is a miss
+  if (t.length > 240) return false;                 // a long body is a real hit, never sealed
+  return /^(no results|no match(es)?|nothing found|no chunks for|not found:|no hits|0 results)/.test(t);
+}
+function parseAudit(text) {
+  if (!text) return [];
+  return text.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
+    const m = l.match(/^-\s*\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2})\]\s*(.*)$/);
+    return m ? {ts: m[1], text: m[2]} : {ts: "", text: l.replace(/^-\s*/, "")};
+  });
+}

@@ -5374,13 +5374,6 @@ function extractMemoryProposals(store, text) {
 // stays in the workspace store (就近). This decodes that prefix into {scope, text} so the
 // writer can route each entry independently. Unmarked == workspace == byte-identical to the
 // pre-feature behaviour, so the feature is a strict superset and trivially reversible.
-function parseMemoryScope(line) {
-  const g = /^\[\s*global\s*\]\s*(.*)$/i.exec(line || "");
-  if (g) { const t = g[1].trim(); return t ? {scope: "global", text: t} : {scope: "workspace", text: ""}; }
-  const w = /^\[\s*workspace\s*\]\s*(.*)$/i.exec(line || "");
-  if (w) return {scope: "workspace", text: w[1].trim()};
-  return {scope: "workspace", text: line};
-}
 async function fsRead(path) {
   try {
     // filesystem/read answers with the file's raw content inside `text`
@@ -6010,13 +6003,6 @@ async function restoreCompaction() {
   pendingCompactionUndo = null;
 }
 // Parse a store's audit file into [{ts, text}] for the rollback list in the memory panel.
-function parseAudit(text) {
-  if (!text) return [];
-  return text.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
-    const m = l.match(/^-\s*\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2})\]\s*(.*)$/);
-    return m ? {ts: m[1], text: m[2]} : {ts: "", text: l.replace(/^-\s*/, "")};
-  });
-}
 // Move an audited entry to the store's cold-archive file (keeps it out of the live file, not deleted).
 async function archiveAutoEntry(store, scope, text, base, group) {
   const audit = (await fsRead(auditPath(store, scope, base, group))) || "";
@@ -7373,13 +7359,6 @@ const SEAL_MIN_RUN = 2;     // fold only when >= this many consecutive misses cl
 function sealSearchLikeName(name) {
   if (typeof name !== "string") return false;
   return /search|recall|grep|find|glob|lookup/.test(name.toLowerCase());
-}
-function sealFruitlessBody(body) {
-  if (typeof body !== "string") return false;
-  const t = body.trim().toLowerCase();
-  if (t.length === 0) return true;                  // an empty result is a miss
-  if (t.length > 240) return false;                 // a long body is a real hit, never sealed
-  return /^(no results|no match(es)?|nothing found|no chunks for|not found:|no hits|0 results)/.test(t);
 }
 function sealFruitlessSearches(out, sink) {
   if (!dedupeEnabled()) return out;                  // shared switch: off -> history fully untouched
