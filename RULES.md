@@ -379,3 +379,4 @@ jsdom 里 new Function 求值"含外层局部变量(如 inject/hist)的生产赋
 门禁里的"byte-identical 定义"字符串字面量（如 LI_SRC）不要手写转义，应由被测文件实际内容经 js_dq() 生成——本轮手打正则字符类多写一个 `!` 致 L11a 假红，生成法零转义错
 文档 commit 晚于首份 bundle 时，push 新 HEAD 后必须重跑 backup-bundle --keep 14 让双盘含最终权威 HEAD；验证用 git ls-remote <bundle文件> 同时探针 refs/heads/main 与 refs/tags/<tag>，E/F 两盘各探一次
 计划文档标题行的日期段（如 12-05→12-10）记录的是阶段活跃区间，新增叶子时须同步把区间末端改到最新工作日，勿只加条目不改日期
+IndexedDB 换层/重写 store 块时，常量声明（IDB_NAME/IDB_STORE/IDB_VER）易随整块替换丢失——重写后必须 node --check + 跑一次 _idbSet/_idbSize 探针坐实全链路，不能只看语法过
