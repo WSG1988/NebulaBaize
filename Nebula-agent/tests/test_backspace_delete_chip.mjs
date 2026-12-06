@@ -24,7 +24,7 @@ const win = dom.window; const doc = win.document;
 win.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});
 if(typeof win.requestAnimationFrame!=="function") win.requestAnimationFrame=(cb)=>setTimeout(()=>cb(0),0);
 win.fetch=async()=>({ok:true,status:200,json:async()=>({})});
-let appCode=fs.readFileSync(path.join(WEB,"app.js"),"utf8");
+let appCode=fs.readFileSync(path.join(WEB,"app_calc.js"),"utf8")+"\n"+fs.readFileSync(path.join(WEB,"app.js"),"utf8");
 appCode += `\n;globalThis.__api={reconcileArray,attachChipObserver,removeThumb,chipForBackspace,onThumbBackspace,ceText,getAttachments:()=>attachments,setAttachments:(v)=>{attachments=v},nextPid:()=>attachNextPid()};`;
 win.eval(fs.readFileSync(path.join(WEB,"i18n.js"),"utf8"));
 win.eval(appCode);

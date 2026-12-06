@@ -553,11 +553,7 @@ function renderStorageUsed(r) {
   const run = r ? Promise.resolve(r) : _idbSize();
   run.then((res) => { el.textContent = t("sidebar.settings.storagelimit.used", { v: fmtBytes(res.bytes) }); });
 }
-function fmtBytes(n) {
-  if (n >= 1048576) return (n / 1048576).toFixed(1) + " MB";
-  if (n >= 1024) return (n / 1024).toFixed(0) + " KB";
-  return n + " B";
-}
+// fmtBytes migrated to app_calc.js (2026-12-07): pure leaf, TDZ pre-check green, byte-identical move.
 // [清除缓存 2026-12-10] 「清除本地缓存」：清 IndexedDB 全库 + localStorage 的 strata.* 镜像，
 // 随后重载页面（boot 时 uiStateBoot 从后端权威回填；后端没有的键即真正清除）。
 async function clearLocalCache() {
@@ -1393,12 +1389,7 @@ const HL_KW = new Set((
 
 const HL_KW_RE = [...HL_KW].join("|");
 
-function hlFamily(lang) {
-  const l = String(lang || "").trim().toLowerCase();
-  if (/^(html|xml|svg|vue|htm)/.test(l)) return "html";                       // <!-- --> comments
-  if (/^(py|python|sh|bash|zsh|shell|yaml|yml|toml|ini|conf|cfg|rb|ruby|pl|perl|r|dockerfile|makefile|ps1|powershell|sql|gitignore|env)/.test(l)) return "hash";  // # comments
-  return "c";                                                                  // // and /* */ comments
-}
+// hlFamily migrated to app_calc.js (2026-12-07): pure leaf, TDZ pre-check green, byte-identical move.
 const _hlRe = {};                                                              // family -> RegExp (built once)
 function hlRegex(fam) {
   if (_hlRe[fam]) return _hlRe[fam];
@@ -1452,18 +1443,8 @@ function codeBlock(lang, code) {
 // (the checklist lines), so the text still renders as a checklist. Only whole-line tags from the
 // closed tool-call vocabulary are removed; inline angle brackets in prose and fenced code (which
 // never reaches blocks()) are untouched. Idempotent: cleaned text matches nothing on a second pass.
-const TOOLCALL_TAG_RE = /^<\/?(?:antml:)?(?:function|parameter|tool_call)[^>]*>\s*$/i;
-function stripToolCallScaffolding(text) {
-  const src = String(text == null ? "" : text);
-  if (src.indexOf("<") < 0) return src;                          // fast path: no angle brackets
-  const lines = src.split("\n");
-  let touched = false;
-  for (let i = 0; i < lines.length; i++) {
-    if (TOOLCALL_TAG_RE.test(lines[i].trim())) { lines[i] = ""; touched = true; }
-  }
-  if (!touched) return src;                                      // nothing matched -> original
-  return lines.join("\n");
-}
+// TOOLCALL_TAG_RE migrated to app_calc.js (2026-12-07): pure leaf, TDZ pre-check green, byte-identical move.
+// stripToolCallScaffolding migrated to app_calc.js (2026-12-07): pure leaf, TDZ pre-check green, byte-identical move.
 function blocks(text, inlineFlow) {
   text = stripToolCallScaffolding(text);
   const out = [], lines = text.split("\n");
@@ -3695,15 +3676,9 @@ function ilogRowHtml(e) {
 // This front replica of the SAME conservative rules lets the early-done lane catch that dangling
 // narration even when there is NO plan checklist. Kept byte-aligned with the backend on purpose
 // (single source of truth): the verb/done token lists and the 400-char / 160-tail / 你 / ？ guards.
-const EARLY_NARRATE_RE = /开始|接下来|现在|下面|下一步|让我|我来|我会|正在|准备|继续|接着|然后|先/;
-const EARLY_DONE_RE = /已完成|已经完成|全部完成|都完成了|完成了|写好|写好了|搞定|完毕|大功告成|总结|以下是|详见|请查收|无需|不需要再/;
-function looksLikeNarration(s) {
-  s = (s || "").trim();
-  if (!s || s.length > 400) return false;
-  if (s.indexOf("?") >= 0 || s.indexOf("\uff1f") >= 0 || s.indexOf("\u4f60") >= 0) return false;  // ? / ？ / 你  -> advice, a finished answer
-  if (EARLY_DONE_RE.test(s)) return false;            // an explicit completion marker anywhere
-  return EARLY_NARRATE_RE.test(s.slice(-160));        // a forward-looking verb in the tail before EOS
-}
+// EARLY_NARRATE_RE migrated to app_calc.js (2026-12-07): pure leaf, TDZ pre-check green, byte-identical move.
+// EARLY_DONE_RE migrated to app_calc.js (2026-12-07): pure leaf, TDZ pre-check green, byte-identical move.
+// looksLikeNarration migrated to app_calc.js (2026-12-07): pure leaf, TDZ pre-check green, byte-identical move.
 function maybeAutoResume(m, targetSession = null) {
   if (busy || !m) return false;
   if (!settings.autoresume) return false;               // master switch off -> never auto-resume
@@ -8637,25 +8612,18 @@ function requestModel() {                                   // what the request 
   const m = currentModel();
   return (m && m.id) || health.model;
 }
-const THINK_ORDER = ["off", "low", "medium", "high"];
-const THINK_AUTO = "auto";                  // 跟随模型: send NO reasoning_effort, let the engine choose
+// THINK_ORDER migrated to app_calc.js (2026-12-07): pure leaf, TDZ pre-check green, byte-identical move.
+// THINK_AUTO migrated to app_calc.js (2026-12-07): pure leaf, TDZ pre-check green, byte-identical move.
 // Explicit levels carry a reasoning_budget_tokens CAP so the user actually controls how LONG the
 // model may think. 跟随模型 (auto) sends NEITHER effort NOR budget and lets the engine decide
 // (its default is xhigh, uncapped) — that is the honest meaning of "follow the model". The engine
 // treats reasoning_budget_tokens=0 / absent as "unlimited", so omitting it == uncapped.
-const THINK_BUDGET = { low: 1024, medium: 4096, high: 32768 };
-function normThink(v) {                     // legacy: the old Off button wrote "none"
-  const x = String(v || "").trim().toLowerCase();
-  if (x === "none") return "off";
-  return (x === THINK_AUTO || THINK_ORDER.includes(x)) ? x : "";   // anything unknown = unset
-}
+// THINK_BUDGET migrated to app_calc.js (2026-12-07): pure leaf, TDZ pre-check green, byte-identical move.
+// normThink migrated to app_calc.js (2026-12-07): pure leaf, TDZ pre-check green, byte-identical move.
 // Budget cap attached to an explicit level (null for auto / off). Pure, so it is unit-testable
 // without the whole composer state. This is the knob the old "长度" wording was missing: effort
 // (off/low/medium/high) picks the *mode*, this caps the *length*.
-function thinkingBudget(level) {
-  const lv = normThink(level);
-  return (lv && THINK_BUDGET[lv]) || null;
-}
+// thinkingBudget migrated to app_calc.js (2026-12-07): pure leaf, TDZ pre-check green, byte-identical move.
 // PER-TASK first: the active task's own level wins, so switching tasks switches thinking with it.
 // Then the global sampling default, then "high" (what an untouched install always did).
 function sessionThink(s) {
@@ -10388,8 +10356,8 @@ function isTextFile(f) {
 // send-assembly and bubble-render both route through mixedSegments() so they agree on the layout.
 // Returns null when the message has no placeholders, meaning the caller keeps the old
 // 'text bubble + top gallery' behaviour (so existing tests that pass images without placeholders pass).
-let attachPidSeq = 0;                                // stable per-attachment number (deleting the middle never renumbers the rest)
-function attachNextPid() { return ++attachPidSeq; }
+// attachPidSeq migrated to app_calc.js (2026-12-07): pure leaf, TDZ pre-check green, byte-identical move.
+// attachNextPid migrated to app_calc.js (2026-12-07): pure leaf, TDZ pre-check green, byte-identical move.
 // One visual shape for a pasted/attached image: a small thumbnail that lives IN the text flow,
 // name on hover, a hover-revealed delete button. data-pid is the stable anchor; ceText() rebuilds
 // [img:N] from it so mixedSegments/serialize see it (single visual representation, no separate chip).

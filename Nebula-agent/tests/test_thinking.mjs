@@ -48,7 +48,7 @@ win.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) });
 // i18n.js is not loaded automatically (runScripts: outside-only), and thinkOutput() is i18n-driven,
 // so the dictionary has to be evaluated explicitly or every key falls back to its own name.
 win.eval(fs.readFileSync(path.join(WEB, "i18n.js"), "utf8"));
-const appCode = fs.readFileSync(path.join(WEB, "app.js"), "utf8");
+const appCode = fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
 const injected = appCode + `
 ;window.__api = {
   modelThinking, sessionThink, normThink, thinkOutput,

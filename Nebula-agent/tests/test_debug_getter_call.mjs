@@ -51,7 +51,7 @@ if (!doc.getElementById("toasts")) { const d = doc.createElement("div"); d.id = 
 win.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) });
 
 // arm a live capture so the getter returns a real object when renderDebug runs
-let appCode = fs.readFileSync(path.join(WEB, "app.js"), "utf8");
+let appCode = fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
 appCode += `
 ;window.__armLive = () => {
   const m = { role: "assistant", text: "", time: Date.now() };

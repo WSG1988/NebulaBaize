@@ -1,596 +1,869 @@
 {
- "test_app_utils_jsdom.mjs": [
-  [
-   "app_core.js",
-   "app_utils.js"
-  ]
- ],
- "test_auto_memory.mjs": [
-  [
-   "app.js",
-   "app_core.js",
-   "app_data.js",
-   "app_utils.js"
-  ]
- ],
- "test_auto_resume.mjs": [
-  [
-   "app.js",
-   "app_calc.js",
-   "app_core.js",
-   "app_utils.js"
-  ]
- ],
- "test_autofix_loop.mjs": [
-  [
-   "app.js",
-   "app_data.js",
-   "app_utils.js"
-  ]
- ],
- "test_autorules_dynamic.mjs": [
-  [
-   "app.js",
-   "app_core.js",
-   "app_data.js",
-   "app_utils.js"
-  ]
- ],
- "test_autorules_i18n_jsdom.mjs": [
-  [
-   "app.js",
-   "app_core.js"
-  ]
- ],
- "test_autoverify_fix.mjs": [
-  [
-   "app.js",
-   "app_data.js"
-  ]
- ],
- "test_batch_delete_jsdom.mjs": [
-  [
-   "app.js",
-   "app_data.js",
-   "app_utils.js"
-  ]
- ],
- "test_batch_fav_jsdom.mjs": [
-  [
-   "app.js",
-   "app_data.js",
-   "app_utils.js"
-  ]
- ],
- "test_bugbox_merge_stats.mjs": [
-  [
-   "app.js",
-   "app_data.js",
-   "app_utils.js"
-  ]
- ],
- "test_ce_text_extract.mjs": [
-  [
-   "app.js",
-   "app_core.js"
-  ]
- ],
- "test_chunked_compact.mjs": [
-  [
-   "app.js",
-   "app_calc.js",
-   "app_core.js",
-   "app_utils.js"
+  "test_app_utils_jsdom.mjs": [
+    [
+      "app_core.js",
+      "app_utils.js"
+    ]
   ],
-  [
-   "app.js",
-   "app_calc.js",
-   "app_core.js",
-   "app_utils.js"
+  "test_ask_confirm_jsdom.mjs": [
+    [
+      "app_calc.js",
+      "app_utils.js"
+    ]
   ],
-  [
-   "app.js",
-   "app_calc.js",
-   "app_core.js",
-   "app_utils.js"
+  "test_auto_memory.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_core.js",
+      "app_data.js",
+      "app_utils.js"
+    ],
+    [
+      "app_calc.js",
+      "app_utils.js"
+    ]
   ],
-  [
-   "app.js",
-   "app_calc.js",
-   "app_core.js",
-   "app_utils.js"
-  ]
- ],
- "test_code_copy_flicker.mjs": [
-  [
-   "app.js",
-   "app_utils.js"
-  ]
- ],
- "test_code_style.mjs": [
-  [
-   "app.js",
-   "app_utils.js"
-  ]
- ],
- "test_compact_overflow_quiet.mjs": [
-  [
-   "app.js",
-   "app_calc.js",
-   "app_core.js",
-   "app_utils.js"
-  ]
- ],
- "test_conn_cut_resume.mjs": [
-  [
-   "app.js",
-   "app_core.js",
-   "app_utils.js"
-  ]
- ],
- "test_contention_backoff_jsdom.mjs": [
-  [
-   "app.js",
-   "app_utils.js"
-  ]
- ],
- "test_convcache_warn_jsdom.mjs": [
-  [
-   "app.js",
-   "app_utils.js"
-  ]
- ],
- "test_ctxref_inject_jsdom.mjs": [
-  [
-   "app.js",
-   "app_data.js"
-  ]
- ],
- "test_dedupe_tool_results.mjs": [
-  [
-   "app.js",
-   "app_core.js"
-  ]
- ],
- "test_edit_modal_e2e.mjs": [
-  [
-   "app.js",
-   "app_core.js",
-   "app_utils.js"
-  ]
- ],
- "test_edit_modal_images.mjs": [
-  [
-   "app.js",
-   "app_core.js",
-   "app_utils.js"
-  ]
- ],
- "test_edit_open_no_abort.mjs": [
-  [
-   "app.js",
-   "app_core.js",
-   "app_utils.js"
-  ]
- ],
- "test_edit_resend.mjs": [
-  [
-   "app.js",
-   "app_core.js",
-   "app_utils.js"
-  ]
- ],
- "test_edit_resend_stale.mjs": [
-  [
-   "app.js",
-   "app_core.js",
-   "app_utils.js"
-  ]
- ],
- "test_expand_persist_e2e.mjs": [
-  [
-   "app.js",
-   "app_data.js",
-   "app_utils.js"
-  ]
- ],
- "test_fold_ledger_jsdom.mjs": [
-  [
-   "app.js",
-   "app_core.js"
-  ]
- ],
- "test_gallery_import_jsdom.mjs": [
-  [
-   "app.js",
-   "app_data.js",
-   "app_utils.js"
-  ]
- ],
- "test_group_card_jsdom.mjs": [
-  [
-   "app.js",
-   "app_utils.js"
+  "test_auto_resume.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_core.js",
+      "app_utils.js"
+    ]
   ],
-  [
-   "app.js",
-   "app_utils.js"
-  ]
- ],
- "test_hidden_paint.mjs": [
-  [
-   "app.js",
-   "app_core.js",
-   "app_utils.js"
+  "test_autofix_loop.mjs": [
+    [
+      "app.js",
+      "app_data.js",
+      "app_utils.js"
+    ]
   ],
-  [
-   "app.js",
-   "app_core.js",
-   "app_utils.js"
-  ]
- ],
- "test_img_gallery_jsdom.mjs": [
-  [
-   "app.js",
-   "app_data.js",
-   "app_utils.js"
-  ]
- ],
- "test_inject_positive_jsdom.mjs": [
-  [
-   "app.js",
-   "app_core.js"
-  ]
- ],
- "test_interrupt_log.mjs": [
-  [
-   "app.js",
-   "app_utils.js"
-  ]
- ],
- "test_interrupted_resume.mjs": [
-  [
-   "app.js",
-   "app_utils.js"
-  ]
- ],
- "test_length_cap_resume.mjs": [
-  [
-   "app.js",
-   "app_core.js",
-   "app_utils.js"
-  ]
- ],
- "test_md_media.mjs": [
-  [
-   "app.js",
-   "app_utils.js"
+  "test_autorules_dynamic.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_core.js",
+      "app_data.js",
+      "app_utils.js"
+    ]
   ],
-  [
-   "app.js",
-   "app_utils.js"
-  ]
- ],
- "test_mem_chunk_compact.mjs": [
-  [
-   "app.js",
-   "app_utils.js"
-  ]
- ],
- "test_memory_compact.mjs": [
-  [
-   "app.js",
-   "app_core.js",
-   "app_data.js"
-  ]
- ],
- "test_model_dot_norm.mjs": [
-  [
-   "app.js",
-   "app_calc.js"
-  ]
- ],
- "test_model_probe.mjs": [
-  [
-   "app.js",
-   "app_core.js",
-   "app_utils.js"
-  ]
- ],
- "test_nebula.mjs": [
-  [
-   "app.js",
-   "app_utils.js"
-  ]
- ],
- "test_paste_contract.mjs": [
-  [
-   "app.js",
-   "app_core.js"
-  ]
- ],
- "test_paste_pending_gate.mjs": [
-  [
-   "app.js",
-   "app_core.js",
-   "app_utils.js"
+  "test_autorules_i18n_jsdom.mjs": [
+    [
+      "app.js",
+      "app_core.js"
+    ]
   ],
-  [
-   "app.js",
-   "app_core.js",
-   "app_utils.js"
-  ]
- ],
- "test_precondense_guard.mjs": [
-  [
-   "app.js",
-   "app_core.js",
-   "app_utils.js"
-  ]
- ],
- "test_precondense_loopcap.mjs": [
-  [
-   "app.js",
-   "app_calc.js",
-   "app_core.js",
-   "app_utils.js"
-  ]
- ],
- "test_sampling_default_layer_jsdom.mjs": [
-  [
-   "app.js",
-   "app_data.js",
-   "app_utils.js"
-  ]
- ],
- "test_sched_show_label_jsdom.mjs": [
-  [
-   "app.js",
-   "app_utils.js"
-  ]
- ],
- "test_schedule_contract.mjs": [
-  [
-   "app.js",
-   "app_utils.js"
+  "test_autoverify_fix.mjs": [
+    [
+      "app.js",
+      "app_data.js"
+    ]
   ],
-  [
-   "app.js",
-   "app_utils.js"
-  ]
- ],
- "test_seal_fruitless.mjs": [
-  [
-   "app.js",
-   "app_core.js"
-  ]
- ],
- "test_seed_display.mjs": [
-  [
-   "app.js",
-   "app_core.js",
-   "app_utils.js"
-  ]
- ],
- "test_session_stream.mjs": [
-  [
-   "app.js",
-   "app_utils.js"
+  "test_backspace_delete_chip.mjs": [
+    [
+      "app.js",
+      "app_calc.js"
+    ]
   ],
-  [
-   "app.js",
-   "app_utils.js"
-  ]
- ],
- "test_setdefault_button_jsdom.mjs": [
-  [
-   "app.js",
-   "app_data.js",
-   "app_utils.js"
-  ]
- ],
- "test_sidebar_tree.mjs": [
-  [
-   "app.js",
-   "app_core.js",
-   "app_data.js",
-   "app_utils.js"
+  "test_batch_delete_jsdom.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_data.js",
+      "app_utils.js"
+    ]
   ],
-  [
-   "app.js",
-   "app_core.js",
-   "app_utils.js"
-  ]
- ],
- "test_spark.mjs": [
-  [
-   "app.js",
-   "app_core.js",
-   "app_utils.js"
-  ]
- ],
- "test_spark_edit_imgdrag.mjs": [
-  [
-   "app.js",
-   "app_utils.js"
-  ]
- ],
- "test_spark_group_kbd.mjs": [
-  [
-   "app.js",
-   "app_utils.js"
-  ]
- ],
- "test_spark_image_dblclick_persist.mjs": [
-  [
-   "app.js",
-   "app_core.js"
-  ]
- ],
- "test_spark_image_only_save.mjs": [
-  [
-   "app.js",
-   "app_utils.js"
-  ]
- ],
- "test_spark_sort.mjs": [
-  [
-   "app.js",
-   "app_utils.js"
-  ]
- ],
- "test_spark_thumb_delete.mjs": [
-  [
-   "app.js",
-   "app_utils.js"
-  ]
- ],
- "test_sparkfreeze_setting.mjs": [
-  [
-   "app.js",
-   "app_utils.js"
-  ]
- ],
- "test_sparkmax_setting.mjs": [
-  [
-   "app.js",
-   "app_utils.js"
-  ]
- ],
- "test_stale_tool_results.mjs": [
-  [
-   "app.js",
-   "app_core.js"
-  ]
- ],
- "test_stats_flicker.mjs": [
-  [
-   "app.js",
-   "app_utils.js"
-  ]
- ],
- "test_steps_fold.mjs": [
-  [
-   "app.js",
-   "app_core.js",
-   "app_utils.js"
-  ]
- ],
- "test_stop_notice.mjs": [
-  [
-   "app.js",
-   "app_utils.js"
-  ]
- ],
- "test_stream_cd.mjs": [
-  [
-   "app.js",
-   "app_utils.js"
-  ]
- ],
- "test_stream_debug.mjs": [
-  [
-   "app.js",
-   "app_utils.js"
-  ]
- ],
- "test_stream_done.mjs": [
-  [
-   "app.js",
-   "app_core.js",
-   "app_utils.js"
-  ]
- ],
- "test_stream_intel.mjs": [
-  [
-   "app.js",
-   "app_calc.js",
-   "app_core.js",
-   "app_data.js",
-   "app_utils.js"
-  ]
- ],
- "test_switch_busy.mjs": [
-  [
-   "app.js",
-   "app_core.js",
-   "app_utils.js"
-  ]
- ],
- "test_switch_busy_e2e.mjs": [
-  [
-   "app.js",
-   "app_core.js",
-   "app_utils.js"
-  ]
- ],
- "test_switchback_paint.mjs": [
-  [
-   "app.js",
-   "app_core.js",
-   "app_utils.js"
+  "test_batch_fav_jsdom.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_data.js",
+      "app_utils.js"
+    ]
   ],
-  [
-   "app.js",
-   "app_utils.js"
+  "test_bugbox_merge_stats.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_data.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_ce_text_extract.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_core.js"
+    ]
+  ],
+  "test_chip_text_rescue.mjs": [
+    [
+      "app.js",
+      "app_calc.js"
+    ]
+  ],
+  "test_chunked_compact.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_core.js",
+      "app_utils.js"
+    ],
+    [
+      "app.js",
+      "app_calc.js",
+      "app_core.js",
+      "app_utils.js"
+    ],
+    [
+      "app.js",
+      "app_calc.js",
+      "app_core.js",
+      "app_utils.js"
+    ],
+    [
+      "app.js",
+      "app_calc.js",
+      "app_core.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_closeout_backstop.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_code_copy_flicker.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_code_style.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_compact_overflow_quiet.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_core.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_compact_summary_budget_jsdom.mjs": [
+    [
+      "app.js",
+      "app_calc.js"
+    ]
+  ],
+  "test_conn_cut_resume.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_core.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_contention_backoff_jsdom.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_continue_btn_always.mjs": [
+    [
+      "app.js",
+      "app_calc.js"
+    ]
+  ],
+  "test_convcache_warn_jsdom.mjs": [
+    [
+      "app.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_csb_apply_roundtrip.mjs": [
+    [
+      "app.js",
+      "app_calc.js"
+    ]
+  ],
+  "test_ctxref_inject_jsdom.mjs": [
+    [
+      "app.js",
+      "app_data.js"
+    ]
+  ],
+  "test_debug_getter_call.mjs": [
+    [
+      "app.js",
+      "app_calc.js"
+    ]
+  ],
+  "test_debug_section_collapse.mjs": [
+    [
+      "app.js",
+      "app_calc.js"
+    ]
+  ],
+  "test_dedup_guards_jsdom.mjs": [
+    [
+      "app_calc.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_dedupe_tool_results.mjs": [
+    [
+      "app.js",
+      "app_core.js"
+    ]
+  ],
+  "test_edit_modal_e2e.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_core.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_edit_modal_images.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_core.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_edit_open_no_abort.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_core.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_edit_resend.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_core.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_edit_resend_stale.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_core.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_expand_persist_e2e.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_data.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_fold_ledger_jsdom.mjs": [
+    [
+      "app.js",
+      "app_core.js"
+    ]
+  ],
+  "test_format_fence_differential.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_gallery_import_jsdom.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_data.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_group_card_jsdom.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_utils.js"
+    ],
+    [
+      "app.js",
+      "app_calc.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_hidden_paint.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_core.js",
+      "app_utils.js"
+    ],
+    [
+      "app.js",
+      "app_calc.js",
+      "app_core.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_image_chip_fill.mjs": [
+    [
+      "app.js",
+      "app_calc.js"
+    ]
+  ],
+  "test_img_gallery_jsdom.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_data.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_inject_positive_jsdom.mjs": [
+    [
+      "app.js",
+      "app_core.js"
+    ]
+  ],
+  "test_inline_flow.mjs": [
+    [
+      "app.js",
+      "app_calc.js"
+    ]
+  ],
+  "test_interrupt_log.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_interrupted_resume.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_ledger_e2e_restore_jsdom.mjs": [
+    [
+      "app.js",
+      "app_calc.js"
+    ]
+  ],
+  "test_ledger_mgr_jsdom.mjs": [
+    [
+      "app.js",
+      "app_calc.js"
+    ]
+  ],
+  "test_length_cap_resume.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_core.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_mcp_reload_jsdom.mjs": [
+    [
+      "app_calc.js",
+      "app_utils.js"
+    ],
+    [
+      "app_calc.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_md_media.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_utils.js"
+    ],
+    [
+      "app.js",
+      "app_calc.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_mem_chunk_compact.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_memory_compact.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_core.js",
+      "app_data.js"
+    ]
+  ],
+  "test_model_dot_norm.mjs": [
+    [
+      "app.js",
+      "app_calc.js"
+    ]
+  ],
+  "test_model_probe.mjs": [
+    [
+      "app.js",
+      "app_core.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_model_switcher.mjs": [
+    [
+      "app.js",
+      "app_calc.js"
+    ]
+  ],
+  "test_nebula.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_nextsteps_group.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_paste_contract.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_core.js"
+    ]
+  ],
+  "test_paste_pending_gate.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_core.js",
+      "app_utils.js"
+    ],
+    [
+      "app.js",
+      "app_calc.js",
+      "app_core.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_persona_height.mjs": [
+    [
+      "app_calc.js",
+      "app_utils.js"
+    ],
+    [
+      "app.js",
+      "app_calc.js"
+    ]
+  ],
+  "test_precondense_guard.mjs": [
+    [
+      "app.js",
+      "app_core.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_precondense_loopcap.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_core.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_private_card_render_jsdom.mjs": [
+    [
+      "app_calc.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_private_gate_jsdom.mjs": [
+    [
+      "app_calc.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_private_recovery_bridge.mjs": [
+    [
+      "app.js",
+      "app_calc.js"
+    ]
+  ],
+  "test_proposal_tier.mjs": [
+    [
+      "app.js",
+      "app_calc.js"
+    ]
+  ],
+  "test_recycle_fetch_guard.mjs": [
+    [
+      "app.js",
+      "app_calc.js"
+    ]
+  ],
+  "test_reserve_linkage.mjs": [
+    [
+      "app.js",
+      "app_calc.js"
+    ]
+  ],
+  "test_sampling_default_layer_jsdom.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_data.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_sched_show_label_jsdom.mjs": [
+    [
+      "app.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_schedule_contract.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_utils.js"
+    ],
+    [
+      "app.js",
+      "app_calc.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_seal_fruitless.mjs": [
+    [
+      "app.js",
+      "app_core.js"
+    ]
+  ],
+  "test_seed_display.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_core.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_session_stream.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_utils.js"
+    ],
+    [
+      "app.js",
+      "app_calc.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_setdefault_button_jsdom.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_data.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_sidebar_tree.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_core.js",
+      "app_data.js",
+      "app_utils.js"
+    ],
+    [
+      "app.js",
+      "app_calc.js",
+      "app_core.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_spark.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_core.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_spark_edit_imgdrag.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_spark_edit_nodrag.mjs": [
+    [
+      "app_calc.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_spark_group_kbd.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_spark_image_dblclick_persist.mjs": [
+    [
+      "app.js",
+      "app_core.js"
+    ]
+  ],
+  "test_spark_image_only_save.mjs": [
+    [
+      "app.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_spark_sort.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_spark_thumb_delete.mjs": [
+    [
+      "app.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_sparkfreeze_setting.mjs": [
+    [
+      "app.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_sparkmax_setting.mjs": [
+    [
+      "app.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_stale_tab.mjs": [
+    [
+      "app.js",
+      "app_calc.js"
+    ]
+  ],
+  "test_stale_tool_results.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_core.js"
+    ]
+  ],
+  "test_stats_flicker.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_steps_fold.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_core.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_stop_notice.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_stream_cd.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_stream_debug.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_stream_done.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_core.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_stream_intel.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_core.js",
+      "app_data.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_suggestion_tiers.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_switch_busy.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_core.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_switch_busy_e2e.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_core.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_switchback_paint.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_core.js",
+      "app_utils.js"
+    ],
+    [
+      "app.js",
+      "app_calc.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_think_dedupe.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_think_latest_open.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_think_segments.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_thinking.mjs": [
+    [
+      "app.js",
+      "app_calc.js"
+    ]
+  ],
+  "test_thinking_budget.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_core.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_tool_result_content.mjs": [
+    [
+      "app.js",
+      "app_core.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_toolarg_chips.mjs": [
+    [
+      "app_calc.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_toolrun_open.mjs": [
+    [
+      "app_calc.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_turn_stats.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_core.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_uistate_migrate_jsdom.mjs": [
+    [
+      "app_calc.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_workspace_picker.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_ws_dragorder_jsdom.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_data.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_ws_persona_count.mjs": [
+    [
+      "app.js",
+      "app_calc.js",
+      "app_utils.js"
+    ]
   ]
- ],
- "test_think_dedupe.mjs": [
-  [
-   "app.js",
-   "app_utils.js"
-  ]
- ],
- "test_think_latest_open.mjs": [
-  [
-   "app.js",
-   "app_utils.js"
-  ]
- ],
- "test_think_segments.mjs": [
-  [
-   "app.js",
-   "app_utils.js"
-  ]
- ],
- "test_thinking_budget.mjs": [
-  [
-   "app.js",
-   "app_core.js",
-   "app_utils.js"
-  ]
- ],
- "test_tool_result_content.mjs": [
-  [
-   "app.js",
-   "app_core.js",
-   "app_utils.js"
-  ]
- ],
- "test_turn_stats.mjs": [
-  [
-   "app.js",
-   "app_core.js",
-   "app_utils.js"
-  ]
- ],
- "test_workspace_picker.mjs": [
-  [
-   "app.js",
-   "app_utils.js"
-  ]
- ],
- "test_ws_dragorder_jsdom.mjs": [
-  [
-   "app.js",
-   "app_data.js",
-   "app_utils.js"
-  ]
- ],
- "test_ws_persona_count.mjs": [
-  [
-   "app.js",
-   "app_utils.js"
-  ]
- ]
 }

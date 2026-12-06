@@ -45,7 +45,7 @@ win.EventSource = function () { this.close = () => {}; this.addEventListener = (
 win.fetch = async () => ({ ok: true, status: 200, json: async () => ({}), text: async () => "", headers: {} });
 
 const I18N = sloppy(fs.readFileSync(path.join(WEB, "i18n.js"), "utf8"));
-const APP_UTIL = sloppy(fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8"));
+const APP_UTIL = sloppy(fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8"));
 const APP = sloppy(fs.readFileSync(path.join(WEB, "app.js"), "utf8"));
 
 win.eval(

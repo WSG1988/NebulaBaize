@@ -32,6 +32,8 @@ const { JSDOM } = require2("jsdom");
 const WEB = path.resolve(__dirname, "..", "serve", "web");
 const SRC_APP = fs.readFileSync(path.join(WEB, "app.js"), "utf8");
 const SRC_JS = SRC_APP.replace(/\r\n/g, "\n");   // normalize so anchors below match regardless of file EOL
+// 2026-12-07: the narration segment (EARLY_*_RE + looksLikeNarration) moved to app_calc.js.
+const SRC_CALC = fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8").replace(/\r\n/g, "\n");
 
 function check(name, cond, extra) {
   console.log((cond ? "OK   " : "FAIL ") + name + (extra ? "  " + extra : ""));
@@ -58,7 +60,19 @@ check("ANCHOR auto-resume: maybeAutoResume extractable (anti-drift)", !!gm1);
 // maybeAutoResume now calls looksLikeNarration (defined OUTSIDE its body); the extracted GATE would
 // throw ReferenceError without it -> extract the REAL helper from SRC_JS too (anti-drift) and inject it
 // ahead of the gate body inside the runAutoResume realm.
-const gmNarr = /const EARLY_NARRATE_RE[\s\S]*?\n(?=function maybeAutoResume)/.exec(SRC_JS);
+const gmNarr = (function () {
+  const s = SRC_CALC.indexOf("const EARLY_NARRATE_RE");
+  if (s < 0) return null;
+  const fs2 = SRC_CALC.indexOf("function looksLikeNarration", s);
+  if (fs2 < 0) return null;
+  let depth = 0, started = false;
+  for (let j = fs2; j < SRC_CALC.length; j++) {
+    const c = SRC_CALC[j];
+    if (c === "{") { depth++; started = true; }
+    else if (c === "}") { depth--; if (started && depth === 0) return [SRC_CALC.slice(s, j + 1)]; }
+  }
+  return null;
+})();
 check("ANCHOR auto-resume: looksLikeNarration helper extractable (narration sub-lane dep)", !!gmNarr);
 const gm2 = /function maybeAutoDrive\(m(?:, targetSession = null)?\) \{[\s\S]*?\n\}/.exec(SRC_JS);
 check("ANCHOR auto-drive: maybeAutoDrive extractable (anti-drift)", !!gm2);

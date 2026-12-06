@@ -48,3 +48,69 @@ function modelSameWeights(a, b) {
   if (ka.length < 4 || kb.length < 4) return false;        // too short to imply the same weights
   return ka.startsWith(kb) || kb.startsWith(ka);
 }
+
+// ---- C-tier pure-leaf batch (2026-12-07): 7 functions + 8 constants ----
+// All TDZ pre-checks green (no col-0 initializer call sites); reference surfaces
+// closed (no external refs beyond the app.js call sites). Moved byte-identical;
+// call sites unchanged -- same realm.
+
+// ---- fmtBytes ----
+function fmtBytes(n) {
+  if (n >= 1048576) return (n / 1048576).toFixed(1) + " MB";
+  if (n >= 1024) return (n / 1024).toFixed(0) + " KB";
+  return n + " B";
+}
+// ---- hlFamily ----
+function hlFamily(lang) {
+  const l = String(lang || "").trim().toLowerCase();
+  if (/^(html|xml|svg|vue|htm)/.test(l)) return "html";                       // <!-- --> comments
+  if (/^(py|python|sh|bash|zsh|shell|yaml|yml|toml|ini|conf|cfg|rb|ruby|pl|perl|r|dockerfile|makefile|ps1|powershell|sql|gitignore|env)/.test(l)) return "hash";  // # comments
+  return "c";                                                                  // // and /* */ comments
+}
+// ---- TOOLCALL_TAG_RE ----
+const TOOLCALL_TAG_RE = /^<\/?(?:antml:)?(?:function|parameter|tool_call)[^>]*>\s*$/i;
+// ---- stripToolCallScaffolding ----
+function stripToolCallScaffolding(text) {
+  const src = String(text == null ? "" : text);
+  if (src.indexOf("<") < 0) return src;                          // fast path: no angle brackets
+  const lines = src.split("\n");
+  let touched = false;
+  for (let i = 0; i < lines.length; i++) {
+    if (TOOLCALL_TAG_RE.test(lines[i].trim())) { lines[i] = ""; touched = true; }
+  }
+  if (!touched) return src;                                      // nothing matched -> original
+  return lines.join("\n");
+}
+// ---- EARLY_NARRATE_RE ----
+const EARLY_NARRATE_RE = /开始|接下来|现在|下面|下一步|让我|我来|我会|正在|准备|继续|接着|然后|先/;
+// ---- EARLY_DONE_RE ----
+const EARLY_DONE_RE = /已完成|已经完成|全部完成|都完成了|完成了|写好|写好了|搞定|完毕|大功告成|总结|以下是|详见|请查收|无需|不需要再/;
+// ---- looksLikeNarration ----
+function looksLikeNarration(s) {
+  s = (s || "").trim();
+  if (!s || s.length > 400) return false;
+  if (s.indexOf("?") >= 0 || s.indexOf("\uff1f") >= 0 || s.indexOf("\u4f60") >= 0) return false;  // ? / ？ / 你  -> advice, a finished answer
+  if (EARLY_DONE_RE.test(s)) return false;            // an explicit completion marker anywhere
+  return EARLY_NARRATE_RE.test(s.slice(-160));        // a forward-looking verb in the tail before EOS
+}
+// ---- THINK_ORDER ----
+const THINK_ORDER = ["off", "low", "medium", "high"];
+// ---- THINK_AUTO ----
+const THINK_AUTO = "auto";                  // 跟随模型: send NO reasoning_effort, let the engine choose
+// ---- THINK_BUDGET ----
+const THINK_BUDGET = { low: 1024, medium: 4096, high: 32768 };
+// ---- normThink ----
+function normThink(v) {                     // legacy: the old Off button wrote "none"
+  const x = String(v || "").trim().toLowerCase();
+  if (x === "none") return "off";
+  return (x === THINK_AUTO || THINK_ORDER.includes(x)) ? x : "";   // anything unknown = unset
+}
+// ---- thinkingBudget ----
+function thinkingBudget(level) {
+  const lv = normThink(level);
+  return (lv && THINK_BUDGET[lv]) || null;
+}
+// ---- attachPidSeq ----
+let attachPidSeq = 0;                                // stable per-attachment number (deleting the middle never renumbers the rest)
+// ---- attachNextPid ----
+function attachNextPid() { return ++attachPidSeq; }

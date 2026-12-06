@@ -37,8 +37,10 @@ const src = fs.readFileSync(path.join(WEB, "app.js"), "utf8");
 
 // --- static lock: every helper must be DEFINED, not just called -------------------------
 // The bug was exactly "only a call site, no definition". So we require the definition here.
+const calcSrc = fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8");
 for (const name of ["attachNextPid", "insertPlaceholder", "removePlaceholder", "mixedSegments"]) {
-  check(`app.js DEFINES function ${name}`, new RegExp(`function\\s+${name}\\s*\\(`).test(src));
+  const host = (name === "attachNextPid") ? calcSrc : src;   // attachNextPid moved to app_calc.js 2026-12-07
+  check(`${name === "attachNextPid" ? "app_calc" : "app.js"} DEFINES function ${name}`, new RegExp(`function\\s+${name}\\s*\\(`).test(host));
   check(`app.js CALLS ${name}(`, new RegExp(`[^\\w]${name}\\(`).test(src));
 }
 // the inline-image CSS that msgEl now emits must have a rule (or images render at full width)
@@ -55,7 +57,7 @@ if (typeof win.requestAnimationFrame !== "function") win.requestAnimationFrame =
 if (!doc.getElementById("toasts")) { const d = doc.createElement("div"); d.id = "toasts"; doc.body.appendChild(d); }
 win.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) });
 
-let appCode = fs.readFileSync(path.join(WEB, "app_core.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
+let appCode = fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app_core.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
 appCode += `
 ;window.__api = { attachNextPid, insertPlaceholder, removePlaceholder, mixedSegments,
   getInput:()=>ceText(document.getElementById("input")) };`;

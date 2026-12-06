@@ -49,7 +49,7 @@ appCode += `
   setFs: (fn) => { fsRead = fn; },
   setFsW: (fn) => { fsWrite = fn; },
 };`;
-win.eval(fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, ""));
+win.eval(fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8").replace(/"use strict";?/, ""));
 win.eval(appCode);
 win.eval(fs.readFileSync(path.join(WEB, "i18n.js"), "utf8"));
 const api = win.__api;

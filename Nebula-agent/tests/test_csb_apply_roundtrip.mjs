@@ -69,7 +69,7 @@ Object.defineProperty(win, "crypto", {configurable:true, value:{getRandomValues:
 win.localStorage.setItem("strata.lang", "zh");
 win.fetch = async () => ({ok:true, status:200, json: async()=>({})});
 win.eval(fs.readFileSync(path.join(WEB, "i18n.js"), "utf8"));
-let code = fs.readFileSync(path.join(WEB, "app.js"), "utf8");
+let code = fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
 code += `
 ;window.__api = { get settings(){ return settings; }, store, loadDrawer, compactSummaryMaxTokens };`;
 win.eval(code);

@@ -54,7 +54,7 @@ function makeDom(serverBuild) {
     return { ok: true, status: 200, json: async () => ({}) };
   };
   win.eval(fs.readFileSync(path.join(WEB, "i18n.js"), "utf8"));
-  win.eval(fs.readFileSync(path.join(WEB, "app.js"), "utf8"));
+  win.eval(fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8"));
   return { dom, win, navErrors: () => navErrors };
 }
 

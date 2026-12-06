@@ -69,7 +69,7 @@ win.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) });
 
 // boot the app (the chip->W/H wiring lives in an IIFE inside app.js)
 win.eval(fs.readFileSync(path.join(WEB, "i18n.js"), "utf8"));
-win.eval(fs.readFileSync(path.join(WEB, "app.js"), "utf8"));
+win.eval(fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8"));
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

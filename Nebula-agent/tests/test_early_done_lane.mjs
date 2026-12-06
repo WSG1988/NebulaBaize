@@ -32,6 +32,8 @@ const check = (label, cond, extra) => {
 
 // ---- extract the REAL gate body from disk (anti-drift: this is the shipped source, not a copy) ----
 const appSrc = fs.readFileSync(path.join(WEB, "app.js"), "utf8");
+// 2026-12-07: looksLikeNarration + EARLY_*_RE moved to app_calc.js -- read it too.
+const calcSrc = fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8");
 const gm = /function maybeAutoResume\(m(?:, targetSession = null)?\) \{[\s\S]*?\r?\n\}/.exec(appSrc);
 check("maybeAutoResume extractable from app.js (anti-drift anchor)", !!gm);
 if (!gm) { console.log("\nHALTED: gate body not found"); process.exit(1); }
@@ -39,7 +41,21 @@ const GATE = gm[0];
 // D2: maybeAutoResume now calls looksLikeNarration (defined OUTSIDE the gate body), so the
 // extracted GATE would throw ReferenceError without it. Extract the REAL helper from app.js
 // too (anti-drift) and inject it ahead of GATE in every harness closure.
-const gn = /const EARLY_NARRATE_RE[\s\S]*?\n(?=function maybeAutoResume)/.exec(appSrc);
+// 2026-12-07: the segment moved to app_calc.js -- grab const pair + the whole
+// function looksLikeNarration (brace-balanced) from there.
+const gn = (function () {
+  const s = calcSrc.indexOf("const EARLY_NARRATE_RE");
+  if (s < 0) return null;
+  const fs2 = calcSrc.indexOf("function looksLikeNarration", s);
+  if (fs2 < 0) return null;
+  let depth = 0, started = false;
+  for (let j = fs2; j < calcSrc.length; j++) {
+    const c = calcSrc[j];
+    if (c === "{") { depth++; started = true; }
+    else if (c === "}") { depth--; if (started && depth === 0) return { 0: calcSrc.slice(s, j + 1), length: j + 1 - s, index: s }; }
+  }
+  return null;
+})();
 check("looksLikeNarration helper extractable (narration sub-lane dep)", !!gn);
 const NARR = gn ? gn[0] : "";
 

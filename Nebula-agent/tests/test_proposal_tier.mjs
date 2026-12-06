@@ -56,7 +56,7 @@ if (!win.crypto || typeof win.crypto.getRandomValues !== "function") {
 win.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) });
 
 win.eval(fs.readFileSync(path.join(WEB, "i18n.js"), "utf8"));
-win.eval(fs.readFileSync(path.join(WEB, "app.js"), "utf8") + `
+win.eval(fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8") + `
 ;window.__api = { renderProposals, proposalCardHtml, msgEl, dict: () => i18n._dict };`);
 const api = win.__api;
 

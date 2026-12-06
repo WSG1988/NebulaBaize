@@ -28,6 +28,8 @@ import { fileURLToPath } from "url";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const AGENT = path.resolve(HERE, "..");
 const APP = fs.readFileSync(path.join(AGENT, "serve", "web", "app.js"), "utf8");
+// 2026-12-07: the helper moved to app_calc.js -- read it from there.
+const CALC = fs.readFileSync(path.join(AGENT, "serve", "web", "app_calc.js"), "utf8");
 const PARSE = fs.readFileSync(path.join(AGENT, "runtime", "toolcall_parse.py"), "utf8");
 
 const FAILURES = [];
@@ -37,7 +39,7 @@ const check = (label, cond, extra = "") => {
 };
 
 // --- extract the REAL helper source (const pair + function) and eval it ---
-const seg = (APP.match(/const EARLY_NARRATE_RE = [\s\S]*?\n\}/) || [""])[0];
+const seg = (CALC.match(/const EARLY_NARRATE_RE = [\s\S]*?\n\}/) || [""])[0];
 check("T0 helper segment extracted", /function looksLikeNarration/.test(seg));
 const factory = new Function(seg + "\nreturn { looksLikeNarration, EARLY_NARRATE_RE, EARLY_DONE_RE };");
 const H = factory();

@@ -65,7 +65,7 @@ function boot(stateFromServer, preset = {}) {
   win.eval(fs.readFileSync(path.join(WEB, "i18n.js"), "utf8"));
   // app_utils.js 提供 taskOrder 等纯全局；boot 期 renderSessions->workspaceGroups 需要它。
   // 它是 "use strict" 经典脚本，indirect eval 下顶层 function 不挂 window，故剥 strict 转 sloppy。
-  win.eval(fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, ""));
+  win.eval(fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "") + "\n" + fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8").replace(/"use strict";?/, ""));
   let code = fs.readFileSync(path.join(WEB, "app.js"), "utf8");
   code += `
 ;window.__api = {
