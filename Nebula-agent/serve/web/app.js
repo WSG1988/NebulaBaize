@@ -7279,11 +7279,6 @@ if (!window.__memGroupEditWired){
 // CREMATOR layer-3: the recall-ledger key. A small stable FNV-1a hex over the ORIGINAL body
 // (not over tool_call_id, which is re-minted every request). Two different fold events of the
 // same body collapse to the same id -> one ledger record, so the ledger stays append-light.
-function ledgerKey(s) {
-  let h = 0x811c9dc5 >>> 0;
-  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
-  return h.toString(16).padStart(8, "0");
-}
 // park folded originals into the reversible ledger (best-effort, fire-and-forget): dedup by id so
 // a request that folds the same body twice posts once, and NEVER block or throw -- a fold is a
 // wire-shape optimisation and a ledger blip must not stall or 500 the actual chat request.
@@ -10632,18 +10627,6 @@ function debugFlagTexts(m) {
 // rendered. Markdown, code fences, proposal/next-steps/plan blocks and HTML are stripped
 // from both sides so the check is robust to faithful rendering; it only flags genuine loss
 // (a delta dropped / the renderer eating visible text), never formatting differences.
-function normalizeForReconcile(s) {
-  if (!s) return "";
-  let x = String(s);
-  x = x.replace(/```(?:proposal|nextsteps|plan)[\s\S]*?```/g, " ");  // structured blocks are moved out of the bubble
-  x = x.replace(/```[\s\S]*?```/g, " ");                              // code fences (rendered as <pre>, symmetric)
-  x = x.replace(/`([^`]*)`/g, "$1");                                   // inline code markers
-  x = x.replace(/[>*_~#]/g, "");                                       // markdown emphasis/heading/blockquote markers
-  x = x.replace(/^\s*[-*+]\s+/gm, "");                                // list bullets (rendered without the marker)
-  x = x.replace(/<[^>]+>/g, " ");                                      // any HTML tags
-  x = x.replace(/\s+/g, " ").trim();
-  return x;
-}
 
 function reconcileRender(rawContent, renderedText) {
   const raw = normalizeForReconcile(rawContent);

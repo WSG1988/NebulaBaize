@@ -220,3 +220,28 @@ function parseAudit(text) {
     return m ? {ts: m[1], text: m[2]} : {ts: "", text: l.replace(/^-\s*/, "")};
   });
 }
+// ---- C-tier REAL leaves #11-#12 (the CREMATOR pair) --------------------------------------------------
+// ledgerKey (FNV-1a bubble-id hash) and normalizeForReconcile (markdown/HTML -> plain-text bubble
+// normaliser for the fold-ledger reconcile) are pure string transforms over their arguments -- Array/
+// String/Math only, no DOM, no module globals. They move byte-identically and resolve at app.js's call
+// sites via the shared classic-script realm global. The third B-group candidate, splitForCompact, was
+// deliberately LEFT behind: its body calls renderMsgForCompact which lives in app_utils.js (a later
+// script), so moving it to app_core.js (an earlier script) would break the boot order for every test
+// that boots only app_core+app. It belongs to a future app_utils->core consolidation instead.
+function ledgerKey(s) {
+  let h = 0x811c9dc5 >>> 0;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(16).padStart(8, "0");
+}
+function normalizeForReconcile(s) {
+  if (!s) return "";
+  let x = String(s);
+  x = x.replace(/```(?:proposal|nextsteps|plan)[\s\S]*?```/g, " ");  // structured blocks are moved out of the bubble
+  x = x.replace(/```[\s\S]*?```/g, " ");                              // code fences (rendered as <pre>, symmetric)
+  x = x.replace(/`([^`]*)`/g, "$1");                                   // inline code markers
+  x = x.replace(/[>*_~#]/g, "");                                       // markdown emphasis/heading/blockquote markers
+  x = x.replace(/^\s*[-*+]\s+/gm, "");                                // list bullets (rendered without the marker)
+  x = x.replace(/<[^>]+>/g, " ");                                      // any HTML tags
+  x = x.replace(/\s+/g, " ").trim();
+  return x;
+}

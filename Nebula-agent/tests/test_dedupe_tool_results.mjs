@@ -44,7 +44,7 @@ win.localStorage.setItem("strata.lang", "en");
 win.fetch = async () => ({ ok: true, status: 200, json: async () => ({}), text: async () => "" });
 
 win.eval(fs.readFileSync(path.join(WEB, "i18n.js"), "utf8"));
-let code = fs.readFileSync(path.join(WEB, "app.js"), "utf8");
+let code = fs.readFileSync(path.join(WEB, "app_core.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
 code += `
 ;window.__api = { dedupe: dedupeIdenticalToolResults, defBar: DEDUP_BAR_BYTES_DEF,
   barBytes: dedupeBarBytes, enabled: dedupeEnabled,

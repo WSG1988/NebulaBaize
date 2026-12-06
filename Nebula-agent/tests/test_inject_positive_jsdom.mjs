@@ -41,7 +41,7 @@ let utils = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"us
 win.eval(utils);
 win.eval(fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8").replace(/"use strict";?/, ""));
 
-let code = fs.readFileSync(path.join(WEB, "app.js"), "utf8");
+let code = fs.readFileSync(path.join(WEB, "app_core.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
 code += `
 ;window.__api = {
   getSessions: () => sessions,

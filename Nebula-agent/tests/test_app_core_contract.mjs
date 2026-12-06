@@ -435,5 +435,34 @@ try {
      "RUN parseAudit parses an audit line");
   ok(f("parseAudit")("") .length === 0, "RUN parseAudit is empty-safe");
 } catch (e) { ok(false, "RUN trio probe threw: " + e.message); }
+// ---- L13 the CREMATOR pair migration (C-tier leaves #11-#12) --------------------------------------
+// ledgerKey (FNV-1a bubble-id hash) + normalizeForReconcile (markdown/HTML -> plain-text bubble
+// normaliser) moved BYTE-IDENTICALLY from app.js; both are pure string transforms. splitForCompact
+// was deliberately LEFT behind (it calls renderMsgForCompact in app_utils.js, a later script --
+// moving it into the earlier app_core.js would break boot order for app_core+app-only tests).
+const LEDGERKEY_SRC = "function ledgerKey(s) {\n  let h = 0x811c9dc5 >>> 0;\n  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }\n  return h.toString(16).padStart(8, \"0\");\n}";
+const NORMREC_SRC = "function normalizeForReconcile(s) {\n  if (!s) return \"\";\n  let x = String(s);\n  x = x.replace(/```(?:proposal|nextsteps|plan)[\\s\\S]*?```/g, \" \");  // structured blocks are moved out of the bubble\n  x = x.replace(/```[\\s\\S]*?```/g, \" \");                              // code fences (rendered as <pre>, symmetric)\n  x = x.replace(/`([^`]*)`/g, \"$1\");                                   // inline code markers\n  x = x.replace(/[>*_~#]/g, \"\");                                       // markdown emphasis/heading/blockquote markers\n  x = x.replace(/^\\s*[-*+]\\s+/gm, \"\");                                // list bullets (rendered without the marker)\n  x = x.replace(/<[^>]+>/g, \" \");                                      // any HTML tags\n  x = x.replace(/\\s+/g, \" \").trim();\n  return x;\n}";
+ok(core.includes(LEDGERKEY_SRC), "L13a core defines ledgerKey byte-identically");
+ok(core.includes(NORMREC_SRC), "L13a core defines normalizeForReconcile byte-identically");
+ok(!/function\s+ledgerKey\s*\(/.test(appjs) && !/function\s+normalizeForReconcile\s*\(/.test(appjs),
+   "L13b app.js no longer DEFINES the pair");
+ok(/[^\w]ledgerKey\(/.test(appjs) && /[^\w]normalizeForReconcile\(/.test(appjs),
+   "L13c app.js call sites intact");
+ok(/function\s+splitForCompact\s*\(/.test(appjs), "L13d splitForCompact was LEFT in app.js (depends on app_utils renderMsgForCompact)");
+const coreNoPair = core.replace(LEDGERKEY_SRC, "");
+ok(core.includes(LEDGERKEY_SRC) && !coreNoPair.includes(LEDGERKEY_SRC), "L13-DECOY strip ledgerKey trips the lock");
+// RUN the pair on the real core
+try {
+  const sb13 = { window: {}, Object, RegExp, Function, Array, String, Math };
+  vm.createContext(sb13);
+  vm.runInContext(core, sb13, { filename: "app_core.js#pair" });
+  ok(typeof sb13.ledgerKey === "function" && sb13.ledgerKey("abc") === sb13.ledgerKey("abc")
+     && sb13.ledgerKey("abc").length === 8, "RUN ledgerKey is a deterministic 8-hex FNV hash");
+  ok(sb13.ledgerKey("abc") !== sb13.ledgerKey("abd"), "RUN ledgerKey separates distinct inputs");
+  ok(sb13.normalizeForReconcile("# Title\n- **bold** <b>x</b> `c`") === "Title bold <bx</b c",
+     "RUN normalizeForReconcile strips markdown/HTML (the [>*_~#] pass eats the tag '>' first, '<b>' degrades to '<bx</b' -- the REAL chain behaviour, asserted verbatim)");
+  ok(sb13.normalizeForReconcile("") === "" && sb13.normalizeForReconcile(null) === "",
+     "RUN normalizeForReconcile is null/empty safe");
+} catch (e) { ok(false, "RUN pair probe threw: " + e.message); }
 console.log(fails === 0 ? "APP_CORE_CONTRACT: ALL GREEN" : "APP_CORE_CONTRACT: " + fails + " FAIL");
 process.exit(fails === 0 ? 0 : 1);
