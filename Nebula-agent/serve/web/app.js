@@ -210,6 +210,20 @@ function _idbCleanup(keep) {
     rq.onerror = () => { if (!done) { done = true; reject(rq.error); } };
   }));
 }
+// [清除缓存 2026-12-10] 清空整个 strata-store 库：删全部键 + 清同步缓存/大值登记。
+// 只清浏览器缓存层——后端权威 ui_state.json 不动，localStorage 小值副本由调用方决定。
+function _idbDelete() {
+  return _idbOpen().then((db) => new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, "readwrite");
+    tx.objectStore(IDB_STORE).clear();
+    tx.oncomplete = () => {
+      for (const k of Object.keys(_idbCache)) delete _idbCache[k];
+      _idbKeys.clear();
+      resolve(true);
+    };
+    tx.onerror = () => reject(tx.error);
+  }));
+}
 const IDB_THRESHOLD = 256 * 1024;   // >256KB 的值只进 IndexedDB，不占 localStorage(5MB 上限)
 const store = {
   get(k, d) {
@@ -496,6 +510,8 @@ function bindSidebarSettings() {
     limIn.addEventListener("compositionend", () => saveStorageLimit(limIn.value));   // 输入法落字兜底
     renderStorageUsed();
   }
+  const ccBtn = $("clear-cache-btn");   // [清除缓存 2026-12-10]
+  if (ccBtn) ccBtn.onclick = clearLocalCache;
 }
 // [存储路径 2026-11-30] 侧栏弹窗展示并切换 ui_state.json 落盘位置。独立走
 // /api/store（读路径）+ /api/pick kind=folder（系统原生浏览文件夹）+ /api/store/move
@@ -541,6 +557,22 @@ function fmtBytes(n) {
   if (n >= 1048576) return (n / 1048576).toFixed(1) + " MB";
   if (n >= 1024) return (n / 1024).toFixed(0) + " KB";
   return n + " B";
+}
+// [清除缓存 2026-12-10] 「清除本地缓存」：清 IndexedDB 全库 + localStorage 的 strata.* 镜像，
+// 随后重载页面（boot 时 uiStateBoot 从后端权威回填；后端没有的键即真正清除）。
+async function clearLocalCache() {
+  if (!(await askConfirm(t("sidebar.settings.clearcache.confirm")))) return;
+  try { await _idbDelete(); } catch (e) { /* IndexedDB 不可用：继续清 localStorage */ }
+  try {
+    const kill = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.indexOf("strata.") === 0) kill.push(k);
+    }
+    for (const k of kill) localStorage.removeItem(k);
+  } catch (e) { /* localStorage 不可用：忽略 */ }
+  toast("success", t("sidebar.settings.clearcache.done"), 4000);
+  setTimeout(() => location.reload(), 600);
 }
 function saveStorageLimit(n0) {
   const n = Math.max(0, Math.min(10240, Math.round(Number(n0) || 0)));
