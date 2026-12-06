@@ -27,7 +27,7 @@ win.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventList
 if (typeof win.requestAnimationFrame !== "function") win.requestAnimationFrame = (cb) => setTimeout(() => cb(0), 0);
 win.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) });
 win.eval(fs.readFileSync(path.join(WEB, "i18n.js"), "utf8"));
-let appCode = fs.readFileSync(path.join(WEB, "app.js"), "utf8");
+let appCode = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
 appCode += "\n;window.__sanitize = sanitizeHtml;";
 win.eval(appCode);
 check("sanitizeHtml boots", typeof win.__sanitize === "function");

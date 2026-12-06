@@ -47,7 +47,7 @@ win.localStorage.setItem("strata.lang", "en");
 
 win.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) });
 
-const utilCode = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8");
+const utilCode = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "");
 const appCode = utilCode + "\n" + fs.readFileSync(path.join(WEB, "app_data.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
 const injected = appCode + `
 ;send = async (human = true) => { window.__send.push(ceText(document.getElementById("input"))); };

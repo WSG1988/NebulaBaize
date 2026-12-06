@@ -33,7 +33,9 @@ const check = (label, cond) => {
   if (!cond) FAILURES.push(label);
 };
 
-const srcText = fs.readFileSync(path.join(WEB, "app.js"), "utf8");
+// Batch-3A: app_utils.js must load before app.js (moved helpers)
+const __utilsSrc = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "");
+const srcText = __utilsSrc + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
 
 // --- static source locks (immune to eval scope) --------------------------------------------
 check("source: wireImageUrl helper is defined", /function wireImageUrl\s*\(/.test(srcText));
@@ -51,7 +53,7 @@ if (typeof win.requestAnimationFrame !== "function") win.requestAnimationFrame =
 if (!win.document.getElementById("toasts")) { const d = win.document.createElement("div"); d.id = "toasts"; win.document.body.appendChild(d); }
 win.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) });
 win.eval(fs.readFileSync(path.join(WEB, "i18n.js"), "utf8"));
-let appCode = fs.readFileSync(path.join(WEB, "app.js"), "utf8");
+let appCode = __utilsSrc + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
 appCode += "\n;window.__api = { wireImageUrl, mixedSegments, apiMessages, setMessages: (x) => { messages = x; }, setLastRag: (x) => { lastRag = x; } };";
 win.eval(appCode);
 const api = win.__api;

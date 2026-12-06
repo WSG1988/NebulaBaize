@@ -7,10 +7,6 @@ const NB_FINGERPRINT = 'NB-APPLAYER-2026-webapp'; // attribution anchor; not use
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-function debounce(fn, ms) {
-  let t;
-  return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
-}
 // i18n.js loads before this file in the normal case, so window.i18n is present. But if a
 // stale cached index.html (one without the i18n.js tag) is paired with a newer app.js, or
 // i18n.js fails to load for any reason, window.i18n can be undefined. Fall back to the key
@@ -1325,44 +1321,6 @@ $("rt-save").addEventListener("click", async () => {
   }
 });
 
-// ------------------------------------------------------------------ Markdown (escaped first, then formatted)
-function inline(s) {
-  const codes = [];
-  s = s.replace(/`([^`\n]+)`/g, (_, c) => { codes.push(c); return `\u0000${codes.length - 1}\u0000`; });
-  s = esc(s)
-    .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
-    .replace(/(^|[^*\w])\*([^*\n]+)\*(?![*\w])/g, "$1<em>$2</em>")
-    .replace(/!\[([^\]\n]*)\]\((https?:\/\/[^)\s]+|data:image\/[^)\s]+|\/data\/uploads\/[^)\s]+)\)/g,
-             (_, alt, url) => mdImageTag(alt, url))
-    .replace(/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+|data:(?:image|video|audio)\/[^)\s]+|\/data\/uploads\/[^)\s]+)\)/g,
-             (_, label, url) => mdEmbedOrLink(label, url));
-  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code class="inline">${esc(codes[+i])}</code>`);
-}
-// Inline media in message text (2026-11-11). URL/label arrive already esc()-escaped, so putting
-// them straight into an attribute is the same contract the pre-existing link branch used.
-// ORDER MATTERS: the image branch must run BEFORE the link branch (standard Markdown priority),
-// or ![alt](url) would be swallowed as a link.
-// [name](url) dispatches on type: video / audio / image / document-card; a plain link is
-// byte-for-byte the old output (regression lock).
-function mdEmbedOrLink(label, url) {
-  const kind = mdKindOf(url);
-  if (kind === "img") return mdImageTag(label, url);
-  if (kind === "video") return `<video class="md-media" src="${url}" controls preload="metadata">${t("md.video.unsupported") || ""}</video>`;
-  if (kind === "audio") return `<audio class="md-media" src="${url}" controls preload="metadata">${t("md.audio.unsupported") || ""}</audio>`;
-  if (kind === "doc") return `<a class="md-card" href="${url}" target="_blank" rel="noopener noreferrer"><span class="md-card__ico">${icon("attach")}</span><span class="md-card__name">${label}</span><span class="md-card__act">${icon("download")}</span></a>`;
-  return `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`;
-}
-// The media dispatch shared by the think area and tool-card bodies: esc + image branch +
-// link-dispatch branch, and NOTHING else (no bold/em/code). Rationale: these regions must
-// keep the source verbatim (gate lock) -- only real ![alt](url) / [name](url) media syntax
-// may render. For plain text / JSON / brackets the output is byte-identical to esc().
-function inlineMedia(s) {
-  return esc(s)
-    .replace(/!\[([^\]\n]*)\]\((https?:\/\/[^)\s]+|data:image\/[^)\s]+|\/data\/uploads\/[^)\s]+)\)/g,
-             (_, alt, url) => mdImageTag(alt, url))
-    .replace(/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+|data:(?:image|video|audio)\/[^)\s]+|\/data\/uploads\/[^)\s]+)\)/g,
-             (_, label, url) => mdEmbedOrLink(label, url));
-}
 // ------------------------------------------------------------------ syntax highlight (tiny, no deps)
 // A single-pass tokeniser instead of pulling in highlight.js: the app ships offline and a 100 KB grammar
 // bundle is a poor trade for a chat transcript. Branch ORDER matters — strings are tried first so a "//"
@@ -4195,25 +4153,6 @@ function syncCtxFromSession() {
 // OpenAI content-parts array [{type:"text",text},{type:"image_url",...}] + assistant tool_calls).
 // Caliber twin of estMsgChars but for the folded wire so the panel's history estimate matches the
 // bytes the engine actually receives (folded), not the local unfolded text.
-function estWireChars(w) {
-  if (!w) return 0;
-  let n = 0;
-  const c = w.content;
-  if (typeof c === "string") n += c.length;
-  else if (Array.isArray(c)) {
-    for (const b of c) {
-      if (!b) continue;
-      if (typeof b.text === "string") n += b.text.length;
-      else if (b.type === "image_url") n += 64;   // image part: fixed small token proxy
-    }
-  }
-  const tcs = w.tool_calls || [];
-  for (const tc of tcs) {
-    const fn = (tc.function || tc) || {};
-    n += (fn.name || "").length + ((typeof fn.arguments === "string") ? fn.arguments.length : 0) + 32;
-  }
-  return n;
-}
 
 // estMsgChars moved to app_calc.js (A-tier pure leaf; loaded earlier, same global realm, call sites unchanged).
 
@@ -7491,10 +7430,6 @@ function dedupeIdenticalToolResults(out, sink) {
 // results", memory "nothing found"/"no chunks for"/"no match", fs grep empty / "not found:"), so
 // they survive code-page differences and never mis-match a content-bearing hit.
 const SEAL_MIN_RUN = 2;     // fold only when >= this many consecutive misses close the episode
-function sealSearchLikeName(name) {
-  if (typeof name !== "string") return false;
-  return /search|recall|grep|find|glob|lookup/.test(name.toLowerCase());
-}
 function sealFruitlessSearches(out, sink) {
   if (!dedupeEnabled()) return out;                  // shared switch: off -> history fully untouched
   if (!Array.isArray(out) || out.length < 2) return out;
@@ -10615,12 +10550,6 @@ function addFiles(files, opts = {}, target) {
     r.readAsText(f);
   }
 }
-// a file's text in the message, fenced with more backticks than it contains itself
-function fileBlock(f) {
-  const longest = Math.max(2, ...(f.text.match(/`+/g) || []).map((s) => s.length));
-  const fence = "`".repeat(longest + 1);
-  return `File: ${f.name}\n${fence}\n${f.text}\n${fence}`;
-}
 function userText(m) {
   const files = (m.files || []).filter((f) => f.text != null);
   return [m.text, ...files.map(fileBlock)].filter((s) => s).join("\n\n");
@@ -10739,19 +10668,6 @@ function debugFlagTexts(m) {
 // from both sides so the check is robust to faithful rendering; it only flags genuine loss
 // (a delta dropped / the renderer eating visible text), never formatting differences.
 
-function reconcileRender(rawContent, renderedText) {
-  const raw = normalizeForReconcile(rawContent);
-  const ren = normalizeForReconcile(renderedText);
-  if (!raw) return { status: "ok", rawLen: 0, renderLen: ren.length, missing: 0 };
-  if (ren.includes(raw)) return { status: "ok", rawLen: raw.length, renderLen: ren.length, missing: 0 };
-  // Not contained: measure how much of the tail is genuinely missing (tolerate tiny normalization gaps).
-  let i = 0; const n = Math.min(raw.length, ren.length);
-  while (i < n && raw[i] === ren[i]) i++;
-  const missing = raw.length - i;
-  const THRESHOLD = 12;                                                // tolerate only tiny tail gaps from normalization
-  if (missing <= THRESHOLD) return { status: "ok", rawLen: raw.length, renderLen: ren.length, missing };
-  return { status: "diverged", rawLen: raw.length, renderLen: ren.length, missing, at: i };
-}
 
 function renderDebug() {
   const list = $("debug-list"); if (!list) return;

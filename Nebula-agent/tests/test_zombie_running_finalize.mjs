@@ -46,7 +46,9 @@ const check = (label, cond, extra = "") => {
   if (!cond) FAILURES.push(label);
 };
 
-const src = fs.readFileSync(path.join(WEB, "app.js"), "utf8");
+// Batch-3A: app_utils.js must load before app.js (moved helpers)
+const __utilsSrc = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "");
+const src = __utilsSrc + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
 
 // --- static locks: the finalize must exist and reach every completion path ----------
 // 1) the finalize that moves a leftover running card to a terminal state exists in source.
@@ -73,7 +75,7 @@ win.localStorage.setItem("strata.lang", "en");
 win.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) });
 
 win.eval(fs.readFileSync(path.join(WEB, "i18n.js"), "utf8"));
-win.eval(fs.readFileSync(path.join(WEB, "app.js"), "utf8") +
+win.eval(__utilsSrc + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8") +
   ';window.__api = { toolHtml, t };');
 const api = win.__api;
 

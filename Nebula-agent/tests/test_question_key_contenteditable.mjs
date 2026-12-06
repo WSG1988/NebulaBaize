@@ -28,6 +28,7 @@ win.eval(fs.readFileSync(path.join(WEB, "i18n.js"), "utf8"));
 // app_core must be a SEPARATE SLOPPY eval so its top-level `function isCE` hoists onto window (app.js is
 // "use strict";, and a strict eval does not hoist function decls to the global object -- window.isCE would
 // stay absent). Then app.js + bridge run next; app.js's runtime isCE(...) calls resolve via that window global.
+win.eval(fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, ""));
 win.eval(fs.readFileSync(path.join(WEB, "app_core.js"), "utf8"));
 let appCode = fs.readFileSync(path.join(WEB, "app.js"), "utf8") + `\n;globalThis.__api={isCE:(typeof window!=="undefined"&&typeof window.isCE==="function")?window.isCE:(typeof isCE==="function"?isCE:undefined)};`;
 win.eval(appCode);

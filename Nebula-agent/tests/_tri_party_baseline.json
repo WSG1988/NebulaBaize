@@ -164,6 +164,12 @@
       "app_calc.js"
     ]
   ],
+  "test_compose_steps.mjs": [
+    [
+      "app.js",
+      "app_utils.js"
+    ]
+  ],
   "test_conn_cut_resume.mjs": [
     [
       "app.js",
@@ -201,6 +207,12 @@
     [
       "app.js",
       "app_data.js"
+    ]
+  ],
+  "test_ctxspark_bars.mjs": [
+    [
+      "app.js",
+      "app_utils.js"
     ]
   ],
   "test_debug_getter_call.mjs": [
@@ -328,6 +340,12 @@
       "app_calc.js"
     ]
   ],
+  "test_image_persist_serialize.mjs": [
+    [
+      "app.js",
+      "app_utils.js"
+    ]
+  ],
   "test_img_gallery_jsdom.mjs": [
     [
       "app.js",
@@ -411,6 +429,12 @@
       "app_utils.js"
     ]
   ],
+  "test_mem_reserve_wiring.mjs": [
+    [
+      "app.js",
+      "app_utils.js"
+    ]
+  ],
   "test_memory_compact.mjs": [
     [
       "app.js",
@@ -481,6 +505,12 @@
     [
       "app.js",
       "app_calc.js"
+    ]
+  ],
+  "test_pill_closeout_align.mjs": [
+    [
+      "app.js",
+      "app_utils.js"
     ]
   ],
   "test_precondense_guard.mjs": [
@@ -609,6 +639,18 @@
       "app_utils.js"
     ]
   ],
+  "test_sidebar_visibility_jsdom.mjs": [
+    [
+      "app.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_sidevis_sapply_clobber_jsdom.mjs": [
+    [
+      "app.js",
+      "app_utils.js"
+    ]
+  ],
   "test_spark.mjs": [
     [
       "app.js",
@@ -657,6 +699,18 @@
     ]
   ],
   "test_spark_thumb_delete.mjs": [
+    [
+      "app.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_spark_thumb_icon.mjs": [
+    [
+      "app.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_spark_thumb_src.mjs": [
     [
       "app.js",
       "app_utils.js"
@@ -808,6 +862,12 @@
       "app.js",
       "app_calc.js",
       "app_core.js",
+      "app_utils.js"
+    ]
+  ],
+  "test_tool_progress_label.mjs": [
+    [
+      "app.js",
       "app_utils.js"
     ]
   ],

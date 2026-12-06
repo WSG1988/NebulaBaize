@@ -41,7 +41,7 @@ const html = fs.readFileSync(path.join(WEB, "index.html"), "utf8");
 const i18nSrc = fs.readFileSync(path.join(WEB, "i18n.js"), "utf8");
 // EOL-agnostic: app.js ships CRLF, GUARD_BLOCK below uses LF, so normalize once
 // (same cssLF pattern as test_img_gallery_jsdom) or .includes/.replace would miss.
-const appBase = (fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8") + "\n" +
+const appBase = (fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "") + "\n" +
                  fs.readFileSync(path.join(WEB, "app.js"), "utf8")).replace(/\r\n/g, "\n");
 
 // the exact shipped guard block renderGallery() uses to skip the rebuild. The DECOY strips

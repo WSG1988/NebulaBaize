@@ -88,7 +88,7 @@ function boot(opts = {}) {
     return { ok: true, status: 200, json: async () => ({}) };
   };
 
-  let appCode = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8") + "\n" + appSrc;
+  let appCode = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "") + "\n" + fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8") + "\n" + appSrc;
   appCode += `
 ;window.__api = { reloadMcpServers, loadMcp, $ };`;
   win.eval(i18nSrc);
@@ -183,7 +183,7 @@ function bootLean(opts = {}) {
     if (u.endsWith("settings")) return { ok: true, status: 200, json: async () => ({ shared: false }) };
     return { ok: true, status: 200, json: async () => ({}) };
   };
-  let appCode = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8") + "\n" + appSrc;
+  let appCode = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "") + "\n" + fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8") + "\n" + appSrc;
   appCode += `
 ;window.__api = { toggleLeanMode, leanModeOn, updateLeanToggle, loadMcp, $ };`;
   win.eval(i18nSrc);

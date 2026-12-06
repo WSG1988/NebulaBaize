@@ -46,6 +46,7 @@ win.localStorage.setItem("strata.lang", "en");
 win.fetch = async () => ({ ok:true, status:200, json: async () => ({}) });
 
 win.eval(fs.readFileSync(path.join(WEB, "i18n.js"), "utf8"));
+win.eval(fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, ""));
 win.eval(fs.readFileSync(path.join(WEB, "app.js"), "utf8"));
 
 // The popMenu element has NO id (the message menu is #ctx-menu-msg, a different owner). Querying

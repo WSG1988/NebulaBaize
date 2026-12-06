@@ -44,7 +44,9 @@ if (!win.crypto || typeof win.crypto.getRandomValues !== "function") {
 }
 win.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) });
 
-const APP_SRC = fs.readFileSync(path.join(WEB, "app.js"), "utf8");
+// Batch-3A: app_utils.js must load before app.js (moved helpers)
+const __utilsSrc = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "");
+const APP_SRC = __utilsSrc + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
 win.eval(fs.readFileSync(path.join(WEB, "i18n.js"), "utf8"));
 win.eval(APP_SRC + `
 ;window.__api = { syncStepsSendLabel, t };`);

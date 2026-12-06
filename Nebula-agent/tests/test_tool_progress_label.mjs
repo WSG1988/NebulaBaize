@@ -59,7 +59,7 @@ win.eval(fs.readFileSync(path.join(WEB, "i18n.js"), "utf8"));
 // Append the expose line IN THE SAME eval as app.js -- a top-level `function` in app.js
 // is not a window global after a lone win.eval; the existing render tests use this
 // exact `;window.__api = {...}` trick for the same reason.
-win.eval(fs.readFileSync(path.join(WEB, "app.js"), "utf8") +
+win.eval(fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8") +
   ';window.__api = { toolBodyHtml, t, fmt, esc };');
 const api = win.__api;
 

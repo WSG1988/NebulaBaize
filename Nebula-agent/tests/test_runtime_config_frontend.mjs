@@ -59,7 +59,7 @@ win.fetch = async (url, opts) => {
 };
 
 win.eval(read("i18n.js"));
-let code = read("app_calc.js") + "\n" + read("app.js") + "\n;window.__loadRuntimeConfig = loadRuntimeConfig;";
+let code = (read("app_utils.js").replace(/"use strict";?/, "")) + "\n" + read("app_calc.js") + "\n" + read("app.js") + "\n;window.__loadRuntimeConfig = loadRuntimeConfig;";
 win.eval(code);
 
 await win.__loadRuntimeConfig();

@@ -27,8 +27,9 @@ if (!win.crypto || typeof win.crypto.getRandomValues !== "function") {
 }
 win.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) });
 win.eval(fs.readFileSync(path.join(WEB, "i18n.js"), "utf8"));
-win.eval(fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8").replace(/"use strict";?/, ""));
-win.eval(fs.readFileSync(path.join(WEB, "app.js"), "utf8") + ';window.__api={renderNextSteps,msgEl};');
+// single realm: utils + calc + app in ONE eval (cross-file top-level const like esc
+// only resolves within a single eval under jsdom outside-only; mirrors classic <script> chain)
+win.eval(fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "") + "\n" + fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8").replace(/"use strict";?/, "") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8") + ';window.__api={renderNextSteps,msgEl};');
 const api = win.__api;
 
 const TOKENS = fs.readFileSync(path.join(WEB, "tokens.css"), "utf8");

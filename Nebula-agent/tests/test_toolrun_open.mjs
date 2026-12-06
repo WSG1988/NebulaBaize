@@ -59,7 +59,7 @@ function makeDom(sampling) {
     if (u.endsWith("mcp")) return { ok: true, status: 200, json: async () => ({ servers: [], tools: 0 }) };
     return { ok: true, status: 200, json: async () => ({}) };
   };
-  const appCode = (fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8") + "\n" +
+  const appCode = (fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "") + "\n" + fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8") + "\n" +
                    fs.readFileSync(path.join(WEB, "app_core.js"), "utf8") + "\n" +
                    fs.readFileSync(path.join(WEB, "app.js"), "utf8")) +
     "\n;window.__api = { onTool, getSettings: () => settings, msgEl, updateAssistant };";

@@ -35,7 +35,7 @@ function makeDom(lang) {
   win.localStorage.setItem("strata.lang", lang);
   if (!win.document.getElementById("toasts")) { const d = win.document.createElement("div"); d.id = "toasts"; win.document.body.appendChild(d); }
   win.fetch = async () => ({ ok: true, status: 200, json: async () => ({ model: "x", servers: [], tools: 0 }) });
-  const code = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8") + "\n" +
+  const code = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "") + "\n" + fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8") + "\n" +
     fs.readFileSync(path.join(WEB, "app_core.js"), "utf8") + "\n" +
     fs.readFileSync(path.join(WEB, "app.js"), "utf8") +
     "\n;window.__api = { toolArgChipsHtml, toolHtml, patchTool, toolPreview, toolBadge, toolMs, toolArgs: (t) => JSON.stringify(t.arguments || null) };";

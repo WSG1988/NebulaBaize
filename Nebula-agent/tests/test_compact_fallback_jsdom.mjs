@@ -47,7 +47,9 @@ if (typeof win.requestAnimationFrame !== "function") win.requestAnimationFrame =
 win.localStorage.setItem("strata.lang", "en");
 win.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) });
 
-const appCode = fs.readFileSync(path.join(WEB, "app.js"), "utf8");
+// Batch-3A: app_utils.js must load before app.js (moved helpers)
+const __utilsSrc = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "");
+const appCode = __utilsSrc + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
 win.eval(fs.readFileSync(path.join(WEB, "i18n.js"), "utf8"));
 win.eval(fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8").replace(/"use strict";?/, ""));
 win.eval(appCode + `

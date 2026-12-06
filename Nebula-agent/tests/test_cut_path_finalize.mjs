@@ -16,7 +16,9 @@ const check = (label, cond, extra = "") => {
   if (!cond) FAILURES.push(label);
 };
 
-const src = fs.readFileSync(path.join(WEB, "app.js"), "utf8");
+// Batch-3A: app_utils.js must load before app.js (moved helpers)
+const __utilsSrc = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "");
+const src = __utilsSrc + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
 
 // ── static lock: no function-level early return can sit between the function
 //    entry and the finalize line, so a stream cut through catch is GUARANTEED to
@@ -49,7 +51,7 @@ if (typeof win.cancelAnimationFrame !== "function") win.cancelAnimationFrame = (
 win.localStorage.setItem("strata.lang", "en");
 win.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) });
 win.eval(fs.readFileSync(path.join(WEB, "i18n.js"), "utf8"));
-win.eval(fs.readFileSync(path.join(WEB, "app.js"), "utf8") + ';window.__api = { toolHtml, isTransportError, t };');
+win.eval(__utilsSrc + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8") + ';window.__api = { toolHtml, isTransportError, t };');
 const api = win.__api;
 
 // Re-run the exact finalize statement as a function (single source of truth: same predicate).

@@ -35,6 +35,7 @@ function ok(cond, label) { if (cond) console.log("PASS " + label); else { consol
 const index = readFileSync(INDEX, "utf8").replace(/\r\n/g, "\n");
 const core  = readFileSync(CORE, "utf8").replace(/\r\n/g, "\n");
 const appjs = readFileSync(APPJS, "utf8").replace(/\r\n/g, "\n");
+const utilsSrc = readFileSync(join(WEB, "app_utils.js"), "utf8").replace(/\r\n/g, "\n");
 
 // ---- L1 load order app_data < app_core < app.js ----
 function orderIdx(html) {
@@ -446,8 +447,12 @@ ok(core.includes(LEDGERKEY_SRC), "L13a core defines ledgerKey byte-identically")
 ok(core.includes(NORMREC_SRC), "L13a core defines normalizeForReconcile byte-identically");
 ok(!/function\s+ledgerKey\s*\(/.test(appjs) && !/function\s+normalizeForReconcile\s*\(/.test(appjs),
    "L13b app.js no longer DEFINES the pair");
-ok(/[^\w]ledgerKey\(/.test(appjs) && /[^\w]normalizeForReconcile\(/.test(appjs),
-   "L13c app.js call sites intact");
+// 2026-12-07 (Batch-3A): reconcileRender + its normalizeForReconcile calls moved OUT of
+// app.js into app_utils.js -- the call-site fact now lives there, not in app.js.
+ok(/[^\w]ledgerKey\(/.test(appjs) && /[^\w]reconcileRender\(/.test(appjs),
+   "L13c app.js call sites intact (ledgerKey + reconcileRender)");
+ok(/[^\w]normalizeForReconcile\(/.test(utilsSrc) && !/[^\w]normalizeForReconcile\(/.test(appjs),
+   "L13c2 normalizeForReconcile call sites now live in app_utils (moved, not lost)");
 // 2026-12-07: the LEFT-behind decision was overturned -- renderMsgForCompact moved into
 // app_core first, then splitForCompact followed (phase-3 completion). Lock the new facts.
 ok(/function\s+splitForCompact\s*\(/.test(core) && !/function\s+splitForCompact\s*\(/.test(appjs),

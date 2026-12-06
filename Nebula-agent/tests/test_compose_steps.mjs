@@ -51,7 +51,7 @@ if (!win.crypto || typeof win.crypto.getRandomValues !== "function") {
 win.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) });
 
 win.eval(fs.readFileSync(path.join(WEB, "i18n.js"), "utf8"));
-win.eval(fs.readFileSync(path.join(WEB, "app.js"), "utf8") + `
+win.eval(fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8") + `
 ;window.__api = { composeStepsMessage, t, dict: () => i18n._dict };`);
 const api = win.__api;
 const T = (k) => api.t(k);

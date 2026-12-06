@@ -32,7 +32,7 @@ const check = (label, cond, extra = "") => {
 };
 
 const i18nSrc = fs.readFileSync(path.join(WEB, "i18n.js"), "utf8");
-const appSrc  = fs.readFileSync(path.join(WEB, "app_core.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app.js"),  "utf8");
+const appSrc  = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "") + "\n" + fs.readFileSync(path.join(WEB, "app_core.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app.js"),  "utf8");
 const html    = fs.readFileSync(path.join(WEB, "index.html"), "utf8");
 
 // jsdom 缺的浏览器 API polyfill（app.js 顶层会用到）

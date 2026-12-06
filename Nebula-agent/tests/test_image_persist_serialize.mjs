@@ -42,7 +42,7 @@ win.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) });
 win.eval(fs.readFileSync(path.join(WEB, "i18n.js"), "utf8"));
 
 // Build the exposed API so we can call saveChat and read/write state
-let appCode = fs.readFileSync(path.join(WEB, "app.js"), "utf8");
+let appCode = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
 appCode += `
 ;window.__api = {
   saveChat, getMessages: () => messages, setMessages: (v) => { messages = v; },

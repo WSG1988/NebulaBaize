@@ -59,7 +59,7 @@ const EXPOSE = `
 ;window._memEntryCount = typeof _memEntryCount === "function" ? _memEntryCount : undefined;
 `;
 
-const utilSrc = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app_core.js"), "utf8");
+const utilSrc = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "") + "\n" + fs.readFileSync(path.join(WEB, "app_core.js"), "utf8");
 const appSrc = fs.readFileSync(path.join(WEB, "app.js"), "utf8");
 const i18nSrc = fs.readFileSync(path.join(WEB, "i18n.js"), "utf8");
 const htmlSrc = fs.readFileSync(path.join(WEB, "index.html"), "utf8");

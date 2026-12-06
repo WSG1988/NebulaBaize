@@ -32,7 +32,7 @@ win.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventList
 win.localStorage.setItem("strata.lang", "en");
 win.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) });
 
-let appCode = fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
+let appCode = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "") + "\n" + fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
 appCode += "\n;window.__api = { memCompactChunkTokens, outputs, setSettings:(s)=>{settings=Object.assign({},settings,s);}, setMaxCtx:(v)=>{maxCtx=v;} };";
 win.eval(appCode);
 const api = win.__api;

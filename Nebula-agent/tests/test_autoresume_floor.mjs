@@ -27,7 +27,9 @@ const check = (label, cond) => {
   if (!cond) FAILURES.push(label);
 };
 
-const srcText = fs.readFileSync(path.join(WEB, "app.js"), "utf8");
+// Batch-3A: app_utils.js must load before app.js (moved helpers)
+const __utilsSrc = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "");
+const srcText = __utilsSrc + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
 
 // --- static source locks ----------------------------------------------------------------------
 check("static lock: AUTO_RESUME_FLOOR constant is defined (value 12)", /const AUTO_RESUME_FLOOR\s*=\s*12/.test(srcText));
@@ -44,7 +46,7 @@ if (!win.document.getElementById("toasts")) { const d = win.document.createEleme
 win.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) });
 
 // reach top-level internal symbols (app.js is strict-mode so lets/consts are not on window): append an export block to the evaluated source.
-let appCode = fs.readFileSync(path.join(WEB, "app.js"), "utf8");
+let appCode = __utilsSrc + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
 // The load-bearing probe mirrors the REAL save-source clamp expression and reads AUTO_RESUME_FLOOR off the page, so the shipped value gates this test -- load-bearing.
 appCode += `
 ;window.__clampProbe = function (inputValue) {

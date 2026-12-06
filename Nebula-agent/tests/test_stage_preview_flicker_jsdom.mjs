@@ -41,7 +41,7 @@ const check = (label, cond, extra = "") => {
 const html = fs.readFileSync(path.join(WEB, "index.html"), "utf8");
 const i18nSrc = fs.readFileSync(path.join(WEB, "i18n.js"), "utf8");
 // EOL-agnostic: app.js ships CRLF; the blocks below use LF. Normalize once.
-const appBase = (fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8") + "\n" +
+const appBase = (fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "") + "\n" +
                  fs.readFileSync(path.join(WEB, "app.js"), "utf8")).replace(/\r\n/g, "\n");
 
 // The shipped in-place stage-refresh branch. The DECOY swaps it back for the historical

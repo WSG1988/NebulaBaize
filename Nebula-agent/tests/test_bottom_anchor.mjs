@@ -52,7 +52,9 @@ if (typeof win.cancelAnimationFrame !== "function") win.cancelAnimationFrame = (
 win.localStorage.setItem("strata.lang", "en");
 win.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) });
 
-const appCode = fs.readFileSync(path.join(WEB, "app.js"), "utf8");
+// Batch-3A: app_utils.js must load before app.js (moved helpers)
+const __utilsSrc = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "");
+const appCode = __utilsSrc + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
 // revealNode was moved out of app.js onto app_core.js (C-tier phase 3 leaf #4). Concatenate app_core.js
 // into the SAME eval below: its SLOPPY top-level function declaration stays lexically visible to the joined
 // program (app.js's own "use strict" only affects strict-mode hoist-to-window, not intra-program lexical lookup),

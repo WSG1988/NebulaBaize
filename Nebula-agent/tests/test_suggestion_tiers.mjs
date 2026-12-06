@@ -58,7 +58,7 @@ if (!win.crypto || typeof win.crypto.getRandomValues !== "function") {
 win.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) });
 
 win.eval(fs.readFileSync(path.join(WEB, "i18n.js"), "utf8"));
-win.eval(fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8") + `
+win.eval(fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "") + "\n" + fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8") + `
 ;window.__api = { extractNextSteps, renderNextSteps, proposalCardHtml, msgEl, setLang: i18n.setLang, dict: () => i18n._dict };
   // test hygiene: pin the render precondition (these test the tier LOGIC, which needs display ON)
 settings.hideavoid = false;

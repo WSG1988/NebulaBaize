@@ -52,7 +52,7 @@ function doc0hasToasts() { return !!win.document.getElementById("toasts"); }
 win.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) });
 
 // Expose ctxSpark out of app.js's strict scope by appending an assignment to the SAME eval.
-let appCode = fs.readFileSync(path.join(WEB, "app.js"), "utf8");
+let appCode = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
 appCode += "\n;window.__api = { ctxSpark };";
 win.eval(appCode);
 const ctxSpark = win.__api.ctxSpark;

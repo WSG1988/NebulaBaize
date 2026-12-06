@@ -43,7 +43,7 @@ const check = (label, cond, extra = "") => {
 };
 
 const i18nSrc = fs.readFileSync(path.join(WEB, "i18n.js"), "utf8");
-const APP_BASE = fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8").replace(/\r\n/g, "\n");  // literals below use LF; working-tree app.js is CRLF -> normalize so includes()/replace() compare apples-to-apples
+const APP_BASE = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "") + "\n" + fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8").replace(/\r\n/g, "\n");  // literals below use LF; working-tree app.js is CRLF -> normalize so includes()/replace() compare apples-to-apples
 
 // exact on-disk substrings (the fix as landed) and the guard-stripped "control" variants
 const RC_FIX = '  let j;\n  try { const r = await fetch("api/recycle", {method: "POST", headers: headers(true), body: JSON.stringify({action: "scan", workspace: ws, categories: recycleCheckedCats(), retention_hours: recycleRetentionH()})}); j = await r.json(); } catch (e) { box.innerHTML = \'<div class="muted small">\' + esc(t("recycle.err")) + \'</div>\'; return; }';

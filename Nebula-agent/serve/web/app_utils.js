@@ -358,12 +358,6 @@ function inflightToolName(m) {
 }
 
 // ---- markdown media type/tag pure helpers (extracted from app.js): mdKindOf = classify a url/data:-URI into img/video/audio/doc/link by stripped extension or MIME half; mdImageTag = emit the lazy <img> tag. Both pure: String/RegExp only over their argument, read the co-moved MD_EXT_* keyword Sets (plain literals), no DOM, no app.js module globals, no mutation. ----
-const MD_EXT_IMG = new Set(["png", "jpg", "jpeg", "gif", "webp", "apng", "avif", "bmp", "svg"]);
-const MD_EXT_VIDEO = new Set(["mp4", "webm", "mov", "m4v", "ogv"]);
-const MD_EXT_AUDIO = new Set(["mp3", "wav", "ogg", "oga", "m4a", "flac", "aac"]);
-const MD_EXT_DOC = new Set(["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "md",
-  "markdown", "rst", "json", "jsonl", "csv", "tsv", "xml", "yaml", "yml", "toml", "ini", "log",
-  "zip", "rar", "7z", "gz", "tar", "epub"]);   // TEXT_EXT + pdf, per design
 // data: URIs carry their type in the MIME half, NOT in an extension (and remote URLs carry it in a
 // ?query that the extension probe must strip first, e.g. x.png?x-bce-process=...).
 function mdKindOf(url) {
@@ -625,4 +619,105 @@ function sparkTimeCompare(a, b) {
   if (ea !== eb) return ea ? 1 : -1;                       // unexecuted first
   if (!ea) return (b.createdAt || 0) - (a.createdAt || 0); // unexecuted: newest created on top
   return (b.executedAt || 0) - (a.executedAt || 0);        // executed: most recent on top, oldest bottom
+}
+
+// ---- Batch-3A (2026-12-07): 8 more pure leaves moved out of app.js (call sites unchanged, all globals).
+// Pure = params + module-level pure constants only; no DOM, no global mutation. ----
+const MD_EXT_IMG = new Set(["png", "jpg", "jpeg", "gif", "webp", "apng", "avif", "bmp", "svg"]);
+const MD_EXT_VIDEO = new Set(["mp4", "webm", "mov", "m4v", "ogv"]);
+const MD_EXT_AUDIO = new Set(["mp3", "wav", "ogg", "oga", "m4a", "flac", "aac"]);
+const MD_EXT_DOC = new Set(["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "md",
+  "markdown", "rst", "json", "jsonl", "csv", "tsv", "xml", "yaml", "yml", "toml", "ini", "log",
+  "zip", "rar", "7z", "gz", "tar", "epub"]);   // TEXT_EXT + pdf, per design
+
+function debounce(fn, ms) {
+  let t;
+  return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
+}
+
+function sealSearchLikeName(name) {
+  if (typeof name !== "string") return false;
+  return /search|recall|grep|find|glob|lookup/.test(name.toLowerCase());
+}
+
+function estWireChars(w) {
+  if (!w) return 0;
+  let n = 0;
+  const c = w.content;
+  if (typeof c === "string") n += c.length;
+  else if (Array.isArray(c)) {
+    for (const b of c) {
+      if (!b) continue;
+      if (typeof b.text === "string") n += b.text.length;
+      else if (b.type === "image_url") n += 64;   // image part: fixed small token proxy
+    }
+  }
+  const tcs = w.tool_calls || [];
+  for (const tc of tcs) {
+    const fn = (tc.function || tc) || {};
+    n += (fn.name || "").length + ((typeof fn.arguments === "string") ? fn.arguments.length : 0) + 32;
+  }
+  return n;
+}
+
+// a file's text in the message, fenced with more backticks than it contains itself
+function fileBlock(f) {
+  const longest = Math.max(2, ...(f.text.match(/`+/g) || []).map((s) => s.length));
+  const fence = "`".repeat(longest + 1);
+  return `File: ${f.name}\n${fence}\n${f.text}\n${fence}`;
+}
+
+function reconcileRender(rawContent, renderedText) {
+  const raw = normalizeForReconcile(rawContent);
+  const ren = normalizeForReconcile(renderedText);
+  if (!raw) return { status: "ok", rawLen: 0, renderLen: ren.length, missing: 0 };
+  if (ren.includes(raw)) return { status: "ok", rawLen: raw.length, renderLen: ren.length, missing: 0 };
+  // Not contained: measure how much of the tail is genuinely missing (tolerate tiny normalization gaps).
+  let i = 0; const n = Math.min(raw.length, ren.length);
+  while (i < n && raw[i] === ren[i]) i++;
+  const missing = raw.length - i;
+  const THRESHOLD = 12;                                                // tolerate only tiny tail gaps from normalization
+  if (missing <= THRESHOLD) return { status: "ok", rawLen: raw.length, renderLen: ren.length, missing };
+  return { status: "diverged", rawLen: raw.length, renderLen: ren.length, missing, at: i };
+}
+
+// ------------------------------------------------------------------ Markdown (escaped first, then formatted)
+function inline(s) {
+  const codes = [];
+  s = s.replace(/`([^`\n]+)`/g, (_, c) => { codes.push(c); return `\u0000${codes.length - 1}\u0000`; });
+  s = esc(s)
+    .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/(^|[^*\w])\*([^*\n]+)\*(?![*\w])/g, "$1<em>$2</em>")
+    .replace(/!\[([^\]\n]*)\]\((https?:\/\/[^)\s]+|data:image\/[^)\s]+|\/data\/uploads\/[^)\s]+)\)/g,
+             (_, alt, url) => mdImageTag(alt, url))
+    .replace(/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+|data:(?:image|video|audio)\/[^)\s]+|\/data\/uploads\/[^)\s]+)\)/g,
+             (_, label, url) => mdEmbedOrLink(label, url));
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code class="inline">${esc(codes[+i])}</code>`);
+}
+
+// Inline media in message text (2026-11-11). URL/label arrive already esc()-escaped, so putting
+// them straight into an attribute is the same contract the pre-existing link branch used.
+// ORDER MATTERS: the image branch must run BEFORE the link branch (standard Markdown priority),
+// or ![alt](url) would be swallowed as a link.
+// [name](url) dispatches on type: video / audio / image / document-card; a plain link is
+// byte-for-byte the old output (regression lock).
+function mdEmbedOrLink(label, url) {
+  const kind = mdKindOf(url);
+  if (kind === "img") return mdImageTag(label, url);
+  if (kind === "video") return `<video class="md-media" src="${url}" controls preload="metadata">${t("md.video.unsupported") || ""}</video>`;
+  if (kind === "audio") return `<audio class="md-media" src="${url}" controls preload="metadata">${t("md.audio.unsupported") || ""}</audio>`;
+  if (kind === "doc") return `<a class="md-card" href="${url}" target="_blank" rel="noopener noreferrer"><span class="md-card__ico">${icon("attach")}</span><span class="md-card__name">${label}</span><span class="md-card__act">${icon("download")}</span></a>`;
+  return `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+}
+
+// The media dispatch shared by the think area and tool-card bodies: esc + image branch +
+// link-dispatch branch, and NOTHING else (no bold/em/code). Rationale: these regions must
+// keep the source verbatim (gate lock) -- only real ![alt](url) / [name](url) media syntax
+// may render. For plain text / JSON / brackets the output is byte-identical to esc().
+function inlineMedia(s) {
+  return esc(s)
+    .replace(/!\[([^\]\n]*)\]\((https?:\/\/[^)\s]+|data:image\/[^)\s]+|\/data\/uploads\/[^)\s]+)\)/g,
+             (_, alt, url) => mdImageTag(alt, url))
+    .replace(/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+|data:(?:image|video|audio)\/[^)\s]+|\/data\/uploads\/[^)\s]+)\)/g,
+             (_, label, url) => mdEmbedOrLink(label, url));
 }

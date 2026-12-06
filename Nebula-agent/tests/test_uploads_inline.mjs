@@ -31,6 +31,8 @@ const check = (label, cond, extra = "") => {
 };
 
 const src = fs.readFileSync(path.join(WEB, "app.js"), "utf8");
+// Batch-3A: the inline family (inline/inlineMedia/mdEmbedOrLink) moved to app_utils.js.
+const auSrc = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "");
 const srv = fs.readFileSync(path.join(ROOT, "runtime", "http_server.py"), "utf8");
 
 /* ─── LAYER 1: static source locks ────────────────────────────────────────────── */
@@ -43,14 +45,14 @@ console.log("=== 1: static source locks ===");
 const ESC = "\\/data\\/uploads\\/";   // == bytes: backslash slash data backslash slash uploads backslash slash
 
 // app.js chat-body inline(): BOTH the image replace and the link replace must carry the branch.
-const inlineFn = src.slice(src.indexOf("function inline(s) {"), src.indexOf("function inline(s) {") + 1400);
+const inlineFn = auSrc.slice(auSrc.indexOf("function inline(s) {"), auSrc.indexOf("function inline(s) {") + 1400);
 const imgLine  = (inlineFn.split("\n").find((l) => l.includes("!\\[")) || "");
 const linkLine = (inlineFn.split("\n").find((l) => l.includes("\\[(")) || "");
 check("app.js inline(): IMAGE replace line carries the escaped /data/uploads/ branch", imgLine.includes(ESC));
 check("app.js inline(): LINK replace line carries the escaped /data/uploads/ branch", linkLine.includes(ESC));
 
 // the shared inlineMedia (think/tool bodies) already had it — confirm it is intact (no regression).
-const imFn = src.slice(src.indexOf("function inlineMedia(s) {"), src.indexOf("function inlineMedia(s) {") + 700);
+const imFn = auSrc.slice(auSrc.indexOf("function inlineMedia(s) {"), auSrc.indexOf("function inlineMedia(s) {") + 700);
 check("inlineMedia() keeps the /data/uploads/ image branch", imFn.includes(ESC));
 
 // http_server.py: route table maps the /data/uploads/ URL prefix to ROOT/data/uploads (the real

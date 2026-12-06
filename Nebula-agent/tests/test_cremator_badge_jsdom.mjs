@@ -31,7 +31,9 @@ const check = (label, cond, extra = "") => {
 
 const htmlSrc = fs.readFileSync(path.join(WEB, "index.html"), "utf8");
 const i18nSrc = fs.readFileSync(path.join(WEB, "i18n.js"), "utf8");
-const appSrc  = fs.readFileSync(path.join(WEB, "app.js"), "utf8");
+// Batch-3A: app_utils.js must load before app.js (moved helpers)
+const __utilsSrc = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "");
+const appSrc = __utilsSrc + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
 
 // Build a fresh jsdom with a fetch that answers only api/ledger?n=1 with the
 // given saved_bytes (and counts requests so T5 can assert the n=1 payload).

@@ -34,6 +34,9 @@ const EXPORTS = [
   "proposalMarkdown",
   "designFileName", "safeGroup", "endpointKey",
   "normalizeTags",
+  // Batch-3A (2026-12-07): moved out of app.js with the MD_EXT_* const trio.
+  "debounce", "sealSearchLikeName", "estWireChars", "fileBlock",
+  "reconcileRender", "inline", "mdEmbedOrLink", "inlineMedia",
   "_memEstTokens", "_memEntryCount",
 ];
 

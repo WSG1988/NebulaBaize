@@ -28,7 +28,9 @@ const check = (label, cond) => {
   if (!cond) FAILURES.push(label);
 };
 
-const srcText = fs.readFileSync(path.join(WEB, "app.js"), "utf8");
+// Batch-3A: app_utils.js must load before app.js (moved helpers)
+const __utilsSrc = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "");
+const srcText = __utilsSrc + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
 
 // --- static source locks ----------------------------------------------------------------------
 check("static lock: streaming skeleton gained a stat--seed span", /stat--seed" hidden><\/span>`;/.test(srcText));
@@ -45,7 +47,7 @@ if (!win.document.getElementById("toasts")) { const d = win.document.createEleme
 win.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) });
 win.eval(fs.readFileSync(path.join(WEB, "i18n.js"), "utf8"));
 
-let appCode = fs.readFileSync(path.join(WEB, "app.js"), "utf8");
+let appCode = __utilsSrc + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
 appCode += `
 ;window.__probe = (function () {
   var out = {};

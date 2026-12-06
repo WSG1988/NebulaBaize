@@ -42,7 +42,7 @@ win.confirm = () => true;
 win.localStorage.setItem("strata.lang", "zh");
 win.fetch = async () => ({ok:true, status:200, json: async()=>({})});
 win.eval(fs.readFileSync(path.join(WEB, "i18n.js"), "utf8"));
-let code = fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app_core.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
+let code = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "") + "\n" + fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app_core.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
 code += `
 ;window.__api = { fold: foldStaleToolResults, defBar: STALE_BAR_BYTES_DEF, barBytes: staleBarBytes,
   setOn: (v) => { settings.dedupeOn = v; }, setBar: (v) => { settings.staleBar = v; } };`;

@@ -36,7 +36,9 @@ const check = (label, cond, extra = "") => {
 
 const html = fs.readFileSync(path.join(WEB, "index.html"), "utf8");
 const i18n = fs.readFileSync(path.join(WEB, "i18n.js"), "utf8");
-const app = fs.readFileSync(path.join(WEB, "app.js"), "utf8");
+// Batch-3A: app_utils.js must load before app.js (moved helpers)
+const __utilsSrc = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "");
+const app = __utilsSrc + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
 
 // static locks
 check("static: index.html has #ins-engine", html.includes('id="ins-engine"'));
