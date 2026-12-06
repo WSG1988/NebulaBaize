@@ -34,7 +34,7 @@ i18n.js → app_utils.js → [app_calc.js] → [app_data.js] → app.js
 - **接线**：`index.html` 加载序 `i18n → app_utils → app_calc → app`（classic script 共享全局 realm，调用点不改名）。新契约门禁 `test_app_calc_contract.mjs`（加载序锁 + export set + app.js 不重定义 + 共址对 + 3 decoy 证 load-bearing）登记进 `tools/run_tests.py` SUITES。
 - **收尾硬证**：全套回归 `REGRESSION: ALL GREEN`（RC=0，含 app_calc 契约门禁）；`node --check` 过；`git numstat == --ignore-cr-at-eol` 零行尾污染。本阶段的真正价值不是减行，而是建起 `app_calc.js` 这个合法、回归全绿、可回滚的 A 档起点。
 
-## 阶段三（C 档）进度（2026-12-05→12-06，AppState 接缝 commit 48e35c3 + 三视图叶子，tag -c/-d）
+## 阶段三（C 档）进度（2026-12-05→12-10，AppState 接缝 commit 48e35c3 + 四视图叶子 + helper 引用接缝，tag -c/-d）
 
 C 档前置闸门已建、真拆已开始，按「0 引用起步→逐个读研判→byte-identical 承载」纪律推进：
 
@@ -42,9 +42,11 @@ C 档前置闸门已建、真拆已开始，按「0 引用起步→逐个读研�
 - **首个真拆视图叶子 `isCE`**（contenteditable 家族守卫谓词，记忆铁律「全局快捷键守卫必须认 isCE」的本体）：byte-identical 从 app.js 摘出承载于 app_core 顶层，app.js 6 调用点经共享 realm 解析。commit `06041e7` = **tag `v-baseline-2026-12-05-d`**（专项固化首拆实质点，仅本地）。门禁 +L5（byte-exact + RUN 行为 + 双 decoy）。
 - **第二叶子 `renderEditAttachments`**（编辑弹窗附件盒渲染器）：同机制。commit `8c2972e`。门禁 +L6。
 - **第三叶子 `makeDraggableCard`**（弹窗拖拽把手绑定器，**首个 DOM 交互/事件绑定型**视图叶子）：同机制，把「视图函数经 app_core 承载」先例从纯渲染器深化到事件绑定维度。commit `84d3e1e`。门禁 +L7（RUN 假 DOM 探针断言加 draggable 类 + 绑 mousedown/mousemove/mouseup）。
-- **接线机制（实测坐实，C 档反复踩点的总结）**：三叶子都是 `function` 声明，sloppy 顶层声明 **hoists 到 realm global、跨 eval 词法可见**，故凡 boot 触达它们的测试只需在 boot eval 前拼入 `app_core.js` 即可。唯一特例：app.js 顶层是 `"use strict"`——把 app_core 与 app.js 拼进同一次 eval 会使整段程序变 strict，strict eval 里顶层 function **不 hoist 到 window**；因此凡断言「`window.isCE` 存在」的测试（`test_question_key_contenteditable.mjs`）必须**分两步 eval**（先单独 sloppy eval app_core 让 isCE 上 window，再 eval app.js），并把其原 grep app.js 源文本的静态锁**正当改 grep app_core.js**（迁移推翻旧落点形态，锁「是真函数」事实）。`makeDraggableCard` 在测试树里 0 引用、handler 不在 boot 链，故第三拆 **0 接线**（全套实测坐实 RED=0）。
+- **第四叶子 `revealNode`**（把元素滚入滚动容器可见带的纯几何函数，getBoundingClientRect + scrollTop 数学）：byte-identical 迁出、读 0 共享态、runtime-only。它是扫描器 v2 修好「模板字符串盲区」（v1 的 strip_code 吞掉 `${...}` 内的 icon/t/esc，把 thinkNode 误报成 ext=0）之后 DOM 交互家族的真叶子；thinkNode 依赖模块级 thinkHtml、sleep 绑 abort 信号属异步工具——二者均拒。commit `1a548ff`。门禁 +L8（RUN 探针：高元素溢出下沿向下滚 + 自限第二次调用不重滚 + 带内短元素不动）。
+- **helper 引用接缝（C 档解锁目标，0 注册起步·刻意 inert）**：前四个叶子都读 0 共享态、靠 realm global 解析即可；而下一批 `scopeBadge`/`renderTotals` 要调 app.js 顶层的 `esc`/`fmt`/`scopeName`——但 esc/fmt 是 app.js 顶层 `const` 箭头函数、不 hoist 上 window，拆出的叶子只能靠同 realm 词法可见 + 脆弱加载序够到它们。接缝给出**显式装配点**：拆出的叶子调 `AppState.resolveHelper('esc')`，app.js（或后续装配器）被拆时用 `registerHelper` 把它接进接缝；helpers 住在自己的子命名空间，故永不与 `register()` 管的 state 槽冲突。当前 0 注册（app.js 仍 0 AppState 引用，L3a 守住），先立「合法解锁目标」——回归全绿、可独立回滚，正如 AppState 脚手架当初为首拆所做。commit `b2d3129`。门禁 +L9（接缝 API 锁 + RUN 探针：空命名空间 inert、registerHelper 不覆盖、resolveHelper 优先注册项回退 window global）。
+- **接线机制（实测坐实，C 档反复踩点的总结）**：四个叶子都是 `function` 声明，sloppy 顶层声明 **hoists 到 realm global、跨 eval 词法可见**，故凡 boot 触达它们的测试只需在 boot eval 前拼入 `app_core.js` 即可。唯一特例：app.js 顶层是 `"use strict"`——把 app_core 与 app.js 拼进同一次 eval 会使整段程序变 strict，strict eval 里顶层 function **不 hoist 到 window**；因此凡断言「`window.isCE` 存在」的测试（`test_question_key_contenteditable.mjs`）必须**分两步 eval**（先单独 sloppy eval app_core 让 isCE 上 window，再 eval app.js），并把其原 grep app.js 源文本的静态锁**正当改 grep app_core.js**（迁移推翻旧落点形态，锁「是真函数」事实）。`makeDraggableCard` 在测试树里 0 引用、handler 不在 boot 链，故第三拆 **0 接线**（全套实测坐实 RED=0）。
 - **逐个读研判（load-bearing）**：数据驱动 ext=0 扫描（ext = body 内读的模块全局名，减参数减局部声明；不做 property-key 剥离以免漏报真依赖）出候选后**逐个读 body 核验**——扫描器 property-key-as-local 启发式会把引用模块级 `const fmt` 的 `renderTotals`、含 `typeof API_KEY`/`location` 灰区的 `buildRequestCurl` 误报 ext=0，二者实非纯叶子，留 app.js 待 AppState 承载其状态，不强搬。
-- **收尾硬证**：每拆一次全套回归 `REGRESSION: ALL GREEN`（含 APP_CORE_CONTRACT 全 L1–L7）；`git numstat == --ignore-cr-at-eol` 零行尾污染（含 i/-text 测试文件按 HEAD blob 字节重建）；commit + push origin/main 同步 0 0。C 档真正的价值是把「视图函数经 app_core 承载、调用点经共享 classic-script realm 解析」立成合法、回归全绿、可逐项回滚的先例——三叶子各有独立 commit 可单点回滚。
+- **收尾硬证**：每拆一次全套回归 `REGRESSION: ALL GREEN`（含 APP_CORE_CONTRACT 全 L1–L9）；`git numstat == --ignore-cr-at-eol` 零行尾污染（含 i/-text 测试文件按 HEAD blob 字节重建）；commit + push origin/main 同步 0 0。C 档真正的价值是把「视图函数经 app_core 承载、调用点经共享 classic-script realm 解析」立成合法、回归全绿、可逐项回滚的先例——四叶子 + helper 接缝各有独立 commit 可单点回滚。
 
 ## 每阶段统一纪律（沿用既有铁律）
 
