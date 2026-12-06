@@ -1,10 +1,12 @@
 // Static contract lock for the app_data.js extraction (B-tier 方案一 safe starting point, phase 2 of
 // docs/app-module-split-plan.md). Mirrors test_app_calc_contract.mjs. The measured reality that shaped
-// this gate: the B-tier "data layer" is dominated by BOOT-REACHED helpers, so only the single truly
-// RUNTIME-ONLY leaf (galleryCategory) could move without churning the ~90 win.eval(app.js) boot tests.
+// this gate: the B-tier "data layer" is dominated by BOOT-REACHED helpers, so only the truly RUNTIME-ONLY
+// leaves could move without churning the ~90 win.eval(app.js) boot tests. Across the B-tier rounds 6 such
+// leaves (the MOVED list below) live in app_data.js; the boot-reached helpers (expandSetLoad / seedbook*)
+// deliberately stay in app.js -- see the L3 keep-in lock and the seedbookLoad boot-failure signature.
 // Locks:
 //   L1  load ORDER : index.html loads web/app_data.js AFTER web/app_calc.js and BEFORE web/app.js.
-//   L2  MOVED OUT  : app_data.js defines galleryCategory and app.js must NOT re-define it.
+//   L2  MOVED OUT  : app_data.js defines the 6 runtime-only leaves (MOVED below) and app.js MUST NOT re-define any.
 //   L3  KEPT IN    : app.js MUST STILL define expandSetLoad/Save AND seedbookLoad/Save AND const
 //                    SEEDBOOK_KEY -- the boot-reached helpers we deliberately did NOT move (proven by the
 //                    error signature that moving seedbookLoad breaks boot tests: 'seedbookLoad is not
