@@ -464,5 +464,39 @@ try {
   ok(sb13.normalizeForReconcile("") === "" && sb13.normalizeForReconcile(null) === "",
      "RUN normalizeForReconcile is null/empty safe");
 } catch (e) { ok(false, "RUN pair probe threw: " + e.message); }
+// ---- L14 the stream event reducer migration (C-tier real leaf #13; tier-B first cut) ------------------
+// onTool (folds one strata_mcp stream event into the bubble tool records) moved BYTE-IDENTICALLY from
+// app.js; pure over its arguments, no DOM, no app_utils symbols. Its tier-B sibling assistantMessages
+// was deliberately LEFT behind (it calls toolResultText from app_utils.js, a later script -- same
+// boot-order trap as splitForCompact).
+const ONTOOL_SRC = "function onTool(m, x) {\n  if (x.event === \"limit\") { m.limit = x.max_rounds; m.canContinue = true; return; }\n  m.tools = m.tools || [];\n  let t = m.tools.find((y) => y.id === x.id);\n  if (!t) { t = {id: x.id, name: x.name, at: m.text.length, rat: m.reasoning.length, state: \"writing\"}; m.tools.push(t); }\n  noteStreamPhase(m, \"tool\", t.name || x.name || x.tool);   // interruption log: which tool was alive\n  if (x.event === \"call\") {\n    Object.assign(t, {name: x.name, server: x.server, tool: x.tool, arguments: x.arguments, round: x.round, state: \"running\"});\n    if (!t._userTouched) t.open = true;            // expand while it runs so the user sees live activity\n  } else if (x.event === \"progress\") {\n    // Live incremental output from a long-running tool (e.g. a slow shell command).\n    // Append to the result area so the user sees it stream; the final `result` event\n    // overwrites with the authoritative full text, so there is no duplication.\n    t.state = \"running\";\n    t.result = (t.result || \"\") + (x.text || \"\");\n    if (!t._userTouched) t.open = true;\n  } else if (x.event === \"result\") {\n    Object.assign(t, {result: x.text, ok: x.ok, chars: x.chars, truncated: x.truncated, ms: x.ms,\n                      state: x.skipped ? \"skipped\" : x.ok ? \"done\" : \"error\"});\n                      t.skipreason = x.skipreason || null;\n    if (!t._userTouched) t.open = false;           // collapse once it finishes (unless the user pinned it open)\n  }\n}";
+ok(core.includes(ONTOOL_SRC), "L14a core defines onTool byte-identically");
+ok(!/function\s+onTool\s*\(/.test(appjs), "L14b app.js no longer DEFINES onTool");
+ok(/[^\w]onTool\(m,\s*j\.strata_mcp\)/.test(appjs), "L14c app.js call site intact");
+ok(/function\s+assistantMessages\s*\(/.test(appjs),
+   "L14d assistantMessages LEFT in app.js (depends on app_utils toolResultText)");
+const coreNoOT = core.replace(ONTOOL_SRC, "");
+ok(core.includes(ONTOOL_SRC) && !coreNoOT.includes(ONTOOL_SRC), "L14-DECOY strip onTool trips the lock");
+// RUN the reducer on the real core
+try {
+  const sb14 = { window: {}, Object, Array, Math, JSON };
+  vm.createContext(sb14);
+  vm.runInContext(core, sb14, { filename: "app_core.js#ontool" });
+  ok(typeof sb14.onTool === "function", "RUN onTool is a function on the global after real core eval");
+  const m = { text: "", reasoning: "" };
+  sb14.noteStreamPhase = () => {};
+  sb14.onTool(m, { event: "limit", max_rounds: 3 });
+  ok(m.limit === 3 && m.canContinue === true, "RUN onTool folds a limit event");
+  sb14.onTool(m, { event: "call", id: "t1", name: "shell", server: "s", tool: "shell", arguments: "ls" });
+  ok(Array.isArray(m.tools) && m.tools.length === 1 && m.tools[0].name === "shell"
+     && m.tools[0].state === "running" && m.tools[0].open === true,
+     "RUN onTool opens a running call record and auto-expands it");
+  sb14.onTool(m, { event: "result", id: "t1", text: "done", ok: true });
+  ok(m.tools[0].result === "done" && m.tools[0].state === "done" && m.tools[0].open === false,
+     "RUN onTool folds the result event and collapses the record");
+  sb14.onTool(m, { event: "progress", id: "t2", text: "halfway" });
+  ok(m.tools.length === 2 && m.tools[1].result === "halfway" && m.tools[1].state === "running",
+     "RUN onTool appends progress text to a new record");
+} catch (e) { ok(false, "RUN onTool probe threw: " + e.message); }
 console.log(fails === 0 ? "APP_CORE_CONTRACT: ALL GREEN" : "APP_CORE_CONTRACT: " + fails + " FAIL");
 process.exit(fails === 0 ? 0 : 1);

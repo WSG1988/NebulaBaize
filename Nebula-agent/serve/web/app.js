@@ -3004,29 +3004,6 @@ function setMdHtml(node, html) {
   }
 }
 // a tool event from the stream (the `strata_mcp` field of a chunk)
-function onTool(m, x) {
-  if (x.event === "limit") { m.limit = x.max_rounds; m.canContinue = true; return; }
-  m.tools = m.tools || [];
-  let t = m.tools.find((y) => y.id === x.id);
-  if (!t) { t = {id: x.id, name: x.name, at: m.text.length, rat: m.reasoning.length, state: "writing"}; m.tools.push(t); }
-  noteStreamPhase(m, "tool", t.name || x.name || x.tool);   // interruption log: which tool was alive
-  if (x.event === "call") {
-    Object.assign(t, {name: x.name, server: x.server, tool: x.tool, arguments: x.arguments, round: x.round, state: "running"});
-    if (!t._userTouched) t.open = true;            // expand while it runs so the user sees live activity
-  } else if (x.event === "progress") {
-    // Live incremental output from a long-running tool (e.g. a slow shell command).
-    // Append to the result area so the user sees it stream; the final `result` event
-    // overwrites with the authoritative full text, so there is no duplication.
-    t.state = "running";
-    t.result = (t.result || "") + (x.text || "");
-    if (!t._userTouched) t.open = true;
-  } else if (x.event === "result") {
-    Object.assign(t, {result: x.text, ok: x.ok, chars: x.chars, truncated: x.truncated, ms: x.ms,
-                      state: x.skipped ? "skipped" : x.ok ? "done" : "error"});
-                      t.skipreason = x.skipreason || null;
-    if (!t._userTouched) t.open = false;           // collapse once it finishes (unless the user pinned it open)
-  }
-}
 // --- "下一步建议": the model ends a finished task with a fenced ```next-steps block -> clickable chips ---
 // Chips TOGGLE a selection (click again to unselect); the action row then sends the picked
 // items as ONE combined message, so several suggestions can be run in a single turn.

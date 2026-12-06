@@ -245,3 +245,33 @@ function normalizeForReconcile(s) {
   x = x.replace(/\s+/g, " ").trim();
   return x;
 }
+// ---- C-tier REAL leaf #13 (tier-B first cut: the stream event reducer) ------------------------------
+// onTool folds one strata_mcp stream event (limit/call/progress/result) into the bubble's tool
+// records. It touches NO DOM and NO app_utils symbol (only Math/Object/Array over its arguments),
+// so it moves byte-identically and resolves at its single call site via the shared classic-script
+// realm global. The tier-B sibling assistantMessages was deliberately LEFT behind: its body calls
+// toolResultText which lives in app_utils.js (a LATER script than app_core.js), so moving it here
+// would break boot order for app_utils+app_core+app.js tests -- same trap as splitForCompact.
+function onTool(m, x) {
+  if (x.event === "limit") { m.limit = x.max_rounds; m.canContinue = true; return; }
+  m.tools = m.tools || [];
+  let t = m.tools.find((y) => y.id === x.id);
+  if (!t) { t = {id: x.id, name: x.name, at: m.text.length, rat: m.reasoning.length, state: "writing"}; m.tools.push(t); }
+  noteStreamPhase(m, "tool", t.name || x.name || x.tool);   // interruption log: which tool was alive
+  if (x.event === "call") {
+    Object.assign(t, {name: x.name, server: x.server, tool: x.tool, arguments: x.arguments, round: x.round, state: "running"});
+    if (!t._userTouched) t.open = true;            // expand while it runs so the user sees live activity
+  } else if (x.event === "progress") {
+    // Live incremental output from a long-running tool (e.g. a slow shell command).
+    // Append to the result area so the user sees it stream; the final `result` event
+    // overwrites with the authoritative full text, so there is no duplication.
+    t.state = "running";
+    t.result = (t.result || "") + (x.text || "");
+    if (!t._userTouched) t.open = true;
+  } else if (x.event === "result") {
+    Object.assign(t, {result: x.text, ok: x.ok, chars: x.chars, truncated: x.truncated, ms: x.ms,
+                      state: x.skipped ? "skipped" : x.ok ? "done" : "error"});
+                      t.skipreason = x.skipreason || null;
+    if (!t._userTouched) t.open = false;           // collapse once it finishes (unless the user pinned it open)
+  }
+}
