@@ -6903,10 +6903,18 @@ function scopeName(scope, group) {
   if (scope === "group") return t("mem.auto.scope.group", {g: group || ""});
   return t("mem.auto.scope.workspace");
 }
-function scopeBadge(scope, group) {
-  const cls = scope === "global" ? "badge--global" : scope === "group" ? "badge--group" : "badge--ws";
-  return `<span class="badge ${cls}">${esc(scopeName(scope, group))}</span>`;
-}
+// scopeBadge was MOVED to app_core.js (C-tier helper-seam leaf). To let that extracted copy reach esc +
+// scopeName (esc is a `const` arrow, scopeName reads the i18n module-global `t`, so neither can be a free
+// global in app_core), register them into the seam here. The IIFE wrapper + window.AppState guard mean this
+// is NOT a col-0 AppState initialisation (the gate L3b boot-reach lock still holds) and a harness that evals
+// app.js WITHOUT app_core.js short-circuits to a no-op. app.js loads before any render runs, so the helpers
+// are present by the time app_core's scopeBadge is actually called.
+(function () {
+  if (window.AppState && window.AppState.registerHelper) {
+    window.AppState.registerHelper("esc", esc);
+    window.AppState.registerHelper("scopeName", scopeName);
+  }
+})();
 // Direct human-authored entry into a scope (global / group) without going through a workspace promotion.
 // Dedupes against the existing live file, writes the audit trace so it shows in the auto panel, and keeps
 // the in-memory rules model in sync. Returns true if something was added.

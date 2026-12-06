@@ -132,3 +132,22 @@ function revealNode(n, s) {
   if (over > 0) { s.scrollTop += over; return; }
   if (r.top < sr.top + 12 && r.height < sr.height - 24) s.scrollTop -= (sr.top + 12 - r.top);
 }
+
+// ---- C-tier WORKING leaf #5 (phase 3, FIRST leaf that READS THROUGH the helper seam) ----------------
+// scopeBadge renders a localised scope badge. Unlike the four zero-state leaves above, it calls app.js's
+// top-level esc + scopeName -- exactly the cross-module helpers the helper-reference seam was laid down for.
+// esc is an app.js `const` arrow (NOT hoisted onto window) and scopeName stays in app.js (it reads the i18n
+// module-global `t`, so moving it out would only relocate the dependency). So the extracted body does NOT
+// reference esc/scopeName as free globals; it resolves them through AppState.resolveHelper, which the seam
+// powers once app.js registers them (registerHelper('esc'/'scopeName'), placed right after scopeName). Note
+// the load-order subtlety: app_core runs BEFORE app.js, so at LOAD time the helpers are not yet registered --
+// but scopeBadge is only ever CALLED at render time, long after app.js has loaded and registered them, so
+// resolveHelper resolves in the real page. (The guard clauses below also make an unregistered resolve degrade
+// to the raw string instead of throwing, so a harness that evals app_core without app.js stays safe.)
+function scopeBadge(scope, group) {
+  const escH = AppState.resolveHelper("esc");
+  const scopeNameH = AppState.resolveHelper("scopeName");
+  const cls = scope === "global" ? "badge--global" : scope === "group" ? "badge--group" : "badge--ws";
+  const label = (scopeNameH ? scopeNameH(scope, group) : String(scope));
+  return `<span class="badge ${cls}">${escH ? escH(label) : label}</span>`;
+}

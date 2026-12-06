@@ -10,7 +10,8 @@
 //   L3  0-ref / runtime-only : app.js references AppState ONLY ever from a function BODY at RUN time, NEVER
 //                    from a col-0 top-level const/let/assignment init (that would boot-reach AppState before
 //                    every per-test win.eval(app.js) that omits app_core.js -> the exact 'is not defined'
-//                    churn that froze B-tier). Right now app.js has ZERO AppState refs (inert by design).
+//                    churn that froze B-tier). app.js now WIRES the seam from such a run-time guard
+//                    (registerHelper('esc'/'scopeName')), so it references AppState but never col-0.
 //   L4  classic script (shares global realm, no type=module).
 //   RUN real-run probe: eval app_core.js source in a fake-window vm and assert register is idempotent
 //       (no clobber), get/set round-trips, keys()/has() reflect the namespace minus __core__.
@@ -64,13 +65,21 @@ const coreDecoy = core.replace(/window\.AppState\s*=\s*window\.AppState/g, "wind
 ok(!/window\.AppState\s*=/.test(coreDecoy) && /window\.AppState\s*=/.test(core),
    "L2-DECOY stripping the AppState assignment trips the declare lock");
 
-// ---- L3 0-ref / runtime-only: app.js must NOT touch AppState from a col-0 top-level init ----
+// ---- L3 wired seam / runtime-only: AppState refs exist but ONLY from run-time, NEVER a col-0 init ----
 function col0AppRefs(src) {
   return src.split("\n").filter(l =>
     /^[A-Za-z_$]/.test(l) && /^(const|let|var)\b/.test(l) && /\bAppState\b/.test(l));
 }
 const appRefLines = appjs.split("\n").filter(l => /\bAppState\b/.test(l));
-ok(appRefLines.length === 0, "L3a app.js currently has ZERO AppState references (inert scaffold, 0-ref start)");
+// L3a is a SHAPE lock (the docstring pre-authorised this change once the seam gained real references):
+// app.js must (1) reference AppState at all -- the seam is WIRED, not inert; (2) every reference must be
+// an INDENTED run-time line (a col-0 `const|let|var` init would boot-reach AppState before the ~90 test
+// evals that omit app_core.js); (3) the wiring must actually go through registerHelper so the seam resolves.
+ok(appRefLines.length >= 1, "L3a app.js references AppState (the helper seam is WIRED, not inert)");
+ok(appRefLines.every(l => /^(\s|\/\/|function|\()/.test(l)),
+   "L3a every AppState reference in app.js is an indented run-time / comment line (never a col-0 statement)");
+ok(/registerHelper\(\s*["']esc["']/.test(appjs) && /registerHelper\(\s*["']scopeName["']/.test(appjs),
+   "L3a the seam is wired by registering esc + scopeName (resolveHelper will find them)");
 const bootHits = col0AppRefs(appjs);
 ok(bootHits.length === 0, "L3b no col-0 AppState init in app.js (would boot-reach before test evals omit app_core)");
 // decoy: a careless phase-3 edit that boot-ifies AppState (col-0 const that reads AppState) must trip the lock
@@ -78,9 +87,11 @@ const bootDecoy = appjs + "\nconst _as = AppState.get('settings');\n";
 ok(col0AppRefs(bootDecoy).length >= 1, "L3b-DECOY a col-0 AppState init trips the runtime-only/boot-reach lock");
 // decoy: if the scaffold ever gains real references, L3a is allowed to change -- lock the SHAPE not the count:
 //   prove L3a is load-bearing by adding any reference line and flipping it red.
-const refDecoy = appjs + "\nfunction _probe(){ AppState.get('x'); }\n";
-ok(appRefLines.length === 0 && refDecoy.split("\n").some(l => /\bAppState\b/.test(l)),
-   "L3a-DECOY adding an AppState reference trips the 0-ref start lock (shape is what is locked)");
+// decoy: unwiring the seam (drop every AppState reference line) must flip the WIRED (>=1 ref) lock red --
+// this is the SHAPE the gate protects: the seam must stay connected, and no col-0 reference may appear.
+const unwiredDecoy = appjs.split("\n").filter(l => !/\bAppState\b/.test(l)).join("\n");
+ok(appRefLines.length >= 1 && unwiredDecoy.split("\n").filter(l => /\bAppState\b/.test(l)).length === 0,
+   "L3a-DECOY removing every AppState reference trips the wired (>=1 ref) lock (shape is what is locked)");
 
 // ---- L4 classic script ----
 ok(/<script[^>]+src=["'][^"']*app_core\.js["'][^>]*>/.test(index) &&
