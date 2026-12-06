@@ -8,7 +8,8 @@
 按下方命令即可重建。旧 bundle（E/F 盘各保留最新 14 份）亦含这些 tag，clone 旧 bundle 同样可恢复。
 
 ## 当前回滚点（速览 · 以本节为准）
-> 当前最新回滚点 = `v-baseline-2026-12-05-d`（commit `06041e7478ca2058c8c34e574a6a605baec387de` = `06041e7`，固化本轮「C 档 phase-3 首个真拆视图叶子 isCE 实质回滚点」：byte-identical 从 app.js 摘出 isCE（contenteditable 家族守卫谓词，记忆铁律「全局快捷键守卫必须认 isCE」的本体）承载于 app_core.js 顶层（sloppy→hoists 到 realm global），app.js 6 处调用点经共享 classic-script realm 解析（galleryCategory 同机制）；数据驱动 ext=0 扫描 + 逐个读 body 研判后选定（姊妹 renderTotals 因引用模块级 fmt 被排除、扫描器 property-key 启发式漏判，证逐个读研判 load-bearing）。契约门禁 test_app_core_contract.mjs +L5（byte-exact + RUN 行为 + 双 decoy），6 boot 测试接线 app_core（isCE 移出致 boot eval 缺它），question_key L42 静态锁正当更新为 grep app_core.js。全套回归 ALL GREEN、numstat 零污染、远端 0 0。注：此为「首拆实质点」专项 tag，第二个叶子 renderEditAttachments 真拆在其后（8c2972e，已 push、由最新 bundle 兜底））
+> 当前最新回滚点 = `v-baseline-2026-12-06-a`（commit `1a548ffd06f3f44e0cee8c65d70b224fe9a26b31` = `1a548ff`，固化本轮「C 档 phase-3 第四真拆视图叶子 revealNode 实质回滚点」：revealNode（scroll-reveal 绑定器，getBoundingClientRect + scrollTop 纯数学）byte-identical 从 app.js 摘出承载于 app_core.js 顶层（sloppy→hoists 到 realm global），app.js 2 处调用点（缩进=4、COL-0 初始化读取=0，均 runtime）经共享 classic-script realm 解析；ext=0 扫描 v2（修复模板字符串盲区：v1 曾把 ${...} 内 icon/t/esc 吞掉致 stepsNode 误报 ext=0）后逐个读 body 研判选定，thinkNode（引模块级 thinkHtml）、sleep（绑 abort 事件属 async utility 非视图 handler）二者排除——DOM 交互视图叶子同族（makeDraggableCard 事件绑定 + revealNode scroll）至此采尽。契约门禁 test_app_core_contract.mjs +L8（byte-exact + RUN scrollTop 数学行为 + 双 decoy），revealNode 是首个有 RUN 接线依赖的叶子：test_bottom_anchor 直接调用、test_switch_busy_e2e/test_switchback_paint 的 boot 链 paint->scrollDown->revealNode 触发，故三测试 RUN eval 拼接补 app_core.js（switchback 的 static grep 只 grep paintLive 不涉 revealNode 故意不动）。全套回归 REGRESSION: ALL GREEN（含 APP_CORE_CONTRACT L1-L8）、6 文件 numstat ==--ignore-cr-at-eol 零行尾污染、远端 0 0。注：此为「四拆实质点」专项 tag，落 1a548ff 精确 sha；本轮经研判无第五内聚视图叶子故未再拆）
+> 当前最新回滚点（上一） = `v-baseline-2026-12-05-d`（commit `06041e7478ca2058c8c34e574a6a605baec387de` = `06041e7`，固化本轮「C 档 phase-3 首个真拆视图叶子 isCE 实质回滚点」：byte-identical 从 app.js 摘出 isCE（contenteditable 家族守卫谓词，记忆铁律「全局快捷键守卫必须认 isCE」的本体）承载于 app_core.js 顶层（sloppy→hoists 到 realm global），app.js 6 处调用点经共享 classic-script realm 解析（galleryCategory 同机制）；数据驱动 ext=0 扫描 + 逐个读 body 研判后选定（姊妹 renderTotals 因引用模块级 fmt 被排除、扫描器 property-key 启发式漏判，证逐个读研判 load-bearing）。契约门禁 test_app_core_contract.mjs +L5（byte-exact + RUN 行为 + 双 decoy），6 boot 测试接线 app_core（isCE 移出致 boot eval 缺它），question_key L42 静态锁正当更新为 grep app_core.js。全套回归 ALL GREEN、numstat 零污染、远端 0 0。注：此为「首拆实质点」专项 tag，第二个叶子 renderEditAttachments 真拆在其后（8c2972e，已 push、由最新 bundle 兜底））
 > 当前最新回滚点（上一） = `v-baseline-2026-12-05-c`（commit `48e35c3165f4b37b0c4ce6d5baac3bbba968c6fa` = `48e35c3`，固化本轮「C 档 phase-3 前置脚手架：新建 app_core.js 立 window.AppState 装配命名空间（register/get/set/has/keys，IIFE + __core__ 幂等守卫）+ index.html 加载序 app_data<app_core<app + 契约门禁 test_app_core_contract.mjs（静态锁加载序/命名空间+装配 API/0-ref+无 col-0 初始化/classic script，加 vm 真跑探针断言 register 幂等不覆盖·get/set 往返·keys 排除 __core__·二次 eval 幂等）登记 run_tests SUITES」：全套回归 ALL GREEN（rc=0，含新门禁 APP_CORE_CONTRACT: ALL GREEN）、fingerprint_scan ALL GREEN（自扫 marker 用非断行连字符断开防 S4）、numstat==--ignore-cr-at-eol 零行尾污染、远端 0 0；0 引用起步不迁任何 app.js 逻辑故回归天然不动、一键可回滚（删一个加载 tag + 删一个文件））
 > 当前最新回滚点（上一） = `v-baseline-2026-12-05-b`（commit `c144398cd2ffb960095a3a6fa5fab9e8623ffb87` = `c144398`，固化本轮「B 档 app_data.js 安全起点：摘唯一运行时纯叶子 galleryCategory（boot-reached 的 expandSetLoad/Save + seedbookLoad/Save 实测留在 app.js）+ index.html 加载序 i18n<app_utils<app_calc<app_data<app + 新静态契约门禁 test_app_data_contract.mjs 登记 run_tests」：全套回归 ALL GREEN（rc=0）、byte-identical 204B 硬证、零行尾污染、远端 0 0）
 > 当前最新回滚点（上一） = `v-baseline-2026-12-05-a`（commit `0e6649e93c08ad4fef9e25fe2b5d4df1ae18234f` = `0e6649e`，固化「A 档 app_calc.js 抽取」补登：该 tag 由上一会话按系统日 2026-12-05 打但当时漏登账本，本轮随 -b 一并补登以保 12-05 字母连续；deref 实测坐实）
@@ -2387,4 +2388,23 @@ git tag -a v-baseline-2026-12-05-c 48e35c3165f4b37b0c4ce6d5baac3bbba968c6fa -F <
 **重建命令**（如需复原）：
 ```
 git tag -a v-baseline-2026-12-05-d 06041e7478ca2058c8c34e574a6a605baec387de -F <msg-file>
+```
+
+## 2026-12-06 系列：当前最新回滚点升级到 a（C 档 phase-3 第四真拆视图叶子 revealNode 实质回滚点）
+
+本轮打专项回滚点 `v-baseline-2026-12-06-a` 于 C 档四拆权威 HEAD `1a548ffd06f3f44e0cee8c65d70b224fe9a26b31`（= `1a548ff`），固化 phase-3 *第四真拆* 的实质结果：`revealNode`（把元素滚进 scroller 可见带的 scroll-reveal 绑定器，body 仅 getBoundingClientRect + scrollTop 数学）byte-identical 从 app.js 摘出承载于 app_core.js 顶层（顶层 sloppy → col-0 函数声明 hoists 到 realm global），app.js 2 处调用点（均 runtime、COL-0-init 读=0）经共享 classic-script realm 解析。它读 0 共享状态故无需 AppState 接缝，但它是 app_core 承载的第四个视图叶子（前三个 isCE / renderEditAttachments / makeDraggableCard），且 DOM 交互族（事件绑定 makeDraggableCard + scroll-reveal revealNode）至此采尽。
+
+**选定靠逐个读源码研判**：ext=0 扫描 v2 先修复了 v1 的模板字符串盲区（strip 把 `${...}` 内表达式标识符吞掉致引用渲染 helper 的视图函数被误报 ext=0，如 stepsNode 实调 icon/t/esc）；修复后 revealNode 才作为 DOM 交互族真叶子浮现，而 thinkNode（调模块级 thinkHtml）、sleep（绑 abort 信号属 async utility 非视图 handler）读实排除；其余视图候选（scopeBadge/renderTotals 调 app.js 顶层 esc/fmt/scopeName、bumpLiveSpeed/galleryLiveStop/memCardKey 主题各异）读实非「内聚第五族」故本轮不再拆，转固化收尾。
+
+**实测坐实**：`test_app_core_contract.mjs` +L8（L8a byte-exact revealNode 在 app_core、L8b app.js 不再定义、L8c 仍调用、RUN vm 跑真实 core 喂忠实建模 scrollTop 投影的 mock 断言高元素下滚/自限幂等/短元素不动、双 decoy 证 load-bearing）全 PASS；接线=三个 boot 触达 revealNode 的测试 RUN eval 拼接补 app_core.js（bottom_anchor 直接调用、switch_busy_e2e/switchback_paint 经 boot 链 paint->scrollDown->revealNode），switchback 的 static grep（只 grep paintLive 不涉 revealNode）故意不动；全套 `run_tests.py` 打印 `REGRESSION: ALL GREEN`；6 文件 `git diff --cached --numstat` == `--ignore-cr-at-eol` 零行尾污染。
+
+| tag | commit | content |
+|---|---|---|
+| v-baseline-2026-12-06-a | `1a548ffd06f3f44e0cee8c65d70b224fe9a26b31` | C-tier 第四真拆视图叶子 revealNode 实质回滚点（= 四拆 HEAD） |
+
+**是否已在远端？**：本地 tag、按 baseline 惯例未推（ls-remote origin refs/tags/v-baseline-2026-12-06-a 实测为空）；由 E/F 双盘 bundle 兜底。
+
+**重建命令**（如需精确复原）：
+```
+git tag -a v-baseline-2026-12-06-a 1a548ffd06f3f44e0cee8c65d70b224fe9a26b31 -F <msg-file>
 ```
