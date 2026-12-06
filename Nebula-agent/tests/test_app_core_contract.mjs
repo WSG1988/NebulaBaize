@@ -265,13 +265,14 @@ try {
   ok(sc2.scrollTop === 50, "RUN revealNode leaves an in-band short element untouched");
 } catch (e) { ok(false, "RUN revealNode probe threw: " + e.message); }
 
-// ---- L9 HELPER-REFERENCE SEAM (phase-3 unlock target; 0 registrations today, inert by design) ----------
-// The four moved leaves read zero shared state. scopeBadge/renderTotals instead call app.js's top-level
-// esc/fmt/scopeName, and esc/fmt are app.js `const` ARROW functions (NOT hoisted onto window), so an extracted
-// leaf could only reach them by fragile same-realm lexical reachability + load order. The seam gives extracted
-// leaves an EXPLICIT assembly point (resolveHelper), and helpers live in their own sub-namespace so they never
-// collide with register()'s state slots. This round adds the seam with 0 registrations, so app.js still has 0
-// AppState references (L3a holds) and the unlock target is established regression-green + rollback-able.
+// ---- L9 HELPER-REFERENCE SEAM (phase-3 unlock target) ------------------------------------------------
+// The four zero-state leaves resolve purely as realm globals. scopeBadge (leaf #5) and renderTotals (leaf #6)
+// instead call app.js's top-level esc/scopeName/fmt -- all app.js `const` ARROW functions (NOT hoisted onto
+// window) -- so the seam gives those extracted leaves an EXPLICIT assembly point (resolveHelper); helpers live
+// in their own sub-namespace so they never collide with register()'s state slots. NOTE: the seam's OWN RUN
+// probe below evals app_core in ISOLATION (no app.js), so its helpers namespace legitimately starts EMPTY and
+// resolveHelper('esc') is undefined there -- that 'inert' is about the app_core-only sandbox, NOT the real page
+// where app.js registers esc/scopeName/fmt at load (that wiring is locked by L3a + L10d).
 ok(core.includes("AppState.helpers = AppState.helpers") && /AppState\.registerHelper\s*=\s*function/.test(core)
    && /AppState\.resolveHelper\s*=\s*function/.test(core) && /AppState\.helperKeys\s*=\s*function/.test(core),
    "L9a app_core.js declares the helper seam (helpers sub-namespace + registerHelper + resolveHelper + helperKeys)");
@@ -305,6 +306,63 @@ try {
   ok(AS9.helperKeys().includes("esc") && AS9.keys().indexOf("helpers") === -1 && AS9.keys().indexOf("esc") === -1,
      "RUN helperKeys() lists registrations while keys() excludes helpers (no state-slot collision)");
 } catch (e) { ok(false, "RUN seam probe threw: " + e.message); }
+
+// ---- L10 renderTotals migration (C-tier SIXTH leaf; the SECOND that READS THROUGH the seam) ----------
+// renderTotals builds the one-line token/speed summary shown by renderMonitor. Like scopeBadge it reaches
+// app.js's top-level fmt through the seam rather than as a free global, because fmt is an app.js `const`
+// ARROW (not hoisted onto window). Its parameter is ALSO named `t` (the totals object), which SHADOWS the
+// i18n `t` only inside this function -- so the move is i18n-independent (every `t` here is the totals
+// parameter). fmt STAYS in app.js (~80 other refs); app.js just adds registerHelper('fmt', fmt) so the
+// extracted copy resolves it at render time. The call site sits inside renderMonitor (COL-0-init = 0), so no
+// boot harness reaches it statically. Comment lines are stripped before the bare-fmt scan so a // note that
+// mentions fmt cannot falsely trip L10a.
+const coreNoCommentL10 = core.split("\n").filter(l => !/^\s*\/\//.test(l)).join("\n");
+ok(core.includes("function renderTotals(t) {") && core.includes('AppState.resolveHelper("fmt")')
+   && !/(?<![.\w$])fmt\s*\(/.test(coreNoCommentL10),
+   "L10a app_core defines renderTotals and reaches fmt ONLY via resolveHelper (no bare fmt() outside comments)");
+ok(!/function\s+renderTotals\s*\(/.test(appjs), "L10b app.js no longer DEFINES renderTotals (moved out)");
+ok(/[^\w$]renderTotals\(/.test(appjs), "L10c app.js still CALLS renderTotals( (renderMonitor call site intact)");
+const FMT_REG = /window\.AppState\.registerHelper\(\s*["']fmt["']\s*,\s*fmt\s*\)/;
+ok(FMT_REG.test(appjs),
+   "L10d app.js wires fmt into the seam (registerHelper('fmt', fmt)) so the extracted leaf resolves it");
+// decoy1: stripping renderTotals from core trips the definition half of L10a
+const coreNoRt = core.replace(/function\s+renderTotals\s*\(t\)\s*\{[\s\S]*?\n\}/, "");
+ok(core.includes("function renderTotals(t) {") && !coreNoRt.includes("function renderTotals(t) {"),
+   "L10-DECOY strip renderTotals from core trips the definition lock");
+// decoy2: re-adding a renderTotals def to app.js trips L10b
+const appjsAddRt = appjs + "\nfunction renderTotals(t) { return 1; }\n";
+ok(!/function\s+renderTotals\s*\(/.test(appjs) && /function\s+renderTotals\s*\(/.test(appjsAddRt),
+   "L10-DECOY re-adding renderTotals def to app.js trips the moved-out lock");
+// decoy3: drop the REAL registerHelper('fmt', fmt) call (same full matcher as L10d, so the '(registerHelper
+// ('fmt'))' prose in app.js comments cannot mask the removal) -> trips L10d, proving the wiring load-bearing.
+const appjsNoFmtReg = appjs.split("\n").filter(l => !FMT_REG.test(l)).join("\n");
+ok(FMT_REG.test(appjs) && !FMT_REG.test(appjsNoFmtReg),
+   "L10-DECOY drop registerHelper('fmt', fmt) from app.js trips the seam-wiring lock");
+// RUN renderTotals against the REAL core (same sandbox shape as the working L9 seam probe, so AppState
+// resolves): an unregistered fmt degrades to the raw number (the guard clause, never a throw); once a probe
+// fmt is registered it is USED (the two summaries differ -> the seam is load-bearing, not decorative).
+try {
+  // window MUST self-reference the vm global object: app_core assigns AppState to `window.AppState` inside a
+  // strict IIFE, so the bare `AppState` in renderTotals's body is the GLOBAL-OBJECT property (browser has
+  // window===global). A separate `window` object would park AppState off the global -> 'not defined'.
+  const sb10 = { Object, RegExp, Function, Array, String, Number, Math, Date };
+  sb10.window = sb10;
+  vm.createContext(sb10);
+  vm.runInContext(core, sb10, { filename: "app_core.js#rt" });
+  ok(typeof sb10.AppState === "object", "RUN renderTotals sandbox exposes AppState on the global (window self-ref)");
+  const rt = sb10.renderTotals;
+  ok(typeof rt === "function", "RUN renderTotals is a function on the global after real core eval");
+  ok(rt(null) === "" && rt({}) === "", "RUN renderTotals returns the empty string with no totals");
+  const totals = { requests: 3, since: 1700000000, prompt_tokens: 100, reused: 40,
+                   output_tokens: 50, prompt_ms: 2000, decode_ms: 1000 };
+  const raw10 = rt(totals);          // fmt NOT registered -> numbers via the String() guard
+  ok(typeof raw10 === "string" && raw10.includes("60"),
+     "RUN renderTotals with fmt unregistered degrades to the raw number (guard, no throw)");
+  sb10.AppState.registerHelper("fmt", function (v) { return "N" + Math.round(v); });
+  const wired10 = rt(totals);        // fmt registered -> every number now passes through the probe fmt
+  ok(wired10.includes("N60") && wired10 !== raw10,
+     "RUN renderTotals USES the registered fmt (summary changes -> the seam is load-bearing, not decorative)");
+} catch (e) { ok(false, "RUN renderTotals probe threw: " + e.message); }
 
 console.log(fails === 0 ? "APP_CORE_CONTRACT: ALL GREEN" : "APP_CORE_CONTRACT: " + fails + " FAIL");
 process.exit(fails === 0 ? 0 : 1);

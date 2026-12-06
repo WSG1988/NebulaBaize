@@ -729,15 +729,9 @@ function renderConvCache(c) {
   }
 }
 
-function renderTotals(t) {
-  if (!t || !t.requests) return "";
-  const since = new Date(t.since * 1000).toLocaleString([], {weekday: "short", hour: "2-digit", minute: "2-digit"});
-  const read = t.prompt_tokens - t.reused;
-  const pSpeed = t.prompt_ms > 0 && read > 0 ? ` at ${fmt(read / (t.prompt_ms / 1000))} tok/s` : "";
-  const oSpeed = t.decode_ms > 0 && t.output_tokens > 0 ? ` at ${fmt(t.output_tokens / (t.decode_ms / 1000), 1)} tok/s` : "";
-  return `Since ${since}: ${fmt(t.requests)} requests · ${fmt(read)} prompt tokens read${pSpeed} (${fmt(t.reused)} reused) · ` +
-         `${fmt(t.output_tokens)} written${oSpeed}`;
-}
+// renderTotals was MOVED to app_core.js (C-tier seam leaf #6). Its single cross-module helper fmt is
+// registered into the seam by the IIFE below (registerHelper('fmt')); renderMonitor calls renderTotals at
+// render time, long after this registration has run.
 function renderMonitor(live, hw, st, eng, h, last, requests, totals, kept) {
   // model state
   const on = live.queued > 0 ? "queued" : live.state;
@@ -6913,6 +6907,7 @@ function scopeName(scope, group) {
   if (window.AppState && window.AppState.registerHelper) {
     window.AppState.registerHelper("esc", esc);
     window.AppState.registerHelper("scopeName", scopeName);
+    window.AppState.registerHelper("fmt", fmt);
   }
 })();
 // Direct human-authored entry into a scope (global / group) without going through a workspace promotion.

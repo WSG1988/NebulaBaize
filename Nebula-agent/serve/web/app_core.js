@@ -151,3 +151,23 @@ function scopeBadge(scope, group) {
   const label = (scopeNameH ? scopeNameH(scope, group) : String(scope));
   return `<span class="badge ${cls}">${escH ? escH(label) : label}</span>`;
 }
+
+// ---- C-tier WORKING leaf #6 (phase 3, SECOND leaf that READS THROUGH the helper seam) ---------------
+// renderTotals builds the one-line token/speed summary for the monitor panel. Like scopeBadge it reaches an
+// app.js top-level helper through the seam -- but only ONE: fmt (an app.js `const` arrow, not on window).
+// Its parameter is ALSO named `t` (the totals object), which SHADOWS the i18n `t` only inside this function,
+// so the move is unaffected by i18n: every `t` here is the totals parameter (t.requests/t.since/...), never
+// the translator. fmt stays in app.js (it has ~80 other refs); app.js adds registerHelper('fmt') to its
+// existing IIFE guard. The 6 bare `fmt(...)` calls become guarded resolveHelper('fmt') calls so a harness
+// that evals app_core WITHOUT app.js degrades to the raw number rather than throwing.
+function renderTotals(t) {
+  if (!t || !t.requests) return "";
+  const fmtH = AppState.resolveHelper("fmt");
+  const n = (v, d) => (fmtH ? fmtH(v, d) : String(v));
+  const since = new Date(t.since * 1000).toLocaleString([], {weekday: "short", hour: "2-digit", minute: "2-digit"});
+  const read = t.prompt_tokens - t.reused;
+  const pSpeed = t.prompt_ms > 0 && read > 0 ? ` at ${n(read / (t.prompt_ms / 1000))} tok/s` : "";
+  const oSpeed = t.decode_ms > 0 && t.output_tokens > 0 ? ` at ${n(t.output_tokens / (t.decode_ms / 1000), 1)} tok/s` : "";
+  return `Since ${since}: ${n(t.requests)} requests \u00b7 ${n(read)} prompt tokens read${pSpeed} (${n(t.reused)} reused) \u00b7 ` +
+         `${n(t.output_tokens)} written${oSpeed}`;
+}
