@@ -382,3 +382,6 @@ jsdom 里 new Function 求值"含外层局部变量(如 inject/hist)的生产赋
 IndexedDB 换层/重写 store 块时，常量声明（IDB_NAME/IDB_STORE/IDB_VER）易随整块替换丢失——重写后必须 node --check + 跑一次 _idbSet/_idbSize 探针坐实全链路，不能只看语法过
 三方脚本对账门禁 tests/test_tri_party_scripts.mjs 已登记 SUITES：移动 app_*.js 符号后若改变任何测试的 concat boot 链腿集合，须同 commit 重跑 tools/_q 基线生成脚本刷新 tests/_tri_party_baseline.json（只许增腿；丢腿即 T2 红、新链未登记即 T3 红）
 app_utils→app_core 迁移的 TDZ 前置判据（已两轮验证）：调用点均在函数体内（非 col-0 const/let 初始化器）才可后移；app.js 的 266 条 col-0 声明扫描是标准核查法
+修 boot 链类回归（如 Batch-3A 搬迁）：quick 全绿不代表完——--full 档另有独立 boot 形态（test_stale_tab 两腿 concat、tools/_pixel_backstop_fixture 三腿分次 eval、python 驱动的 fixture），须逐个按真实 boot 形态补接线，勿套 quick 档模式一刀切
+Shell.Application 的 Namespace(10).MoveHere 送回收站对无 UI 会话可能静默失败（rc=0 但文件仍在）——改用 NameSpace(dir).ParseName(leaf).InvokeVerb('delete') + 轮询 os.path.exists 确认，才是可靠判据
+本机 git 默认代理 7897 偶发 schannel TLS 握手失败：push 失败先试 -c http.proxy= -c https.proxy= 直连，别急着重启代理
