@@ -67,6 +67,7 @@ C 档前置闸门已建、真拆已开始，按「0 引用起步→逐个读研�
 6. 收尾：node --check → 对应 jsdom 门禁 → run_tests.py 全套 ALL GREEN → git numstat==--ignore-cr-at-eol 零行尾污染 → commit -F。
 7. app.js/app_calc.js 写回统一 CRLF。
 8. **TDZ 前置铁律（2026-12-07 增补）**：摘任何叶子前，先扫其全部调用点是否落在 col-0 `const/let` 初始化器（boot 期即求值）里——若是，函数声明虽 hoist，初始化器求值时刻仍可能撞上 TDZ/未初始化引用，须先确认调用序或改注。判据脚本化：对 app.js 全文 grep `^(const|let|var)\s.*\b<fnName>\b`，零命中才可安全后移。splitForCompact/assistantMessages 两叶即按此判据（调用点均在函数体内）完成迁移。
+9. **多段删除按索引升序（2026-12-07 增补）**：一次迁移多个函数块时，删除切片必须按索引升序处理（先删早段、后段索引自然保持有效）——若先删大索引段再回删小索引段，前段定义会残留在未删的旧索引里（实测 s1<s2 时先删 assistantMessages 会让 splitForCompact 定义留在前段，靠删除后「目标定义数=0」断言拦下）。配套保险：每次多段删除后必断言目标定义数为 0，此断言免费且已实咬一次。
 ## 阶段三（C 档）验收：APP_CORE_CONTRACT L1–L14 门禁清单
 
 所有 C 档叶子由单一 jsdom 门禁 `tests/test_app_core_contract.mjs` 逐层锁死（每层 = 定义 byte-identical + app.js 定义移出 + 调用点在 + 可选判留/DECOY/RUN）：
