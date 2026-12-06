@@ -1641,6 +1641,15 @@
         <button class="st-btn st-btn--ghost" id="store-path-browse" data-i18n="sidebar.settings.storepath.browse">浏览…</button>
       </div>
     </div>
+    <div class="st-storepath">
+      <div class="st-storepath__title" data-i18n="sidebar.settings.storagelimit">存储上限</div>
+      <p class="muted small" data-i18n="sidebar.settings.storagelimit.hint">浏览器缓存（IndexedDB）超过此上限时，自动清理最旧的缓存数据。0=不限制。</p>
+      <div class="st-storepath__row">
+        <input class="st-input" id="storage-limit" type="number" min="0" max="10240" step="10" value="200" style="width:120px" aria-label="MB">
+        <span class="muted small">MB</span>
+        <code class="st-storepath__val" id="storage-used" title="">—</code>
+      </div>
+    </div>
     <div class="st-modal__actions">
       <button class="st-btn st-btn--ghost" id="sidevis-all" data-i18n="sidebar.settings.showall">全部显示</button>
       <button class="st-btn st-btn--ghost" id="sidevis-none" data-i18n="sidebar.settings.hideall">全部隐藏</button>

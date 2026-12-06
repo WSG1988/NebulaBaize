@@ -137,7 +137,7 @@ async function fetchWithRetry(url, init, {retries = 3, base = 800} = {}) {
 const _idbCache = {};                 // key -> value 同步缓存（boot 时由 _idbWarm 预热）
 const _idbKeys = new Set();            // 记录哪些键走了 IndexedDB（大值）；小值键以 localStorage 为准
 let _idbDB = null;                    // 惰性打开的 IndexedDB 句柄
-const IDB_NAME = "strata-store", IDB_STORE = "kv";
+const IDB_NAME = "strata-store", IDB_STORE = "kv", IDB_VER = 2;
 function _idbOpen() {
   return new Promise((resolve, reject) => {
     if (_idbDB) { resolve(_idbDB); return; }
@@ -170,6 +170,45 @@ function _idbWarm() {
     };
     tx.onerror = () => reject(tx.error);
   })).catch(() => { /* IndexedDB 不可用（隐私模式等）：localStorage 镜像兜底 */ });
+}
+// [存储上限 2026-12-10] IndexedDB 体积统计 + 超上限清理（保留最近修改的键，删最旧写入的）
+function _idbSize() {
+  return _idbOpen().then((db) => new Promise((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, "readonly");
+      const st = tx.objectStore(IDB_STORE);
+      const all = st.getAll(), keys = st.getAllKeys();
+      tx.oncomplete = () => {
+        try {
+          const ks = keys.result || [], vs = all.result || [];
+          let bytes = 0;
+          for (let i = 0; i < ks.length; i++) { try { bytes += JSON.stringify(vs[i]).length * 2; } catch (e) { bytes += 1024; } }
+          resolve({ bytes, keys: ks });
+        } catch (e) { resolve({ bytes: 0, keys: [] }); }
+      };
+      tx.onerror = () => resolve({ bytes: 0, keys: [] });
+    } catch (e) { resolve({ bytes: 0, keys: [] }); }
+  })).catch(() => ({ bytes: 0, keys: [] }));
+}
+function _idbCleanup(keep) {
+  // 按写入顺序（IndexedDB 键序≈插入序）保留最后 keep 个，删其余。
+  // 健壮性：delete 是同步队列操作，在 getAllKeys 的 onsuccess 里逐个发出即可；
+  // resolve 挂在 tx.oncomplete（先赋值，避免"事务先完成后赋 oncomplete"丢事件）。
+  return _idbOpen().then((db) => new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, "readwrite");
+    const st = tx.objectStore(IDB_STORE);
+    let done = false;
+    tx.oncomplete = () => { if (!done) { done = true; resolve(_idbCleanup._lastN || 0); } };
+    tx.onerror = () => { if (!done) { done = true; reject(tx.error); } };
+    const rq = st.getAllKeys();
+    rq.onsuccess = () => {
+      const ks = rq.result || [];
+      const del = ks.slice(0, Math.max(0, ks.length - keep));
+      for (const k of del) { try { st.delete(k); delete _idbCache[k]; _idbKeys.delete(k); } catch (e) { /* ignore */ } }
+      _idbCleanup._lastN = del.length;
+    };
+    rq.onerror = () => { if (!done) { done = true; reject(rq.error); } };
+  }));
 }
 const IDB_THRESHOLD = 256 * 1024;   // >256KB 的值只进 IndexedDB，不占 localStorage(5MB 上限)
 const store = {
@@ -416,6 +455,7 @@ function sidebarVisSave() { store.set("sidebar.tabs", settings.sidebarTabs); }
 function openSidebarSettings() {
   const modal = $("sidebar-modal"); if (!modal) return;
   renderSidebarSettings();
+  renderStorageUsed();   // [存储上限 2026-12-10] 打开弹窗即显示当前用量
   renderStorePath();          // [存储路径 2026-11-30] 打开弹窗时拉后端真实落盘路径
   modal.hidden = false;
 }
@@ -449,6 +489,13 @@ function bindSidebarSettings() {
   const wsReset = $("ws-order-reset"); if (wsReset) wsReset.onclick = () => {
     resetWorkspaceOrder(); toast("success", t("toast.wsorder.title"), t("toast.wsorder.msg"), 3000); };
   const spBrowse = $("store-path-browse"); if (spBrowse) spBrowse.onclick = moveStorePath;   // [存储路径 2026-11-30]
+  const limIn = $("storage-limit");   // [存储上限 2026-12-10]
+  if (limIn) {
+    limIn.value = String(store.get("storageLimitMb", 200));
+    limIn.onchange = () => saveStorageLimit(limIn.value);
+    limIn.addEventListener("compositionend", () => saveStorageLimit(limIn.value));   // 输入法落字兜底
+    renderStorageUsed();
+  }
 }
 // [存储路径 2026-11-30] 侧栏弹窗展示并切换 ui_state.json 落盘位置。独立走
 // /api/store（读路径）+ /api/pick kind=folder（系统原生浏览文件夹）+ /api/store/move
@@ -463,6 +510,44 @@ async function renderStorePath() {
     el.textContent = p || "data/ui_state.json";
     el.title = p; el.dataset.path = p;
   } catch (e) { /* gateway offline: keep the placeholder */ }
+}
+// [存储上限 2026-12-10] 上限检查（boot 调用）：超过 settings.storageLimitMb 就清理最旧缓存并 toast
+function storageLimitCheck() {
+  const lim = Number(store.get("storageLimitMb", 200)) || 0;
+  if (lim <= 0) { renderStorageUsed(); return Promise.resolve(); }
+  return _idbSize().then((r) => {
+    renderStorageUsed();
+    if (r.bytes <= lim * 1024 * 1024) return;
+    // 超上限：从最旧开始逐个删，直到体积达标（保留最近的）
+    const targetBytes = lim * 1024 * 1024;
+    let cur = r.bytes;
+    let keep = r.keys.length;
+    while (cur > targetBytes && keep > 0) {
+      // 每轮删最旧的一个：用上一轮 size 估算该键体积粗略扣减（64KB 下限）
+      keep -= 1;
+      cur = Math.max(0, cur - Math.max(64 * 1024, Math.floor(cur / Math.max(1, keep + 1))));
+    }
+    return _idbCleanup(keep).then((n) => {
+      if (n > 0) { _idbSize().then((r2) => { renderStorageUsed(r2); toast("info", t("toast.storage.cleared", { n: lim, v: fmtBytes(r.bytes - r2.bytes) }), 6000); }); }
+    });
+  });
+}
+function renderStorageUsed(r) {
+  const el = $("storage-used"); if (!el) return;
+  const run = r ? Promise.resolve(r) : _idbSize();
+  run.then((res) => { el.textContent = t("sidebar.settings.storagelimit.used", { v: fmtBytes(res.bytes) }); });
+}
+function fmtBytes(n) {
+  if (n >= 1048576) return (n / 1048576).toFixed(1) + " MB";
+  if (n >= 1024) return (n / 1024).toFixed(0) + " KB";
+  return n + " B";
+}
+function saveStorageLimit(n0) {
+  const n = Math.max(0, Math.min(10240, Math.round(Number(n0) || 0)));
+  store.set("storageLimitMb", n);
+  settings.storageLimitMb = n;
+  toast("success", t("toast.sampling.saved.title"), 2500);
+  storageLimitCheck();
 }
 async function moveStorePath() {
   let res;
@@ -1527,7 +1612,8 @@ const DEFAULTS = {thinking: "low", temperature: 1.0, top_p: 0.95, top_k: 20, max
                   autoMemory: true, autoRulesMemory: true, memCompactIdleSec: MEM_FIELD_SPECS.memCompactIdleSec.def, memActivityGraceSec: MEM_FIELD_SPECS.memActivityGraceSec.def, memRulesMaxLines: MEM_FIELD_SPECS.memRulesMaxLines.def, memKbMaxLines: MEM_FIELD_SPECS.memKbMaxLines.def, memExpMaxLines: MEM_FIELD_SPECS.memExpMaxLines.def, memTierWindow: MEM_FIELD_SPECS.memTierWindow.def, autosteps: false, autostepsRec: true, autoresume: true, compactResume: true, stepsFold: true, toolRunOpen: false, debugFold: true, memFold: false,
 ledgerShowCards: false,
                   autoresumeMax: 24, emptyRoundMax: 12, contentionMax: 2, earlyDoneCap: 2, ctxRefBudget: 6000, compactSummaryBudget: 8192, hideavoid: true, autoVerifyFix: true, defaultsVersion: 2, personaHeight: 0,
-                   sidebarTabs: ["chat", "spark", "debug", "memory", "schedule", "monitor", "about", "donate"]};
+                   sidebarTabs: ["chat", "spark", "debug", "memory", "schedule", "monitor", "about", "donate"],
+                   storageLimitMb: 200};
 // F1: always-on base system prompt. Fixes the gap where, with no workspace selected, the model got
 // NO system prompt at all; and pins the "answer in Chinese" rule so pasted English errors don't make
 // the model reply in English. cnThink appends a reasoning-language rule (off by default — forcing
@@ -12042,7 +12128,7 @@ if ($("img-promptbook")) $("img-promptbook").onclick = async (e) => {
   else if (p.sampling || p.eta) promptbookApplyParams(p);   // only the new-control fields set: apply quietly
 };
 promptbookBoot();
-_idbWarm();   // [IndexedDB 换层] 预热同步缓存，让 store.get 立即可用
+_idbWarm().then(() => { try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* ignore */ } storageLimitCheck(); }).catch(() => {});   // [IndexedDB 换层] 预热同步缓存 + 申请持久化 + 超限清理
 uiStateBoot();   // [方案A 2026-11-29] 从后端 data/ui_state.json 回填 UI 状态（fire-and-forget；server wins）
 refreshCrematorBadge();   // [CREMATOR badge 方案A] boot: pull the cumulative fold savings once so the context-panel line shows immediately (5 s poll keeps it fresh)
 

@@ -200,6 +200,7 @@ SUITES = [
 
     "tests/test_steps_fold.mjs",        # 2026-10-20: 执行过程折叠（工具回合收纳中间段，结束自动折叠）
     "tests/test_store_idb.mjs",         # 2026-12-10: IndexedDB 存储迁移\uff08store 同步语义+大值回路+配额满不跳过后端上报\uff09
+    "tests/test_storage_limit.mjs",     # 2026-12-10 IndexedDB 存储上限（UI 控件+i18n+超限清理保留最新+clamp+DEFAULTS）
     "tests/test_toolarg_chips.mjs",     # 2026-12-09: 折叠态工具头部参数 chip（方案A白名单 timeout/cwd；i18n 中英翻译+语言切换重渲+DECOY 非白名单键不渲染）
     "tests/test_toolrun_open.mjs",       # 2026-12-08: 工具运行实时展开开关(settings.toolRunOpen默认关=call/progress不展开,ON=展开;_userTouched优先)
     "tests/test_debug_section_collapse.mjs",   # 2026-11-22: 调试页卡片折叠持久化（默认折叠+记忆页展开差分+点击写strata.memCollapse+重启存活，端到端真实点击）
