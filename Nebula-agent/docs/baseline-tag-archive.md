@@ -8,7 +8,8 @@
 按下方命令即可重建。旧 bundle（E/F 盘各保留最新 14 份）亦含这些 tag，clone 旧 bundle 同样可恢复。
 
 ## 当前回滚点（速览 · 以本节为准）
-> 当前最新回滚点 = `v-baseline-2026-12-06-b`（commit `a08b6f2e8e2e05debebb0608b7d586821b07bfa2` = `a08b6f2`，固化本轮「C 档 phase-3 七拆 linkifyUrls + 八至十拆 A 组三纯叶子」实质回滚点：linkifyUrls（裸链可点渲染）与 parseMemoryScope/sealFruitlessBody/parseAudit（记忆页文本工具）共四枚纯叶子 byte-identical 承载于 app_core.js，门禁 L11+L12 全绿、5+14 个测试 boot 接线 app_core.js、全套 ALL GREEN；另含计划文档 C 档进度对账 commit）。
+> 当前最新回滚点 = `v-baseline-2026-12-06-c`（commit `302bd2e1408713bc31a20fbfcde868cd71a09d57` = `302bd2e`，固化 C 档 phase-3 完整成果：累计 13 枚真叶子承载于 app_core——isCE/renderEditAttachments/makeDraggableCard/revealNode/scopeBadge/renderTotals/linkifyUrls/parseMemoryScope/sealFruitlessBody/parseAudit/ledgerKey/normalizeForReconcile/onTool，APP_CORE_CONTRACT L1-L14 全绿、全套回归 ALL GREEN、计划文档 C 档进度与 L1-L14 验收节中英对账完成）。
+> 当前最新回滚点（上一） = `v-baseline-2026-12-06-b`（commit `a08b6f2e8e2e05debebb0608b7d586821b07bfa2` = `a08b6f2`，固化本轮「C 档 phase-3 七拆 linkifyUrls + 八至十拆 A 组三纯叶子」实质回滚点：linkifyUrls（裸链可点渲染）与 parseMemoryScope/sealFruitlessBody/parseAudit（记忆页文本工具）共四枚纯叶子 byte-identical 承载于 app_core.js，门禁 L11+L12 全绿、5+14 个测试 boot 接线 app_core.js、全套 ALL GREEN；另含计划文档 C 档进度对账 commit）。
 > 当前最新回滚点（上一） = `v-baseline-2026-12-06-a`（commit `1a548ffd06f3f44e0cee8c65d70b224fe9a26b31` = `1a548ff`，固化本轮「C 档 phase-3 第四真拆视图叶子 revealNode 实质回滚点」：revealNode（scroll-reveal 绑定器，getBoundingClientRect + scrollTop 纯数学）byte-identical 从 app.js 摘出承载于 app_core.js 顶层（sloppy→hoists 到 realm global），app.js 2 处调用点（缩进=4、COL-0 初始化读取=0，均 runtime）经共享 classic-script realm 解析；ext=0 扫描 v2（修复模板字符串盲区：v1 曾把 ${...} 内 icon/t/esc 吞掉致 stepsNode 误报 ext=0）后逐个读 body 研判选定，thinkNode（引模块级 thinkHtml）、sleep（绑 abort 事件属 async utility 非视图 handler）二者排除——DOM 交互视图叶子同族（makeDraggableCard 事件绑定 + revealNode scroll）至此采尽。契约门禁 test_app_core_contract.mjs +L8（byte-exact + RUN scrollTop 数学行为 + 双 decoy），revealNode 是首个有 RUN 接线依赖的叶子：test_bottom_anchor 直接调用、test_switch_busy_e2e/test_switchback_paint 的 boot 链 paint->scrollDown->revealNode 触发，故三测试 RUN eval 拼接补 app_core.js（switchback 的 static grep 只 grep paintLive 不涉 revealNode 故意不动）。全套回归 REGRESSION: ALL GREEN（含 APP_CORE_CONTRACT L1-L8）、6 文件 numstat ==--ignore-cr-at-eol 零行尾污染、远端 0 0。注：此为「四拆实质点」专项 tag，落 1a548ff 精确 sha；本轮经研判无第五内聚视图叶子故未再拆）
 > 当前最新回滚点（上一） = `v-baseline-2026-12-05-d`（commit `06041e7478ca2058c8c34e574a6a605baec387de` = `06041e7`，固化本轮「C 档 phase-3 首个真拆视图叶子 isCE 实质回滚点」：byte-identical 从 app.js 摘出 isCE（contenteditable 家族守卫谓词，记忆铁律「全局快捷键守卫必须认 isCE」的本体）承载于 app_core.js 顶层（sloppy→hoists 到 realm global），app.js 6 处调用点经共享 classic-script realm 解析（galleryCategory 同机制）；数据驱动 ext=0 扫描 + 逐个读 body 研判后选定（姊妹 renderTotals 因引用模块级 fmt 被排除、扫描器 property-key 启发式漏判，证逐个读研判 load-bearing）。契约门禁 test_app_core_contract.mjs +L5（byte-exact + RUN 行为 + 双 decoy），6 boot 测试接线 app_core（isCE 移出致 boot eval 缺它），question_key L42 静态锁正当更新为 grep app_core.js。全套回归 ALL GREEN、numstat 零污染、远端 0 0。注：此为「首拆实质点」专项 tag，第二个叶子 renderEditAttachments 真拆在其后（8c2972e，已 push、由最新 bundle 兜底））
 > 当前最新回滚点（上一） = `v-baseline-2026-12-05-c`（commit `48e35c3165f4b37b0c4ce6d5baac3bbba968c6fa` = `48e35c3`，固化本轮「C 档 phase-3 前置脚手架：新建 app_core.js 立 window.AppState 装配命名空间（register/get/set/has/keys，IIFE + __core__ 幂等守卫）+ index.html 加载序 app_data<app_core<app + 契约门禁 test_app_core_contract.mjs（静态锁加载序/命名空间+装配 API/0-ref+无 col-0 初始化/classic script，加 vm 真跑探针断言 register 幂等不覆盖·get/set 往返·keys 排除 __core__·二次 eval 幂等）登记 run_tests SUITES」：全套回归 ALL GREEN（rc=0，含新门禁 APP_CORE_CONTRACT: ALL GREEN）、fingerprint_scan ALL GREEN（自扫 marker 用非断行连字符断开防 S4）、numstat==--ignore-cr-at-eol 零行尾污染、远端 0 0；0 引用起步不迁任何 app.js 逻辑故回归天然不动、一键可回滚（删一个加载 tag + 删一个文件））
@@ -2422,4 +2423,18 @@ git tag -a v-baseline-2026-12-06-a 1a548ffd06f3f44e0cee8c65d70b224fe9a26b31 -F <
 **重建命令**（如需精确复原）：
 ```
 git tag -a v-baseline-2026-12-06-b a08b6f2e8e2e05debebb0608b7d586821b07bfa2 -F <msg-file>
+```
+## 2026-12-06 系列（续）：当前最新回滚点升级 -c（C 档十三拆收官 + 进度/验收文档对账）
+
+本轮打回滚点 `v-baseline-2026-12-06-c` 于 commit `302bd2e1408713bc31a20fbfcde868cd71a09d57`（= `302bd2e`），固化 C 档 phase-3 完整成果：累计 **13 枚真叶子**承载于 app_core（isCE / renderEditAttachments / makeDraggableCard / revealNode / scopeBadge / renderTotals / linkifyUrls / parseMemoryScope / sealFruitlessBody / parseAudit / ledgerKey / normalizeForReconcile / onTool），判留总账（splitForCompact / assistantMessages 等）与 APP_CORE_CONTRACT L1-L14 验收节均已写入计划文档（中英对照，commit 302bd2e）。门禁 L1-L14 ALL GREEN、全套回归 REGRESSION: ALL GREEN、numstat==--ignore-cr-at-eol 零行尾污染。
+
+| tag | commit | content |
+|---|---|---|
+| v-baseline-2026-12-06-c | `302bd2e1408713bc31a20fbfcde868cd71a09d57` | C 档十三拆收官 + 进度/判留总账/L1-L14 验收节文档对账 |
+
+**是否已在远端？**：已在远端（ls-remote origin refs/tags/v-baseline-2026-12-06-c 实测非空 = 302bd2e14087）
+
+**重建命令**（如需精确复原）：
+```
+git tag -a v-baseline-2026-12-06-c 302bd2e1408713bc31a20fbfcde868cd71a09d57 -F <msg-file>
 ```
