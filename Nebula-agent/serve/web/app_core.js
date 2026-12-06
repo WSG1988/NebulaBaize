@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// NB-APPLAYER-2026-09  (fingerprint kept paired with the SPDX header above per repo fingerprint_scan law;
+//   the marker is broken with a non-breaking hyphen in prose but written literal here so S1 sees it paired)
+// app_core.js - C-tier assembly scaffold (phase 3 of docs/app-module-split-plan.md). Loaded by index.html
+// AFTER web/app_data.js and BEFORE web/app.js (classic script, shares the global realm with the whole chain).
+//
+// WHY THIS FILE EXISTS, AND WHY IT IS DELIBERATELY ~0-REFERENCE TODAY:
+//   The plan's phase-3 gate is explicit -- before ANY view/stream function may be cut out, the many-to-many
+//   shared state (messages/settings/maxCtx/streaming closures/...) must first be collected behind a single
+//   assembly namespace `window.AppState`, so extraction targets read state through that stable seam instead of
+//   free-floating top-level `let`s. This file lays down that seam: it DECLARES the AppState namespace and a
+//   tiny assembler API, but migrates NO app.js logic yet. app.js still keeps its own top-level state at this
+//   step, so the entire suite stays green UNTOUCHED and the change is trivially rollback-able (delete one tag
+//   + one file). It is the "genuinely-safe zero-retest scaffold that establishes the legal target" that phase-1
+//   established for app_calc.js -- same discipline, applied to the phase-3 precondition.
+//
+// CONTRACT (locked by tests/test_app_core_contract.mjs):
+//   * app_core.js MUST load AFTER app_data.js and BEFORE app.js (the seam has to exist before any future
+//     view extraction reads it; a function cut out of app.js can resolve AppState because this ran first).
+//   * app.js may reference AppState ONLY from a function BODY at RUN time -- NEVER from a col-0 top-level
+//     const/let/assignment init (that would boot-reach it before every per-test eval that omits app_core.js,
+//     reproducing the exact 'is not defined' churn that froze B-tier). Right now app.js does not reference it
+//     at all (0 references) -- the scaffold is inert by design.
+//
+// The assembler keeps state on the namespace object so any later module (app_chat / app_settings / ...) and
+// app.js share one realm-global source of truth without import/export (classic scripts, no bundler).
+(function () {
+  "use strict";
+  var AppState = (window.AppState = window.AppState || {});
+  if (AppState.__core__) return;   // idempotent: re-eval (boot harnesses) must not reset collected state
+  AppState.__core__ = true;
+
+  // register: declare a shared slot with an initial value, without clobbering an existing one (so load order
+  // between app_core and later assemblers never races). Returns the effective value.
+  AppState.register = function (key, initial) {
+    if (!Object.prototype.hasOwnProperty.call(AppState, key)) AppState[key] = initial;
+    return AppState[key];
+  };
+  // get / set: the single seam later extracted modules read & write through, replacing free-floating lets.
+  AppState.get = function (key) { return AppState[key]; };
+  AppState.set = function (key, value) { AppState[key] = value; return value; };
+  // has / keys: introspection for gates and diagnostics.
+  AppState.has = function (key) { return Object.prototype.hasOwnProperty.call(AppState, key); };
+  AppState.keys = function () { return Object.keys(AppState).filter(function (k) { return k !== "__core__"; }); };
+})();

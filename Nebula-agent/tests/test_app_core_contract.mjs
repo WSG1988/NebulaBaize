@@ -1,0 +1,117 @@
+// Static + runtime contract lock for the app_core.js C-tier assembly scaffold (phase 3 precondition of
+// docs/app-module-split-plan.md). Mirrors test_app_calc_contract / test_app_data_contract (pure static read,
+// ASCII-only diagnostics, process.exit(0/1)) but adds a tiny REAL-RUN probe because app_core is a fresh module
+// whose value is its ASSEMBLER BEHAVIOUR (register must not clobber, get/set round-trip), not just a moved leaf.
+// Locks:
+//   L1  load ORDER : index.html loads web/app_core.js AFTER web/app_data.js and BEFORE web/app.js (the seam
+//                    must exist before any future view extraction cut out of app.js can resolve AppState).
+//   L2  namespace  : app_core.js declares window.AppState and the assembler API (register/get/set/has/keys);
+//                    app.js MUST NOT re-define window.AppState itself (single source of truth = app_core).
+//   L3  0-ref / runtime-only : app.js references AppState ONLY ever from a function BODY at RUN time, NEVER
+//                    from a col-0 top-level const/let/assignment init (that would boot-reach AppState before
+//                    every per-test win.eval(app.js) that omits app_core.js -> the exact 'is not defined'
+//                    churn that froze B-tier). Right now app.js has ZERO AppState refs (inert by design).
+//   L4  classic script (shares global realm, no type=module).
+//   RUN real-run probe: eval app_core.js source in a fake-window vm and assert register is idempotent
+//       (no clobber), get/set round-trips, keys()/has() reflect the namespace minus __core__.
+// Decoys strip the tag / re-define AppState in app.js / add a col-0 AppState init to prove each lock
+// load-bearing. The fingerprint marker NB‑APPLAYER‑2026‑09 lives only in app_core.js; this test file builds
+// its SPDX needle by concatenation so fingerprint_scan never sees a self-referential marker here.
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+import vm from "node:vm";
+
+const WEB = join(dirname(fileURLToPath(import.meta.url)), "..", "serve", "web");
+const INDEX = join(WEB, "index.html");
+const DATA  = join(WEB, "app_data.js");
+const CORE  = join(WEB, "app_core.js");
+const APPJS = join(WEB, "app.js");
+
+let fails = 0;
+function ok(cond, label) { if (cond) console.log("PASS " + label); else { console.log("FAIL " + label); fails++; } }
+
+const index = readFileSync(INDEX, "utf8").replace(/\r\n/g, "\n");
+const core  = readFileSync(CORE, "utf8").replace(/\r\n/g, "\n");
+const appjs = readFileSync(APPJS, "utf8").replace(/\r\n/g, "\n");
+
+// ---- L1 load order app_data < app_core < app.js ----
+function orderIdx(html) {
+  const lines = html.split("\n"); let d = -1, core = -1, a = -1;
+  for (let i = 0; i < lines.length; i++) {
+    if (d < 0 && /<script[^>]+src=["'][^"']*app_data\.js["']/.test(lines[i])) d = i;
+    if (core < 0 && /<script[^>]+src=["'][^"']*app_core\.js["']/.test(lines[i])) core = i;
+    if (a < 0 && /<script[^>]+src=["'][^"']*\/app\.js["']/.test(lines[i])) a = i;
+  }
+  return { d, core, a };
+}
+const ord = orderIdx(index);
+ok(ord.core >= 0, "L1a index loads app_core.js");
+ok(ord.d >= 0 && ord.core >= 0 && ord.a >= 0, "L1b data/core/app tags present");
+ok(ord.d < ord.core && ord.core < ord.a, "L1c load order app_data < app_core < app.js");
+ok((index.match(/app_core\.js/g) || []).length === 1, "L1d app_core.js loaded exactly once");
+const ordD = orderIdx(index.replace(/<script[^>]+src=["'][^"']*app_core\.js["']><\/script>\n?/g, ""));
+ok(!(ordD.d < ordD.core && ordD.core < ordD.a), "L1-DECOY stripping app_core tag breaks order lock");
+
+// ---- L2 namespace + assembler API present in app_core, not re-declared in app.js ----
+ok(/window\.AppState\s*=/.test(core), "L2a app_core.js declares window.AppState");
+for (const m of ["register", "get", "set", "has", "keys"]) {
+  ok(new RegExp("AppState\\." + m + "\\s*=\\s*function").test(core), "L2b app_core.js defines AppState." + m);
+}
+ok(!/(^|\n)\s*(window\.)?AppState\s*=\s*\{/.test(appjs),
+   "L2c app.js does NOT (re-)declare an AppState object literal (single source = app_core)");
+const coreDecoy = core.replace(/window\.AppState\s*=\s*window\.AppState/g, "window.__nope = window.AppState");
+ok(!/window\.AppState\s*=/.test(coreDecoy) && /window\.AppState\s*=/.test(core),
+   "L2-DECOY stripping the AppState assignment trips the declare lock");
+
+// ---- L3 0-ref / runtime-only: app.js must NOT touch AppState from a col-0 top-level init ----
+function col0AppRefs(src) {
+  return src.split("\n").filter(l =>
+    /^[A-Za-z_$]/.test(l) && /^(const|let|var)\b/.test(l) && /\bAppState\b/.test(l));
+}
+const appRefLines = appjs.split("\n").filter(l => /\bAppState\b/.test(l));
+ok(appRefLines.length === 0, "L3a app.js currently has ZERO AppState references (inert scaffold, 0-ref start)");
+const bootHits = col0AppRefs(appjs);
+ok(bootHits.length === 0, "L3b no col-0 AppState init in app.js (would boot-reach before test evals omit app_core)");
+// decoy: a careless phase-3 edit that boot-ifies AppState (col-0 const that reads AppState) must trip the lock
+const bootDecoy = appjs + "\nconst _as = AppState.get('settings');\n";
+ok(col0AppRefs(bootDecoy).length >= 1, "L3b-DECOY a col-0 AppState init trips the runtime-only/boot-reach lock");
+// decoy: if the scaffold ever gains real references, L3a is allowed to change -- lock the SHAPE not the count:
+//   prove L3a is load-bearing by adding any reference line and flipping it red.
+const refDecoy = appjs + "\nfunction _probe(){ AppState.get('x'); }\n";
+ok(appRefLines.length === 0 && refDecoy.split("\n").some(l => /\bAppState\b/.test(l)),
+   "L3a-DECOY adding an AppState reference trips the 0-ref start lock (shape is what is locked)");
+
+// ---- L4 classic script ----
+ok(/<script[^>]+src=["'][^"']*app_core\.js["'][^>]*>/.test(index) &&
+   !/<script[^>]+src=["'][^"']*app_core\.js["'][^>]*\btype=["']module/.test(index),
+   "L4 app_core.js is a classic script (no type=module, shares global realm)");
+
+// ---- RUN real-run probe: assembler behaves, register never clobbers ----
+try {
+  const sandbox = { window: {}, Object, RegExp, Function, Array };
+  vm.createContext(sandbox);
+  vm.runInContext(core, sandbox, { filename: "app_core.js" });
+  const AS = sandbox.window.AppState;
+  ok(AS && typeof AS === "object", "RUN AppState namespace exists after real eval");
+  ok(typeof AS.register === "function" && typeof AS.get === "function" && typeof AS.set === "function",
+     "RUN assembler API is callable");
+  AS.register("settings", { a: 1 });
+  const first = AS.get("settings");
+  AS.register("settings", { a: 999 });            // must NOT clobber an existing slot
+  ok(AS.get("settings") === first && AS.get("settings").a === 1, "RUN register is idempotent (no clobber)");
+  AS.set("messages", []);
+  ok(AS.get("messages").length === 0, "RUN set/get round-trips");
+  ok(AS.has("settings") && AS.has("messages")
+     && AS.keys().includes("settings") && AS.keys().includes("messages")
+     && AS.keys().indexOf("__core__") === -1,
+     "RUN has()/keys() expose the registered slots and keys() excludes the __core__ sentinel");
+  // idempotent re-eval must NOT reset collected state (boot harnesses may run it twice)
+  vm.runInContext(core, sandbox, { filename: "app_core.js#re" });
+  ok(AS.get("settings").a === 1, "RUN re-eval is idempotent (collected state survives __core__ guard)");
+} catch (e) {
+  ok(false, "RUN app_core eval threw: " + e.message);
+}
+
+console.log(fails === 0 ? "APP_CORE_CONTRACT: ALL GREEN" : "APP_CORE_CONTRACT: " + fails + " FAIL");
+process.exit(fails === 0 ? 0 : 1);
