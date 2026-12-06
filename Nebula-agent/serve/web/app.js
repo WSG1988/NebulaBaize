@@ -2707,6 +2707,26 @@ function toolBodyHtml(tool) {
   }
   return body;
 }
+// Header param chips (2026-12-08, 方案A whitelist): surface the few call arguments with triage value
+// WITHOUT expanding the card -- `timeout` (i18n "超时 Ns") and `cwd` (basename only, full path in the
+// title tooltip). Arguments arrive frozen at the `call` event so the chips render once and never change
+// while the tool runs; the signature (toolArgChipsHtml + window.i18n.lang) makes a language switch re-render them
+// through the normal patch path. Long text args (command etc.) are deliberately never shown.
+function toolArgChipsHtml(tool) {
+  const a = tool.arguments;
+  if (!a || typeof a !== "object") return "";
+  let out = "";
+  const to = a.timeout;
+  if (to != null && Number.isFinite(Number(to))) {
+    out += `<span class="tool-call__achip" data-k="timeout">${esc(t("tool.arg.timeout").replace("{s}", String(Number(to))))}</span>`;
+  }
+  const cwd = a.cwd;
+  if (typeof cwd === "string" && cwd) {
+    const base = cwd.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || cwd;
+    out += `<span class="tool-call__achip" data-k="cwd" title="${esc(cwd)}">${esc(t("tool.arg.cwd").replace("{p}", esc(base)))}</span>`;
+  }
+  return out;
+}
 // Every patchable part is ALWAYS present in the markup (server / milliseconds too), so patchTool can update
 // them in place instead of falling back to a rebuild when a field appears late.
 function toolHtml(tool, k, seq) {
@@ -2716,6 +2736,7 @@ function toolHtml(tool, k, seq) {
     `<summary>${icon("tool", "st-icon st-icon--sm")}<span class="tool-call__name" title="${esc(tool.name || "")}">${esc(tool.tool || tool.name || "tool")}</span>` +
     `<span class="muted small tool-call__seq"${seq ? "" : " hidden"}>${esc(seqTxt)}</span>` +
     `<span class="muted small tool-call__srv"${tool.server ? "" : " hidden"}>${esc(tool.server || "")}</span>` +
+    `<span class="tool-call__achips"></span>` +
     `<span class="tool-call__preview muted">${esc(toolPreview(tool))}</span>` +
     `<span class="st-badge ${b.cls}">${esc(b.label)}</span>` +
     `<span class="muted small tool-call__ms"${ms ? "" : " hidden"}>${esc(ms)}</span>` +
@@ -2728,7 +2749,8 @@ function toolHtml(tool, k, seq) {
 function patchTool(node, tool, k, seq) {
   const sig = `${tool.state}|${tool.ms}|${tool.ok}|${tool.chars}|${tool.truncated}` +
               `|${tool.result == null ? -1 : String(tool.result).length}|${tool.open ? 1 : 0}` +
-              `|${tool.name}|${tool.server}|${tool.tool}|${seq ? seq.i + "/" + seq.n : ""}`;
+              `|${tool.name}|${tool.server}|${tool.tool}|${seq ? seq.i + "/" + seq.n : ""}` +
+              `|${toolArgChipsHtml(tool)}|${window.i18n ? window.i18n.lang : ""}`;
   if (node._sig === sig) return;
   node._sig = sig;
   node.dataset.state = tool.state;
@@ -2770,6 +2792,8 @@ function patchTool(node, tool, k, seq) {
   }
   const pv = sum.querySelector(".tool-call__preview"), preview = toolPreview(tool);
   if (pv && pv.textContent !== preview) pv.textContent = preview;
+  const ac = sum.querySelector(".tool-call__achips"), achips = toolArgChipsHtml(tool);
+  if (ac && ac.innerHTML !== achips) ac.innerHTML = achips;
   const msEl = sum.querySelector(".tool-call__ms"), ms = toolMs(tool);
   if (msEl) {
     if (msEl.textContent !== ms) msEl.textContent = ms;

@@ -328,6 +328,11 @@ main { flex: 1; min-height: 0; display: flex; }
                   font: 400 12.5px/1.5 var(--st-font-mono); color: var(--st-ink-soft); background: var(--st-surface);
                   border: 1px solid var(--st-line-soft); border-radius: var(--st-r-sm); }
 .tool-call__seq { flex: none; font-variant-numeric: tabular-nums; }
+/* whitelist arg chips on the folded tool header (方案A): timeout / cwd, no-wrap, muted like the timer. */
+.tool-call__achips { flex: none; display: inline-flex; gap: 4px; margin-left: 4px; }
+.tool-call__achip { padding: 1px 7px; border-radius: var(--st-r-pill); font-size: var(--st-fs-xs);
+  line-height: 1.3; white-space: nowrap; color: var(--st-ink-muted);
+  background: color-mix(in srgb, var(--st-ink-muted) 12%, transparent); font-variant-numeric: tabular-nums; }
 /* live "timeout-wait" timer on running tool cards: a small chip with a thin idle-progress bar.
    normal = running clock; --warn = no progress ≥60% of idle budget; --danger = ≥90%, pulsing. */
 .tool-call__timer { flex: none; display: inline-flex; flex-direction: column; gap: 2px; margin-left: 4px;
