@@ -8,7 +8,8 @@
 按下方命令即可重建。旧 bundle（E/F 盘各保留最新 14 份）亦含这些 tag，clone 旧 bundle 同样可恢复。
 
 ## 当前回滚点（速览 · 以本节为准）
-> 当前最新回滚点 = `v-baseline-2026-12-05-b`（commit `c144398cd2ffb960095a3a6fa5fab9e8623ffb87` = `c144398`，固化本轮「B 档 app_data.js 安全起点：摘唯一运行时纯叶子 galleryCategory（boot-reached 的 expandSetLoad/Save + seedbookLoad/Save 实测留在 app.js）+ index.html 加载序 i18n<app_utils<app_calc<app_data<app + 新静态契约门禁 test_app_data_contract.mjs 登记 run_tests」：全套回归 ALL GREEN（rc=0）、byte-identical 204B 硬证、零行尾污染、远端 0 0）
+> 当前最新回滚点 = `v-baseline-2026-12-05-c`（commit `48e35c3165f4b37b0c4ce6d5baac3bbba968c6fa` = `48e35c3`，固化本轮「C 档 phase-3 前置脚手架：新建 app_core.js 立 window.AppState 装配命名空间（register/get/set/has/keys，IIFE + __core__ 幂等守卫）+ index.html 加载序 app_data<app_core<app + 契约门禁 test_app_core_contract.mjs（静态锁加载序/命名空间+装配 API/0-ref+无 col-0 初始化/classic script，加 vm 真跑探针断言 register 幂等不覆盖·get/set 往返·keys 排除 __core__·二次 eval 幂等）登记 run_tests SUITES」：全套回归 ALL GREEN（rc=0，含新门禁 APP_CORE_CONTRACT: ALL GREEN）、fingerprint_scan ALL GREEN（自扫 marker 用非断行连字符断开防 S4）、numstat==--ignore-cr-at-eol 零行尾污染、远端 0 0；0 引用起步不迁任何 app.js 逻辑故回归天然不动、一键可回滚（删一个加载 tag + 删一个文件））
+> 当前最新回滚点（上一） = `v-baseline-2026-12-05-b`（commit `c144398cd2ffb960095a3a6fa5fab9e8623ffb87` = `c144398`，固化本轮「B 档 app_data.js 安全起点：摘唯一运行时纯叶子 galleryCategory（boot-reached 的 expandSetLoad/Save + seedbookLoad/Save 实测留在 app.js）+ index.html 加载序 i18n<app_utils<app_calc<app_data<app + 新静态契约门禁 test_app_data_contract.mjs 登记 run_tests」：全套回归 ALL GREEN（rc=0）、byte-identical 204B 硬证、零行尾污染、远端 0 0）
 > 当前最新回滚点（上一） = `v-baseline-2026-12-05-a`（commit `0e6649e93c08ad4fef9e25fe2b5d4df1ae18234f` = `0e6649e`，固化「A 档 app_calc.js 抽取」补登：该 tag 由上一会话按系统日 2026-12-05 打但当时漏登账本，本轮随 -b 一并补登以保 12-05 字母连续；deref 实测坐实）
 > 当前最新回滚点（上一） = `v-baseline-2026-12-04-d`（commit `693923b8769e9c2b18725ebc6851af2e243b8231` = `693923b`，固化卡顿修复「perf(chat): 对话页执行任务卡顿——workspaceSystem 加引用一致性 memo」：已在 origin/main，本 tag 本地 tag、按惯例未推、留待拍板，E/F 双盘 bundle 兜底；真流式 longtask 10+ 个各 1.4s→仅 1 个 1.3s，全套回归 ALL GREEN）
 > 当前最新回滚点（上一） = `v-baseline-2026-12-04-c`（commit `c0a83d3e16702a00ba06ea75615de269b05f5edb` = `c0a83d3`，固化本轮「续做被打断任务：AST 拆模块扫描脚手架清理 + app.js 模块化拆分中英计划文档落账 + push origin main + 持久化 git 凭据 helper + 重做 bundle 固化 c0a83d3」：把 gh 的 host 级 github.com 凭据 helper 写进当前账户 git config（`gh auth setup-git` 成功写入 `credential.https://github.com.helper = !'gh.exe' auth git-credential`，裸 git push origin main 不注入 helper 即报 Everything up-to-date rc=0，对比接管前同条件报 could not read Username 坐实 helper 持久化真生效）；给 setup_env.py 新增 step 3.7 免手动 prepend PATH 的 gh/git 凭据 helper 自动接管（discover_git_cmd_dir / gh_helper_already_set / build_setup_git_env 三纯函数 + main 装配，配套 tests/test_setup_backup_lock.py T4 全绿含 load-bearing 差分）；清理 serve/web 里用完的 AST 拆模块扫描脚手架（_q_dump_leaves.js/_q_leaves_src.txt/_q_scan_leaves.js/_q_scan_top.js，引用扫描零引用送回收站）；落账 docs/app-module-split-plan.md + .en.md（commit c0a83d3，13761 行/893 顶层声明模块化拆分升级计划中英对照）；push origin main 快进 6d8eb71..c0a83d3 后 refetch 坐实 ahead/behind=0 0；bundle --keep 14 双盘（E/F）各克隆演练四项全 OK + MD5 字节一致固化 c0a83d3。实测：test_setup_backup_lock ALL PASSED（T1-T4）、numstat==--ignore-cr-at-eol 零行尾污染、ledger S8 真实仓库自举 rc=0；baseline tag `-c` 按惯例仅本地不推，由 E/F 双盘 bundle 兜底）
@@ -2351,4 +2352,20 @@ git tag -a v-baseline-2026-12-03-d d2197f6366e8b8851b531a8a82cd4ebec276605e -F <
 **重建命令**（如需复原）：
 ```
 git tag -a v-baseline-2026-12-03-e f4991c08d4db78eca2eb87545610d14c6032e6e6 -F <msg-file>
+```
+## 2026-12-05 系列（续）：当前最新回滚点升级到 c（C 档 phase-3 前置 app_core.js 立 window.AppState 装配接缝）
+
+本轮打命名回滚点 `v-baseline-2026-12-05-c`，落在权威 HEAD `48e35c3165f4b37b0c4ce6d5baac3bbba968c6fa`（= `48e35c3`），固化 C 档 phase-3 的「前置闸门」脚手架：新建 `Nebula-agent/serve/web/app_core.js`，立 `window.AppState` 装配命名空间（register 不覆盖既有槽位 / get / set / has / keys，IIFE + `__core__` 幂等守卫防 boot harness 二次 eval 重置已收集状态）。按「0 引用起步」纪律**暂不迁任何 app.js 逻辑**——app.js 仍留自己的 top-level 状态，全套回归天然不动，本 tag 提供一键可回滚点（删一个加载 tag + 删一个 app_core.js）。复刻阶段一为 app_calc.js 立「合法、回归全绿、可回滚起点」的同一纪律。
+
+**实测证据**：`test_app_core_contract.mjs` 全 PASS（静态 L1 加载序 app_data<app_core<app.js、L2 命名空间+装配 API 且 app.js 不重复声明、L3 现 0 引用 AppState 且无 col-0 装配初始化、L4 classic script + decoy 各证 load-bearing；真实 RUN 用 vm 跑 app_core 源码断言 register 幂等不覆盖 / get-set 往返 / keys 排除 __core__ / 二次 eval 幂等）；全套 `run_tests.py` 跑出 `REGRESSION: ALL GREEN`（含新门禁）；`fingerprint_scan` ALL GREEN（app_core.js 的 NB‑APPLAYER‑2026‑09 与 SPDX 成对，测试文件引用处用非断行连字符断开防 S4 自扫）；`git diff --cached --numstat` == `--ignore-cr-at-eol`（45/1/117/1 全 0 删，零行尾污染）。
+
+| tag | commit | 内容 |
+|---|---|---|
+| v-baseline-2026-12-05-c | `48e35c3165f4b37b0c4ce6d5baac3bbba968c6fa` | C 档 phase-3 前置：app_core.js 立 window.AppState 装配接缝（= 功能 HEAD 48e35c3） |
+
+**是否已在远端**：本地 tag，按 baseline 惯例未推（ls-remote origin refs/tags/v-baseline-2026-12-05-c 实测为空）；由 E/F 双盘 bundle 兜底（星云白泽-bundle-20261206-082358.bundle 内含 tag object 3ea51ceb，deref=48e35c3）。
+
+**重建命令**（如需复原）：
+```
+git tag -a v-baseline-2026-12-05-c 48e35c3165f4b37b0c4ce6d5baac3bbba968c6fa -F <msg-file>
 ```
