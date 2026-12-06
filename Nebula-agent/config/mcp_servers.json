@@ -133,6 +133,11 @@
           "E:\\Nebula\\NebulaBaize\\Nebula-agent"
         ],
         "approval": "full"
+      },
+      {
+        "name": "拆分计划文档更新到 7 叶子",
+        "task": "更新 docs/app-module-split-plan.md 的 C 档进度表到 7 叶子并 commit",
+        "every_minutes": 30
       }
     ]
   },

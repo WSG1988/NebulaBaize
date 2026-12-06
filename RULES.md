@@ -373,3 +373,9 @@ jsdom 里 new Function 求值"含外层局部变量(如 inject/hist)的生产赋
 把一条记忆/行从一个存储搬到另一个（moveMemoryEntry 这类跨文件移动），一律用「健壮双写」：先写目标成功 → 再删源 → 删源失败则回滚刚写的目标。核心契约（行绝不两头皆空、绝不重复）由外层 try/catch 只护；审计/镜像等副作用降级为尽力而为，其失败绝不得回退已成功的核心移动。配 jsdom 测试：happy path + 删源失败回滚差分（去回滚则两处重复即翻红）+ 幂等。
 复用既有模块的模式集当唯一真相源时：新脚本 import 它的 CREDENTIAL_PATTERNS/_is_placeholder/IGNORED_PATH_RE（try/except 双路径 import），绝不复制模式集；新工具的差异只在"扫哪个 ref + 加什么词 + 多严的脱敏"，判据本体单点共享防漂移
 新建"脱敏审计"类脚本的默认敏感词若含中文，必须用字符串拼接构造（如 时空+象容），绝不在源码里写成连续词——脚本将来被跟踪后会扫到自身致自扫误判；配套回归测试断言脚本自身字节不含连续词，把该性质锁成契约
+搬 app.js 函数进 app_data/app_calc 前先判「是否捕获顶层变量」：纯参数+仅 builtin 者参数注入是 no-op、直接 byte-identical 搬；只有捕获了顶层 Set/const 的才需注入改签名+改调用点。boot-reached 与否用 COL-0-EXEC 检测判（brace-depth 被字符串花括号污染不可信）。
+跨脚本搬 runtime-only 叶子时，HEAD blob 常是纯 LF 而工作树是 CRLF：patch 脚本须行尾无关（binary 读→normalize 到 LF→split \n→patch→按目标文件原生 eol 写回：app.js/app_data 出 CRLF、i/-text 门禁出 LF），绝不假设 HEAD 行尾
+修 _q_/_c*_ 脚手架 .py 的语法错误用"先 open(wb) 截断写成功再 fsync"时，open(wb) 已落盘但随后 NameError(如漏 import os)不影响文件已改成功——勿盲目重跑补丁脚本(第二次找旧串会 0 命中假失败)，应先独立探针读回文件真实形态再决定
+门禁里的"byte-identical 定义"字符串字面量（如 LI_SRC）不要手写转义，应由被测文件实际内容经 js_dq() 生成——本轮手打正则字符类多写一个 `!` 致 L11a 假红，生成法零转义错
+文档 commit 晚于首份 bundle 时，push 新 HEAD 后必须重跑 backup-bundle --keep 14 让双盘含最终权威 HEAD；验证用 git ls-remote <bundle文件> 同时探针 refs/heads/main 与 refs/tags/<tag>，E/F 两盘各探一次
+计划文档标题行的日期段（如 12-05→12-10）记录的是阶段活跃区间，新增叶子时须同步把区间末端改到最新工作日，勿只加条目不改日期
