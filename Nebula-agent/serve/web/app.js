@@ -4330,18 +4330,8 @@ function computeTailBudgetChars() {
   return (maxCtx && maxCtx > 0) ? maxCtx * 3 * (pct / 100) : 1e9;
 }
 
-function splitForCompact(msgs, budget) {
-  const cap = Math.max(2000, Math.floor(budget * 0.5));   // no single message eats more than half a chunk
-  const rendered = msgs.map((m) => renderMsgForCompact(m, cap));
-  const chunks = []; let cur = []; let acc = 0;
-  for (let i = 0; i < rendered.length; i++) {
-    const c = rendered[i].length;
-    if (cur.length && acc + c > budget) { chunks.push(cur); cur = []; acc = 0; }
-    cur.push(rendered[i]); acc += c;
-  }
-  if (cur.length) chunks.push(cur);
-  return chunks;
-}
+// splitForCompact migrated to app_core.js (2026-12-07): pure over renderMsgForCompact,
+// which already lives there; resolves via the shared classic-script realm global.
 // Adaptive reply cap for one chunk summarise call. The proactive guard only bypasses OUR 92% check —
 // it does NOT lift the engine's hard window. So the reply must leave room for the (already-bounded)
 // prompt: estimate prompt tokens conservatively (4 chars/token, English-heavy worst case) and cap the
@@ -7640,30 +7630,8 @@ function foldStaleToolResults(out, sink) {
   return out;
 }
 
-function assistantMessages(m) {
-  const ran = (m.tools || []).filter((t) => t.round != null && t.result != null && t.state !== "skipped");
-  // #1392: a turn with no answer text (only reasoning, a stop before the first content token, or an error) still goes
-  // back as an assistant turn, so the history keeps alternating and a reasoning model sees that it already answered.
-  // The server leaves such a turn out of the prompt itself (serve/frontend.py, #843); reasoning_content rides along.
-  if (!ran.length) {
-    const msg = {role: "assistant", content: m.text || ""};
-    if (!m.text && m.reasoning) msg.reasoning_content = m.reasoning;
-    return [msg];
-  }
-  const out = [];
-  let pos = 0;
-  for (const r of [...new Set(ran.map((t) => t.round))]) {
-    const calls = ran.filter((t) => t.round === r);
-    const at = Math.min(Math.max(pos, calls[0].at || 0), m.text.length);
-    out.push({role: "assistant", content: m.text.slice(pos, at).trim(),
-              tool_calls: calls.map((t) => ({id: t.id, type: "function", function: {name: t.name, arguments: JSON.stringify(t.arguments || {})}}))});
-    for (const t of calls) out.push({role: "tool", tool_call_id: t.id, content: toolResultText(t.result)});
-    pos = at;
-  }
-  const rest = m.text.slice(pos).trim();
-  if (rest) out.push({role: "assistant", content: rest});
-  return out;
-}
+// assistantMessages migrated to app_core.js (2026-12-07): pure over toolResultText,
+// which already lives there; resolves via the shared classic-script realm global.
 
 function setBusy(on) {
   $("stop-btn").hidden = !on;

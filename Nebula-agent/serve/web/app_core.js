@@ -225,9 +225,9 @@ function parseAudit(text) {
 // normaliser for the fold-ledger reconcile) are pure string transforms over their arguments -- Array/
 // String/Math only, no DOM, no module globals. They move byte-identically and resolve at app.js's call
 // sites via the shared classic-script realm global. The third B-group candidate, splitForCompact, was
-// deliberately LEFT behind: its body calls renderMsgForCompact which lives in app_utils.js (a later
-// script), so moving it to app_core.js (an earlier script) would break the boot order for every test
-// that boots only app_core+app. It belongs to a future app_utils->core consolidation instead.
+// LEFT behind at the time: its body called renderMsgForCompact which lived in app_utils.js (a later
+// script). That trap is gone -- renderMsgForCompact moved here (2026-12-07) and splitForCompact
+// followed at the phase-3 completion (see the moved block at the end of this file).
 function ledgerKey(s) {
   let h = 0x811c9dc5 >>> 0;
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
@@ -249,9 +249,10 @@ function normalizeForReconcile(s) {
 // onTool folds one strata_mcp stream event (limit/call/progress/result) into the bubble's tool
 // records. It touches NO DOM and NO app_utils symbol (only Math/Object/Array over its arguments),
 // so it moves byte-identically and resolves at its single call site via the shared classic-script
-// realm global. The tier-B sibling assistantMessages was deliberately LEFT behind: its body calls
-// toolResultText which lives in app_utils.js (a LATER script than app_core.js), so moving it here
-// would break boot order for app_utils+app_core+app.js tests -- same trap as splitForCompact.
+// realm global. The tier-B sibling assistantMessages was LEFT behind at the time: its body called
+// toolResultText which lived in app_utils.js (a LATER script than app_core.js) -- same trap as
+// splitForCompact. Both helpers moved here 2026-12-07 and assistantMessages followed at the
+// phase-3 completion (see the moved block at the end of this file).
 function onTool(m, x) {
   if (x.event === "limit") { m.limit = x.max_rounds; m.canContinue = true; return; }
   m.tools = m.tools || [];
@@ -308,4 +309,50 @@ function renderMsgForCompact(m, cap) {
   s = (tag + " " + s).trim();
   if (s.length > cap) s = s.slice(0, cap) + "…[过长已截断]";
   return s;
+}
+
+// ---- C-tier phase-3 completion (2026-12-07): the stuck leaves finally move ----
+// splitForCompact + assistantMessages were the two B-group leaves left behind because their
+// bodies called renderMsgForCompact / toolResultText while those lived in the LATER script
+// app_utils.js (see the #11-#12 and #13 comments above). The 2026-12-07 consolidation moved
+// both helpers here, so the trap is gone: the pair is pure (Math/JSON/Set/Array builtins +
+// the two helpers above), no DOM, no app.js globals, and both call sites in app.js
+// (compactChunk / apiMessages) are function bodies -- no col-0 TDZ at boot.
+// NOTE: moved byte-identical (comments included); call sites unchanged -- same realm.
+function splitForCompact(msgs, budget) {
+  const cap = Math.max(2000, Math.floor(budget * 0.5));   // no single message eats more than half a chunk
+  const rendered = msgs.map((m) => renderMsgForCompact(m, cap));
+  const chunks = []; let cur = []; let acc = 0;
+  for (let i = 0; i < rendered.length; i++) {
+    const c = rendered[i].length;
+    if (cur.length && acc + c > budget) { chunks.push(cur); cur = []; acc = 0; }
+    cur.push(rendered[i]); acc += c;
+  }
+  if (cur.length) chunks.push(cur);
+  return chunks;
+}
+
+function assistantMessages(m) {
+  const ran = (m.tools || []).filter((t) => t.round != null && t.result != null && t.state !== "skipped");
+  // #1392: a turn with no answer text (only reasoning, a stop before the first content token, or an error) still goes
+  // back as an assistant turn, so the history keeps alternating and a reasoning model sees that it already answered.
+  // The server leaves such a turn out of the prompt itself (serve/frontend.py, #843); reasoning_content rides along.
+  if (!ran.length) {
+    const msg = {role: "assistant", content: m.text || ""};
+    if (!m.text && m.reasoning) msg.reasoning_content = m.reasoning;
+    return [msg];
+  }
+  const out = [];
+  let pos = 0;
+  for (const r of [...new Set(ran.map((t) => t.round))]) {
+    const calls = ran.filter((t) => t.round === r);
+    const at = Math.min(Math.max(pos, calls[0].at || 0), m.text.length);
+    out.push({role: "assistant", content: m.text.slice(pos, at).trim(),
+              tool_calls: calls.map((t) => ({id: t.id, type: "function", function: {name: t.name, arguments: JSON.stringify(t.arguments || {})}}))});
+    for (const t of calls) out.push({role: "tool", tool_call_id: t.id, content: toolResultText(t.result)});
+    pos = at;
+  }
+  const rest = m.text.slice(pos).trim();
+  if (rest) out.push({role: "assistant", content: rest});
+  return out;
 }
