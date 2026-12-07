@@ -89,8 +89,8 @@ messages = newArray;   if (typeof AppState !== "undefined" && AppState.set) AppS
 | 阶段 | 预留 tag 字母（当前账本速览最新业务日 2026-12-07 续字） | 落地状态 |
 |---|---|---|
 | 阶段 0（lastCacheTokens 接管试水） | `v-baseline-2026-12-07-n` | ✅ **已落地（2026-12-08）**——见 §5.1 实测结论 |
-| 阶段 1（harness 适配层先行） | `v-baseline-2026-12-07-o` | ⏳ 未开工（预留） |
-| 阶段 2（按形态分批退役 let 双写） | `v-baseline-2026-12-07-p` | ⏳ 未开工（预留） |
+| 阶段 1（harness 适配层先行） | 未单独打 tag（`6fe42f5` 功能 commit；最近 baseline `-o` 指向其前的收态规则落账 `aacb1b5`，非本接管本身） | 🟡 **已开工（2026-12-08）**——lastPromptTokens（lastCacheTokens 同 let 行姊妹）退役 let 双写；实测适配 11 个 harness（boot 真 app.js 4 + 假作用域 seam mock 7）。见 §5.2 |
+| 阶段 2（按形态分批退役 let 双写） | 未单独打 tag（`74ae702` 功能 commit；`-p` 为预留名） | 🟡 **已开始（2026-12-08）**——首个标量 maxCtx 已退役 let 双写（36 读走 seam + 2 写 set 新值 + register 0）。余 settings/messages/activeId/sessions 待退役。见 §5.3 |
 | 阶段 3（视图函数按接缝批量搬出） | `v-baseline-2026-12-07-q` | ⏳ 未开工（预留） |
 
 > 若后续新增工作线插入字母（如别线先落 `-n`），本立项四枚字母整体后移，账本续字母即可；预占的语义是「这四阶段各会产一枚 tag」，不是硬绑死字母本身。
@@ -99,6 +99,12 @@ messages = newArray;   if (typeof AppState !== "undefined" && AppState.set) AppS
 
 1. **阶段 0 · 选一个最小状态试水接管（低风险探针）** ✅ **已试水完成（2026-12-08，tag 见下 §5.1）**：挑引用面最小的已收标量 `lastCacheTokens` 做「接管试点」：读点逐个改成 `AppState.get("lastCacheTokens")`、退役该 `let` 双写、跑全套回归。验证「退役 let 会不会破 harness 断言」这一最大不确定性，得到可控样本后再扩面。
 §5.1 实测结论：适配面比预估更小——生产 7 处（声明摘姊妹半边 / register 初值改字面 `0` / 4 写点改直接 `AppState.set("lastCacheTokens", <新值>)`，含一处跨行三元改用局部块 `{ const __nxtCache = …: AppState.get(…); set(…, __nxtCache); }` / 2 读点改 `AppState.get`）+ harness 仅 1 处（`test_stream_intel.mjs` L87 闭包 `() => lastCacheTokens`→`() => AppState.get("lastCacheTokens")`，**boot 链已含 `app_core.js`，seam 天然可达、无需任何适配层**）+ 门禁翻正 1 块（`test_app_core_contract.mjs` L18c/L18d/L20 重写为锁「读写全走 seam + 词法标识符退役」，含接管专属 decoy：把任一处写回退试点旧形态则词法锁翻红）。**关键结论**：阶段 1「harness 适配层先行」对本状态近乎零成本——boot 已加载 app_core.js 的 harness 改一个闭包即可；最大不确定性（退役 let 破 harness 断言）已证可控。全套回归 `REGRESSION: ALL GREEN`（subprocess rc=0）、`test_stream_intel` 实测 `12345/6789` 读写经 seam 跑通。
+
+### §5.2 lastPromptTokens 接管实测结论（2026-12-08，commit `6fe42f5`，未单独打 baseline tag）
+lastPromptTokens 是 lastCacheTokens 的同 let 行姊妹，按 §5.1 同法退役词法绑定（声明注释化 / register 初值 0 / 5 写点直接 set(…,新值) / 12 读点走 AppState.get）。**关键新发现**：读点出现在 `!lastPromptTokens` 取反语境时，`!GET ? a : b` 会因三元优先级把 `!(guard)` 当条件、裸调 AppState.get 在无 AppState 的 realm 炸 ReferenceError——**GET 串必须加最外层括号**（lastCacheTokens 那次全是 `||0` 语境侥幸无此坑）。实测 harness 适配面 = **11 个**（boot 真 app.js 型 4 个读写器直改 seam；new Function/AsyncFunction 假作用域型 7 个注入 AppState seam mock 桥接各自 lpt 源；inject_guard_parity 因 grab 生产源码后需反接管——GET 串 split/join 全局回形参，body 含两处 GET）。门禁 test_app_core_contract L18 section 级翻正锁「register 0 + 5 写 + 12 读 + 词法退役」含接管专属 decoy。全套回归 ALL GREEN。
+
+### §5.3 maxCtx 标量接管实测结论（2026-12-08，commit `74ae702`，未单独打 baseline tag）
+maxCtx 是阶段 2「按形态分批退役」的首个**标量 number**。接管前为渐进登记双写（register 快照 + 每赋值 set-sync，词法 let 仍读写）；接管后声明注释化 / register 初值 0 / 2 写点直接 set(…,新值)（__mxEng/_declW）/ **36 读点走 AppState.get**（带最外层括号修 `!GET ?` 优先级；按出现次数计因部分行一行含 2 读点）。number 是值类型 → seam 不活引用跟随，故每写点必显式 set 新值（无 set-sync）。实测 harness 适配面 = **11 个**（7 boot 型补 app_core.js 链 + setMaxCtx 走 seam；4 假作用域型扩展现有 mock 加 maxCtx 分支）。给 boot harness 补 app_core 链使 compact_target/compact_fallback 成「新链」→ 同 commit 登记进 `_tri_party_baseline.json`（T3）。门禁 test_app_core_contract L17 翻正锁「register 0 + 2 写 + 36 读次数 + 词法退役」含接管专属 decoy。全套回归 ALL GREEN。**尚未退役**：settings（~150 读点，适配面最大）/ messages（数组 94 读 + 20 赋值 + 8 原地 mutate）/ activeId / sessions。
 
 2. **阶段 1 · harness 适配层先行（关键前置）**：在退役任何 `let` 前，先建一个 realm 内的读点适配——要么把所有 jsdom harness 的断言从读 realm 顶层 `let`（`settings`/`messages`/…）改读 `AppState.get(...)`，要么在 harness boot 后注入别名 `let settings = AppState.get("settings")` 桥接。判据：现有 ~90+ harness 逐个跑 GREEN。**这一步是接管期的真正主成本**（收态期只登记、harness 零改动；接管期 harness 是要偿还的债）。
 
