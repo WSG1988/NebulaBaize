@@ -5142,7 +5142,7 @@ function lockPrivate() { privateUnlocked = false; }
 async function unlockPrivate(pass) {
   // owner handshake: no gate configured -> open. Otherwise hash the passphrase and
   // compare to settings.privateGateSha. Fail closed when WebCrypto is unavailable.
-  const want = String((settings && settings.privateGateSha) || "").toLowerCase();
+  const want = String((__SS() && __SS().privateGateSha) || "").toLowerCase();
   if (!want) { privateUnlocked = true; return true; }
   const h = await _sha256Hex(String(pass == null ? "" : pass));
   privateUnlocked = (h !== "" && h === want);
@@ -11429,7 +11429,7 @@ $("s-apply").onclick = async () => {
   store.set("sampling", settings);
   reportSampling();   // 方案C: 保存即上报整套设置给后端快照
   // plan-B+: turning archiveOff on SAVE -> sweep existing cold archives to Recycle Bin.
-  if (_oldArchiveOn && settings.archiveOn === false) { archiveOnOffSweep(); }
+  if (_oldArchiveOn && __SS().archiveOn === false) { archiveOnOffSweep(); }
   const share = $("s-share").getAttribute("aria-checked") === "true";
   openDrawer(false);
   if (share || sharedOn) {
