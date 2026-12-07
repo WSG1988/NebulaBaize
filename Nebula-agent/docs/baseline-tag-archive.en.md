@@ -2254,3 +2254,42 @@ This round cuts rollback point `v-baseline-2026-12-06-d` at commit `135945a3d3df
 ```
 git tag -a v-baseline-2026-12-06-d 135945a3d3df5477e7ee84e50e20d2d298ec6b51 -m "C-tier phase-3 post-completion full-chain test fixes"
 ```
+
+## 2026-12-07 series: rollback point raised to a (toolResultText/renderMsgForCompact -> app_core + tri-party script gate, full-suite green)
+
+**tag**: `v-baseline-2026-12-07-a` -> `74118149fc281c70845eb6228d6252c8b30dafd0`
+
+Two decisions landed this round: (1) C-tier kept-behind symbols toolResultText/renderMsgForCompact migrated byte-identical into app_core.js (commit a79d1b6) -- both pure leaves, call sites inside function bodies (no TDZ), unblocking the co-migration path for splitForCompact/assistantMessages; (2) added the tri-party script reconciliation gate tests/test_tri_party_scripts.mjs (commit ab90e33) -- index.html script list (authoritative) vs test concat boot chains (frozen baseline _tri_party_baseline.json) vs real-page e2e copy-list completeness; decoy leg-removal flips it red (load-bearing); 5 migration-affected test locks updated in step. Full --full REGRESSION ALL GREEN (incl. post-green); numstat == --ignore-cr-at-eol (zero line-ending pollution).
+
+**On remote?**: local tag, not pushed per repo convention, pending decision.
+
+**Rebuild command** (if needed):
+```
+git tag -a v-baseline-2026-12-07-a 74118149fc281c70845eb6228d6252c8b30dafd0 -F <msg-file>
+```
+
+## 2026-12-07 series (cont.): raised to -b (C-tier B-group completion: splitForCompact/assistantMessages -> app_core)
+
+**tag**: `v-baseline-2026-12-07-b` -> `04d2fc3985fd2aedd3836a87fd5fb12bb4b8b1bd`
+
+Migrated C-tier kept-behind splitForCompact/assistantMessages byte-identical into app_core.js (commit 1db0a0e), and recorded the TDZ pre-check rule + phase-3 progress in the split plan (commit 04d2fc3, the commit this tag points at). Full suite ALL GREEN, 8099 live probe green, ledger-tag parity green.
+
+**On remote?**: local tag, not pushed per repo convention, pending decision.
+
+**Rebuild command** (if needed):
+```
+git tag -a v-baseline-2026-12-07-b 04d2fc3985fd2aedd3836a87fd5fb12bb4b8b1bd -F <msg-file>
+```
+
+## 2026-12-07 series (cont.): raised to -c (Batch-3A: 8 pure leaves + MD_EXT trio -> app_utils.js + split-plan zh/en backfill)
+
+**tag**: `v-baseline-2026-12-07-c` -> `9f7eec141ea603db6ca772334b8ec70a7e396fb3`
+
+This work-line's rollback point, on the doc-backfill commit `9f7eec1`, whose ancestor commit `160c327` moved the eight pure functions `debounce`/`sealSearchLikeName`/`estWireChars`/`fileBlock`/`reconcileRender`/`inline`/`mdEmbedOrLink`/`inlineMedia` plus the three constants `MD_EXT_IMG`/`MD_EXT_VIDEO`/`MD_EXT_DOC` byte-identical into app_utils.js (A-tier pure-function library growth, NOT counted in the 22 C-tier leaves; app.js measured net -84 lines). The code commit was verified ALL GREEN at the time including --full + post-green rollback re-verify; both commits pushed to origin/main (verified 0/0). Real boot-wiring root cause: app_utils.js's top-level "use strict" makes an INDIRECT win.eval keep its top-level function declarations in that eval's private scope (not hoisted to the realm global), so tests loading via two separate win.eval calls must strip strict first. Tri-party baseline _tri_party_baseline.json 114->124 (ADD-only regen).
+
+**On remote?**: local tag, not pushed per repo convention, pending decision.
+
+**Rebuild command** (if needed):
+```
+git tag -a v-baseline-2026-12-07-c 9f7eec141ea603db6ca772334b8ec70a7e396fb3 -F <msg-file>
+```

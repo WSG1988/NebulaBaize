@@ -2467,3 +2467,29 @@ git tag -a v-baseline-2026-12-06-d 135945a3d3df5477e7ee84e50e20d2d298ec6b51 -m "
 ```
 git tag -a v-baseline-2026-12-07-a 74118149fc281c70845eb6228d6252c8b30dafd0 -m "toolResultText/renderMsgForCompact migrate to app_core + tri-party script gate; full-suite green"
 ```
+
+## 2026-12-07 系列（续）：当前最新回滚点升级 -b（C 档 B 组收官：splitForCompact/assistantMessages 迁 app_core）
+
+**tag**: `v-baseline-2026-12-07-b` -> `04d2fc3985fd2aedd3836a87fd5fb12bb4b8b1bd`
+
+本轮把 C 档判留符号 splitForCompact/assistantMessages 逐字节迁入 app_core.js（commit 1db0a0e），并在拆分计划登记 TDZ 前置判据 + phase-3 进度（commit 04d2fc3，即本 tag 所指）。全套 ALL GREEN、8099 在线探针绿、ledger-tag parity 绿。
+
+**是否已在远端？**: 本地 tag、按惯例未推、留待拍板。
+
+**重建命令**（如需精确复原）：
+```
+git tag -a v-baseline-2026-12-07-b 04d2fc3985fd2aedd3836a87fd5fb12bb4b8b1bd -F <msg-file>
+```
+
+## 2026-12-07 系列（续）：当前最新回滚点升级 -c（Batch-3A 八纯叶子 + MD_EXT 三常量迁 app_utils.js + 拆分计划中英回填）
+
+**tag**: `v-baseline-2026-12-07-c` -> `9f7eec141ea603db6ca772334b8ec70a7e396fb3`
+
+本条工作线（Batch-3A）回滚点，落文档回填 commit `9f7eec1`，其祖先 commit `160c327` 把 `debounce`/`sealSearchLikeName`/`estWireChars`/`fileBlock`/`reconcileRender`/`inline`/`mdEmbedOrLink`/`inlineMedia` 八纯函数 + `MD_EXT_IMG`/`MD_EXT_VIDEO`/`MD_EXT_DOC` 三常量逐字节迁入 app_utils.js（A 档纯函数库扩充，不计入 C 档 22 枚；app.js 实测净减 84 行）。代码 commit 当时 --full 含 post-green 回退复验 ALL GREEN；两 commit 均已 push origin/main（实跑 0/0 坐实）。boot 接线真根因：app_utils.js 顶部 "use strict" 使间接 win.eval 的顶层函数声明只活在本次 eval 私有作用域、不 hoist 到 realm global，分两次 win.eval 的测试须先剥 strict。三方门禁基线 _tri_party_baseline.json 114->124（ADD-only 重生成）。
+
+**是否已在远端？**: 本地 tag、按惯例未推、留待拍板。
+
+**重建命令**（如需精确复原）：
+```
+git tag -a v-baseline-2026-12-07-c 9f7eec141ea603db6ca772334b8ec70a7e396fb3 -F <msg-file>
+```
