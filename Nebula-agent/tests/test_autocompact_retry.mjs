@@ -30,6 +30,7 @@ const t = (k, a) => k.replace(/\{\w+\}/g, () => (a && Object.values(a)[0] != nul
 // One shared scope so cross-call state (cooldown, timer, compacted) persists like in app.js.
 const S = new Function("t", `
   let settings = { autocompact: true, compactPct: 0 };
+function __SS(){return settings;}
   let maxCtx = 0, lastPromptTokens = 0, _lptBridge = 0, messages = [], busy = null, pendingCompact = false;
   const AppState = { get: (k) => (k === "lastPromptTokens" ? _lptBridge : (k === "maxCtx" ? maxCtx : 0)), set: (k, v) => { if (k === "lastPromptTokens") _lptBridge = v; else if (k === "maxCtx") maxCtx = v; } };   // 接管: 假作用域 AppState seam mock 桥接 _lptBridge + maxCtx(grab 的真函数读 AppState.get)
   let autoCompactCooldown = 0, autoCompactRetryTimer = null;

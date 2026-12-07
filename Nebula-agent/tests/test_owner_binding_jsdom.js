@@ -95,6 +95,7 @@ function runAutoResume(forwardOn) {
 let AUTO_RESUME_MAX=24, AUTO_RESUME_FLOOR=12;let EARLY_DONE_CAP=2;
 let autoResumeChain=0, emptyRoundChain=0, earlyDoneChain=0;
 let busy=false, settings={autoresume:true}, resumeBadge=null, pendingResume=null;
+function __SS(){return settings;}
 function t(k){return k;} function toast(){} function renderChat(){} function renderInspector(){}
 function ceSetText(){} function $(){return {value:""};}
 let _activeSessionObj={id:'sessA'}; function activeSession(){return _activeSessionObj;}
@@ -119,6 +120,7 @@ function runAutoDrive(forwardOn) {
 let busy=false, autoDriveAbort=false;
 let AUTO_DRIVE_MAX=6, autoDriveDepth=0, autoDriveTimer=null;
 let settings={autosteps:true, autostepsRec:true};
+function __SS(){return settings;}
 function t(k){return k;} function toast(){}
 function $(){return {querySelector:()=>null};}
 function renderNextSteps(){} function showAutoDrivePill(){}

@@ -30,7 +30,7 @@ function buildSumm(pct, maxCtx, budget, linkOn) {
   const body = linkOn ? SUMM
     : SUMM.replace(/const derived = Math\.floor\(computeTailBudgetChars\(\) \/ TOKEN_CHARS_PER_TOKEN\);/, "const derived = Infinity;");
   return new Function("settings", "computeTailBudgetChars",
-    "const COMPACT_SUMMARY_BUDGET_DEF=8192, COMPACT_SUMMARY_BUDGET_MIN=1024, COMPACT_SUMMARY_BUDGET_MAX=16384, TOKEN_CHARS_PER_TOKEN=2;\n"
+    "function __SS(){return settings;}\nconst COMPACT_SUMMARY_BUDGET_DEF=8192, COMPACT_SUMMARY_BUDGET_MIN=1024, COMPACT_SUMMARY_BUDGET_MAX=16384, TOKEN_CHARS_PER_TOKEN=2;\n"
     + body + "\nreturn compactSummaryMaxTokens();")
     (settingsWith(budget), () => maxCtx * 3 * (pct / 100));
 }

@@ -67,7 +67,7 @@ appCode += `
   getRulesSel: () => rulesSel, setRulesSel: (v) => { rulesSel = v; },
   getWorkspaceRules: () => workspaceRules, setWorkspaceRules: (v) => { workspaceRules = v; },
   getPendingDraft: () => pendingDraft, setPendingDraft: (v) => { pendingDraft = v; },
-  getSettings: () => settings, setSettings: (s) => { settings = Object.assign({}, settings, s); },
+  getSettings: () => settings, setSettings: (s) => { settings = Object.assign({}, settings, s); if (typeof AppState !== "undefined" && AppState.set) AppState.set("settings", settings); },
   getMessages: () => messages, setMessages: (m) => { messages = m; },
   getSessions: () => sessions, setSessions: (s) => { sessions = s; },
   setActiveId: (id) => { activeId = id; },

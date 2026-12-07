@@ -50,6 +50,7 @@ function harness(gateSrc) {
 "use strict";
 let AUTO_RESUME_MAX=24;let AUTO_RESUME_FLOOR=12;let EARLY_DONE_CAP=2;
 let autoResumeChain, emptyRoundChain, earlyDoneChain, contentionChain; let busy=false; let settings={};
+function __SS(){return settings;}
 let continueRequested=false; let resumeSnapshot=null;
 let tLog=[]; function t(k){tLog.push(k);return k;}
 function toast(kind,k1,k2){tLog.push("TOAST:"+k1+"|"+(k2||""));}
@@ -124,7 +125,7 @@ console.log("\n=== L6: contention budget is its OWN field contentionMax (decoupl
   check("L6 T3 contentionMax=0 -> refuses immediately (own-knob is load-bearing)", r3 === false && m0.resumeExhausted === 0, "stamp=" + m0.resumeExhausted);
 
   // T4 decoy: collapse contentionCap back onto emptyRoundMax -> T1 bounces (decoupled field is load-bearing, not decorative).
-  const dg = GATE.replace("const contentionCap = settings.contentionMax >= 0 ? settings.contentionMax : 2;", "const contentionCap = settings.emptyRoundMax >= 0 ? settings.emptyRoundMax : 2;");
+  const dg = GATE.replace("const contentionCap = __SS().contentionMax >= 0 ? __SS().contentionMax : 2;", "const contentionCap = __SS().emptyRoundMax >= 0 ? settings.emptyRoundMax : 2;");
   check("L6 T4 decoy differs from shipped GATE", dg !== GATE);
   const h4 = harness(dg);
   const r4 = h4.run({ autoresume: true, autoresumeMax: 24, emptyRoundMax: 0, contentionMax: 5 }, 0, contMsg());

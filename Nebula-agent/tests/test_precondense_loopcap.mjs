@@ -91,6 +91,7 @@ async function makeScope(seedMessages, opts = {}) {
   };
   const S = new AsyncFunction("env", `
     const settings = env.settings;
+const __SS = () => env.settings;
     let maxCtx = env.maxCtx, activeId = env.activeId, lastPromptTokens = env.lastPromptTokens;
     const AppState = { get: (k) => (k === "lastPromptTokens" ? lastPromptTokens : (k === "maxCtx" ? maxCtx : 0)), set: (k, v) => { if (k === "lastPromptTokens") lastPromptTokens = v; else if (k === "maxCtx") maxCtx = v; } };  // 接管: seam mock 桥接局部 let(maxCtx + lastPromptTokens; grab 的真函数读 AppState.get)
     let messages = env.messages, busy = env.busy, chunkedCompacting = env.chunkedCompacting;
@@ -209,7 +210,7 @@ const main = async () => {
 
   console.log("\n=== static locks (anti-drift) ===");
   check("PRECONDENSE_MAX = 2 present (hard default/fallback)", /const PRECONDENSE_MAX = 2;/.test(src));
-  check("precondenseCap() getter defined", /function precondenseCap\(\) \{ const v = \+settings\.precondenseMax; return v >= 1 \? v : PRECONDENSE_MAX; \}/.test(src));
+  check("precondenseCap() getter defined", /function precondenseCap\(\) \{ const v = \+__SS\(\)\.precondenseMax; return v >= 1 \? v : PRECONDENSE_MAX; \}/.test(src));
   // [dual-fallback 2026-12] the empty-summary finalize gate was rewritten from `>=`-stop to a
   // `<`-proceed branch (below the cap -> precondense; at/over the cap -> loopstop self-rescue
   // AND a local lossy trim so the compact button is never a silent no-op). Lock the NEW decision

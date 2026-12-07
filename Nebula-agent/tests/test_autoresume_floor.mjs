@@ -33,7 +33,7 @@ const srcText = __utilsSrc + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "u
 
 // --- static source locks ----------------------------------------------------------------------
 check("static lock: AUTO_RESUME_FLOOR constant is defined (value 12)", /const AUTO_RESUME_FLOOR\s*=\s*12/.test(srcText));
-check("static lock (BETA): runtime cap line stays the ORIGINAL >0 form -- anti-drift lives in SAVE clamp, not a runtime floor read", /settings\.autoresumeMax > 0 \? settings\.autoresumeMax : AUTO_RESUME_MAX/.test(srcText) && !/cap = settings\.autoresumeMax >= AUTO_RESUME_FLOOR/.test(srcText));
+check("static lock (BETA): runtime cap line stays the ORIGINAL >0 form -- anti-drift lives in SAVE clamp, not a runtime floor read", /__SS\(\)\.autoresumeMax > 0 \? __SS\(\)\.autoresumeMax : AUTO_RESUME_MAX/.test(srcText) && !/cap = settings\.autoresumeMax >= AUTO_RESUME_FLOOR/.test(srcText));
 check("static lock: the SAVE source clamps autoresumeMax against the floor (so a small input can't persist)", /Number\(\$\(\"s-autoresumeMax\"\)\.value\)[^)]*\|\| 24[^?]*>= AUTO_RESUME_FLOOR \? [^:]+: 24/.test(srcText));
 check("static lock: emptyRoundMax default budget (12) is NOT dragged into the floor guard", /emptyRoundMax: \(parseInt\(\$\(\"s-emptyRoundMax\"\)\.value,10\)>=0\?parseInt\(\$\(\"s-emptyRoundMax\"\)\.value,10\):12\)/.test(srcText));
 

@@ -21,8 +21,8 @@ i18n = read(I18N)
 
 h1 = "autoRulesMemory: true" in app
 # helper must branch: rules -> autoRulesMemory, else -> autoMemory
-h2 = ("store === \"rules\" ? (settings.autoRulesMemory !== false)" in app) and \
-     ": !!settings.autoMemory" in app
+h2 = ("store === \"rules\" ? (__SS().autoRulesMemory !== false)" in app) and \
+     ": !!__SS().autoMemory" in app
 # decision core must call the helper (NOT the flat pre-feature `if (settings.autoMemory)`)
 h3 = "if (autoWriteOn(store))" in app
 # i18n parity: the key appears in BOTH language dicts

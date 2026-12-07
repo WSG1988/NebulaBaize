@@ -75,7 +75,7 @@ appCode += `
 ;window.__api = {
   DEFAULTS, loadDrawer,
   applyDrawer: () => { const h = $("s-apply").onclick; return h ? h() : undefined; },
-  getSettings: () => settings, setSettings: (s) => { settings = Object.assign({}, settings, s); },
+  getSettings: () => settings, setSettings: (s) => { settings = Object.assign({}, settings, s); if (typeof AppState !== "undefined" && AppState.set) AppState.set("settings", settings); },
   autoWriteOn,
   setSessions: (s) => { sessions = s; }, setActiveId: (id) => { activeId = id; },
   setMcpTools: (n) => { mcpInfo.tools = n; },

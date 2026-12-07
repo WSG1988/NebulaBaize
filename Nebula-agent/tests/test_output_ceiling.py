@@ -65,7 +65,7 @@ class StaticWiringTest(unittest.TestCase):
         self.assertIn('maxCeiling: ""', read_text(WEB / 'app.js'))
 
     def test_send_writes_body_field(self):
-        self.assertIn('body.max_ceiling = +settings.maxCeiling', read_text(WEB / 'app.js'))
+        self.assertIn('body.max_ceiling = +__SS().maxCeiling', read_text(WEB / 'app.js'))
 
     def test_loaddrawer_reads_field(self):
         self.assertIn('s-ceiling").value = s.maxCeiling', read_text(WEB / 'app.js'))

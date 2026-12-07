@@ -457,12 +457,12 @@ for (const b of document.querySelectorAll(".st-tab")) b.onclick = () => showTab(
 // new settings modal can toggle it per tab. images/tools stay hidden by default; everything
 // else in DEFAULTS.sidebarTabs shows the sidebar. The class is added to <body>, CSS:662 does
 // the hiding (and hides #rh-left with it) -- mechanism unchanged, only the source of truth moved.
-function sidebarShowList() { const a = store.get("sidebar.tabs", null); return Array.isArray(a) ? a : (Array.isArray(settings.sidebarTabs) ? settings.sidebarTabs : []); }
+function sidebarShowList() { const a = store.get("sidebar.tabs", null); return Array.isArray(a) ? a : (Array.isArray(__SS().sidebarTabs) ? __SS().sidebarTabs : []); }
 function sidebarVisApply(t) {
   const show = sidebarShowList();
   document.body.classList.toggle("no-sidebar", !show.includes(t));
 }
-function sidebarVisSave() { store.set("sidebar.tabs", settings.sidebarTabs); }
+function sidebarVisSave() { store.set("sidebar.tabs", __SS().sidebarTabs); }
 function openSidebarSettings() {
   const modal = $("sidebar-modal"); if (!modal) return;
   renderSidebarSettings();
@@ -477,7 +477,7 @@ function renderSidebarSettings() {
     row.setAttribute("aria-checked", String(show.includes(row.dataset.sidevis)));
 }
 function setSidebarTabVisible(name, on) {
-  const arr = Array.isArray(settings.sidebarTabs) ? settings.sidebarTabs.slice() : [];
+  const arr = Array.isArray(__SS().sidebarTabs) ? __SS().sidebarTabs.slice() : [];
   const i = arr.indexOf(name);
   if (on && i < 0) arr.push(name);
   else if (!on && i >= 0) arr.splice(i, 1);
@@ -1489,7 +1489,7 @@ function paintBubble(bubble, m, streaming) {
     bubble.appendChild(wrap);
   }
   const spec = answerSpec(m);
-  const fold = !!settings.stepsFold && (m.tools || []).length > 0 && spec.length > 1;
+  const fold = !!__SS().stepsFold && (m.tools || []).length > 0 && spec.length > 1;
   const view = fold ? [{slot: "steps", group: spec.slice(0, spec.length - 1)}].concat(spec.slice(spec.length - 1)) : spec;
   let liveSlot = null;                       // the LAST thought can still be growing: it stays open while streaming
   for (let i = spec.length - 1; i >= 0; i--) if (spec[i].think != null) { liveSlot = spec[i].slot; break; }
@@ -1607,6 +1607,7 @@ const CN_THINK_RULE =
   "仅以下「标识符」允许保留英文：变量名、函数名、类名、API 或库名、命令与缩写；除此之外所有说明、推理、举例、反思维持用中文。最终回答也须保持简体中文。\n";
 // 近因版：作为系统消息数组末条（RAG 之后、历史之前），紧贴生成位置，避免被多轮历史稀释（方案 B）。
 let settings = {...DEFAULTS, ...store.get("sampling", {})};
+function __SS() { return (typeof AppState !== "undefined" && AppState.get && AppState.get("settings")) || settings; }  // seam 现取活访问器: 每次调用现读 seam 最新 settings 对象, AppState 缺失(harness 无 app_core)降级读顶层 let
 // sidebarTabs lives in its OWN key. Sampling saves write the WHOLE settings object to the shared
 // "sampling" key, so a stale in-memory snapshot (loaded once, never re-read) used to clobber a
 // freshly-restored show-list -> sidebar silently went all-hidden. Load it from its own key (authoritative).
@@ -3244,7 +3245,7 @@ function renderNextSteps(el, m) {
     if (hasRec)   html += group("rec", recs);
     if (hasRest)  html += group(hasRec ? "more" : "solo", rest);
     if (hasHold)  html += group("hold", hold);
-    if (hasAvoid && !settings.hideavoid) html += group("avoid", avoid);
+    if (hasAvoid && !__SS().hideavoid) html += group("avoid", avoid);
 
     html += sel.size
       ? `<span class="next-steps__acts">` +
@@ -3284,11 +3285,11 @@ function maybeAutoDrive(m, targetSession = null) {
   if (busy) return;                                  // a turn is already running (shouldn't happen here)
   if (autoDriveAbort) { autoDriveAbort = false; autoDriveDepth = 0; return; }
   if ((m.proposals || []).some((p) => !p.dismissed)) return;  // 2026-10-23: decision card this turn -> do not auto-drive (waiting for the human pick)
-  if (!settings.autosteps || !m || !m.steps || !m.steps.length) return;
+  if (!__SS().autosteps || !m || !m.steps || !m.steps.length) return;
   if (m.error || m.notice || m.limit) return;        // ambiguous / needs-approval / round-limit → stop
   // pick: recommended-only by default, else every suggestion — never auto-drive "不推荐" (risky) steps
   const picks = m.steps.map((s, i) => ({s, i}))
-    .filter(({s}) => !s.avoid && !s.hold && (!settings.autostepsRec || s.recommended))                              // 默认勾上=只推荐·取消勾=绿+橙都跑·红/蓝不跑
+    .filter(({s}) => !s.avoid && !s.hold && (!__SS().autostepsRec || s.recommended))                              // 默认勾上=只推荐·取消勾=绿+橙都跑·红/蓝不跑
     .map(({i}) => i);
   if (!picks.length) return;                          // nothing eligible (e.g. rec-only but no rec)
   if (autoDriveDepth >= AUTO_DRIVE_MAX) {             // chain cap reached: hand back to the human
@@ -3640,11 +3641,11 @@ function ilogRowHtml(e) {
 // looksLikeNarration migrated to app_calc.js (2026-12-07): pure leaf, TDZ pre-check green, byte-identical move.
 function maybeAutoResume(m, targetSession = null) {
   if (busy || !m) return false;
-  if (!settings.autoresume) return false;               // master switch off -> never auto-resume
+  if (!__SS().autoresume) return false;               // master switch off -> never auto-resume
   if (m.stopped || m.error) return false;
-  const cap = settings.autoresumeMax > 0 ? settings.autoresumeMax : AUTO_RESUME_MAX;   // A: drawer field wins; the const is only the unset fallback
-  const emptyCap = settings.emptyRoundMax >= 0 ? settings.emptyRoundMax : 12;
-  const contentionCap = settings.contentionMax >= 0 ? settings.contentionMax : 2;   // 2026-11 (item-3): contention budget is now its OWN drawer field, decoupled from emptyRoundMax            // B: pure-thinking empty rounds get their OWN budget (default 12)
+  const cap = __SS().autoresumeMax > 0 ? __SS().autoresumeMax : AUTO_RESUME_MAX;   // A: drawer field wins; the const is only the unset fallback
+  const emptyCap = __SS().emptyRoundMax >= 0 ? __SS().emptyRoundMax : 12;
+  const contentionCap = __SS().contentionMax >= 0 ? __SS().contentionMax : 2;   // 2026-11 (item-3): contention budget is now its OWN drawer field, decoupled from emptyRoundMax            // B: pure-thinking empty rounds get their OWN budget (default 12)
   const isEmptyLane = !!(m.notice && m.notice.code === "empty_round");
   // 2026-11 (方案A): SHARED-KV-pool contention IS now auto-resumable, but NOT via the default
   // immediate resend() -- that re-bricks the same wall (the backend already retried once). It is
@@ -3665,7 +3666,7 @@ function maybeAutoResume(m, targetSession = null) {
   // 2026-11 Plan A: the early-done lane runs on its OWN tiny anti-spin budget (default 2, NOT the main-chain
   // budget it once inherited = max(12,cap)=24 -- that inherited 24 is why every "looks done" answer got dragged
   // into a long auto-chain). It is now a drawer knob (s-earlyDoneCap); unset/garbage -> the EARLY_DONE_CAP const.
-  const earlyCap = settings.earlyDoneCap >= 0 ? settings.earlyDoneCap : EARLY_DONE_CAP;   // 0 = never early-resume. The main chain keeps its own AUTO_RESUME_MAX/FLOOR for genuine disconnects.
+  const earlyCap = __SS().earlyDoneCap >= 0 ? __SS().earlyDoneCap : EARLY_DONE_CAP;   // 0 = never early-resume. The main chain keeps its own AUTO_RESUME_MAX/FLOOR for genuine disconnects.
   // 2026-11 Plan A: a decision card this turn, or a blue 等你确认 chip, means the model IS waiting for the
   // human -- a leftover unchecked plan box is then expected, NOT a premature close. Mirror maybeAutoDrive's
   // existing proposal guard (line ~2988) so the two auto-runners agree on 'is this turn awaiting a reply'.
@@ -3780,7 +3781,7 @@ function nativeWindow() {
 // Why the panel says the threshold was reached but nothing happened (null = nothing
 // blocked: no threshold crossed, or nothing standing in the way). Pure display layer.
 function autoCompactBlockReason() {
-  if (!settings.autocompact) return null;
+  if (!__SS().autocompact) return null;
   if (pendingCompact || autoCompactRetryTimer) return null;              // already acting on it
   if (!((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) || !((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0)) return null;
   if (Math.max(((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0) || 0, engineRealTokensOf()) < (autoCompactThreshold() / 100) * ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0)) return null;   // neither this session nor the engine crossed: nothing to explain
@@ -3790,7 +3791,7 @@ function autoCompactBlockReason() {
   return null;
 }
 function autoCompactThreshold() {
-  if (settings.compactPct > 0) return settings.compactPct;
+  if (__SS().compactPct > 0) return __SS().compactPct;
   if (!((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0)) return 75;
   const effective = Math.min(((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0), nativeWindow());
   const trigger = effective * 0.75;
@@ -4018,16 +4019,16 @@ function renderInspector() {
   if (note) {
     const htmlBits = [pendingCompact ? esc(t("insp.compact.running"))
       : pendingResume ? esc(t("insp.compact.resumed")) + ' <button class="ins-undo-btn" data-action="resume-undo">' + esc(t("insp.compact.undo")) +'</button>'
-      : settings.autocompact && (([...messages].reverse().find((mm) => mm.role === "assistant") || {}).autoResume)
+      : __SS().autocompact && (([...messages].reverse().find((mm) => mm.role === "assistant") || {}).autoResume)
         ? esc(t("insp.compact.resumed"))
-      : settings.autocompact ? escNum(esc(t("insp.compact.auto", {p: autoCompactThreshold()})))
+      : __SS().autocompact ? escNum(esc(t("insp.compact.auto", {p: autoCompactThreshold()})))
       : esc(t("insp.compact.autooff"))];
-    const blockReason = settings.autocompact && !pendingCompact && !pendingResume ? autoCompactBlockReason() : null;
+    const blockReason = __SS().autocompact && !pendingCompact && !pendingResume ? autoCompactBlockReason() : null;
     if (blockReason) htmlBits.push(esc(blockReason));
     if (compactCount) htmlBits.push(esc(t("insp.compact.count", {n: compactCount})));
     const html = htmlBits.join(" · ");
     if (note.dataset._h !== html) { note.innerHTML = html; note.dataset._h = html; }
-    note.dataset.state = pendingCompact ? "busy" : settings.autocompact ? "on" : "off";
+    note.dataset.state = pendingCompact ? "busy" : __SS().autocompact ? "on" : "off";
   }
   // --- plan: the CURRENT turn's checklist only ---
   // While a turn streams the list is read live out of the answer text, so the bar moves as the model ticks
@@ -4176,7 +4177,7 @@ let precondenseDepth = 0;
 // skips so the same bars are never frozen twice. Survives the send() between fold and hook.
 let sparkFrozenThisEpisode = false;
 const PRECONDENSE_MAX = 2;   // default re-entry cap; settings.precondenseMax (drawer slider) overrides it
-function precondenseCap() { const v = +settings.precondenseMax; return v >= 1 ? v : PRECONDENSE_MAX; }
+function precondenseCap() { const v = +__SS().precondenseMax; return v >= 1 ? v : PRECONDENSE_MAX; }
 
 // B (2026-11): calibrate the per-request injection overhead (system prompt + tool schemas +
 // memory/recall) from REAL usage instead of a flat 10% guess. Near a full window the prompt is
@@ -4241,7 +4242,7 @@ const COMPACT_SYS = "你是对话压缩器。把给定的对话历史合并为�
 // of the window the kept-verbatim tail may occupy (default 25 = the historical flat value).
 // Exposed as a function so tests can assert the slider actually moves it.
 function computeTailBudgetChars() {
-  const pct = +settings.compactTarget || 25;
+  const pct = +__SS().compactTarget || 25;
   return (((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) && ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) > 0) ? ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) * 3 * (pct / 100) : 1e9;
 }
 
@@ -4269,7 +4270,7 @@ const COMPACT_SUMMARY_BUDGET_MAX = 16384;
 // 将来要调系数或接到抽尉 UI 只改这一处即全局生效（单一来源）。
 const TOKEN_CHARS_PER_TOKEN = 2;  // 可调上限（仍远小于 131072/262144 窗口）
 function compactSummaryMaxTokens() {
-  const v = +settings.compactSummaryBudget;
+  const v = +__SS().compactSummaryBudget;
   let cap = (Number.isFinite(v) && v >= COMPACT_SUMMARY_BUDGET_MIN && v <= COMPACT_SUMMARY_BUDGET_MAX) ? v : COMPACT_SUMMARY_BUDGET_DEF;
   // 摘要随 1% 联动（方案① 2026-12）：「压缩保留·近期原文占比」(compactTarget) 越低，摘要也应收得越紧，
   // 否则 pct=1 时 tail 压到极小、摘要却仍固定 8192 tok 独吞大头（用户报「压到 1% 仍 50K」的真因之一）。
@@ -4538,7 +4539,7 @@ function taskResumeSnapshot() {
   return null;
 }
 function maybeAutoCompact() {
-  if (busy || !settings.autocompact) return;
+  if (busy || !__SS().autocompact) return;
   // Cooldown guards against BACK-TO-BACK compaction (cache thrash), not against a
   // threshold that is crossed and never acted on: when we are past the threshold NOW
   // and only the cooldown is in the way, schedule one re-check for when it expires --
@@ -4555,14 +4556,14 @@ function maybeAutoCompact() {
     return;
   }
   if (!((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) || !((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0)) return;
-  if (messages.length <= 6 && !(pastThreshold && (settings.compactPct > 0 || ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0) >= ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) * 0.95))) return;      // tiny chats stay whole -- unless the window is genuinely full
+  if (messages.length <= 6 && !(pastThreshold && (__SS().compactPct > 0 || ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0) >= ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) * 0.95))) return;      // tiny chats stay whole -- unless the window is genuinely full
   // rule 1: window rule (unchanged) - fires at threshold% of the physical window
   let fire = triggerTok >= (autoCompactThreshold() / 100) * ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0);
   // rule 2: speed rule - measured decode speed fell below 85% of the low-occupancy
   // baseline while we are past half the window. Whichever rule fires first wins.
-  if (!fire && !settings.compactPct && speedBaseline != null && ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0) >= ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) * 0.5) {
+  if (!fire && !__SS().compactPct && speedBaseline != null && ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0) >= ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) * 0.5) {
     const st = lastTurnSpeed();
-    const drop = +settings.speedDropPct || 50;   // slider: how far below baseline = fire (default 50%)
+    const drop = +__SS().speedDropPct || 50;   // slider: how far below baseline = fire (default 50%)
     if (st && st.tokS < speedBaseline * (1 - drop / 100)) fire = true;
   }
   if (fire) {
@@ -4574,7 +4575,7 @@ function maybeAutoCompact() {
 // Writes a markdown note via the filesystem server, then ingests it. Best-effort: failures are toasts, not errors.
 async function maybeAutoLearn(m) {
   const s = activeSession();
-  if (!s || !s.workspace || !settings.autolearn || !mcpInfo.tools) return;
+  if (!s || !s.workspace || !__SS().autolearn || !mcpInfo.tools) return;
   if (!((m.text && m.text.length > 40) || (m.tools && m.tools.length))) return;   // skip chit-chat
   const u = messages[messages.length - 2];
   try {
@@ -5174,8 +5175,8 @@ async function unlockPrivate(pass) {
 let _wsSysCache = { key: null, out: "" };
 function workspaceSystem(ws) {
   const grp = currentGroup;
-  const autoM = settings.autoMemory;
-  const dlang = settings.designLang || "auto";
+  const autoM = __SS().autoMemory;
+  const dlang = __SS().designLang || "auto";
   const gate = privateGateClosed();
   const win = memTierWin();
   const key = [ws, grp, autoM, dlang, gate, win,
@@ -5196,7 +5197,7 @@ function _computeWorkspaceSystem(ws) {
   // H2: autonomous memory maintenance. The agent may discover durable, cross-task memory during a
   // task and proposes (never writes) it via fenced blocks. When auto-memory is ON there is no human
   // gate, so the brief is stricter; when OFF the proposals stage as drafts for approval.
-  const memOn = settings.autoMemory;
+  const memOn = __SS().autoMemory;
   const memBlock = (block, grounded, auto) => {
     let what;
     if (block === "propose-rules") what = "可跨任务复用、且本次已经**实际验证过**的稳定操作约定（文件/目录布局、构建部署命令、编码命名铁律、权限审批模型、已知易错点）";
@@ -5249,7 +5250,7 @@ function _computeWorkspaceSystem(ws) {
       (memUsage && typeof memUsage === "object") ? memUsage : {}, LAZY_MEM_THRESHOLD, memTierWin(), true);
   }
   // Design-doc language: keep filename + body language consistent with the chosen policy.
-  const _dl = settings.designLang || "auto";
+  const _dl = __SS().designLang || "auto";
   if (_dl === "zh") {
     txt += "\n\n【设计文档语言】当用户请求你输出设计/任务文档（`design` 代码块）时，必须用简体中文撰写，包括作为文件名的标题。";
   } else if (_dl === "en") {
@@ -5268,7 +5269,7 @@ const CTX_REF_BUDGET_MAX = 16000;    // 可调上限（再高也只是只读参�
 // 生效预算：settings.ctxRefBudget 落在 [MIN,MAX] 则用它，否则回落出厂默认。function 声明 hoisted，
 // 且仅在发请求时（settings 早已初始化）被 ctxRefSummaryText 调用，无 TDZ 风险。
 function ctxRefBudgetChars() {
-  const v = +settings.ctxRefBudget;
+  const v = +__SS().ctxRefBudget;
   return (Number.isFinite(v) && v >= CTX_REF_BUDGET_MIN && v <= CTX_REF_BUDGET_MAX) ? v : CTX_REF_BUDGET_CHARS;
 }
 function ctxRefSummaryText(s) {
@@ -5335,9 +5336,9 @@ function apiMessages(targetSession = null, opts = {}) {
   const out = [];
   // F1: always-on base prompt (also enforces Chinese output) — present even with no workspace.
   // 强制中文思考·首因位置：规则放在 BASE_SYSTEM 之前，强化注意力锚定（方案 A）。
-  out.push({role: "system", content: (settings.cnThink ? CN_THINK_RULE : "") + BASE_SYSTEM});
+  out.push({role: "system", content: (__SS().cnThink ? CN_THINK_RULE : "") + BASE_SYSTEM});
   // F2: persistent persona (per-session wins; falls back to the global default in settings).
-  const persona = ((_sess || {}).persona || settings.persona || "").trim();
+  const persona = ((_sess || {}).persona || __SS().persona || "").trim();
   if (persona) out.push({role: "system", content: "【人设与长期偏好】\n" + persona});
   // Workspace conventions.
   const ws = (_sess || {}).workspace;
@@ -5720,8 +5721,8 @@ let pendingDrafts = { knowledge: [], experience: [] };   // rules keeps its own 
 // Plan-A: per-store auto-write gate. RULES uses its own default-ON switch
 // (autoRulesMemory); knowledge/experience stay behind the master autoMemory toggle.
 function autoWriteOn(store) {
-  return store === "rules" ? (settings.autoRulesMemory !== false)
-                            : !!settings.autoMemory;
+  return store === "rules" ? (__SS().autoRulesMemory !== false)
+                            : !!__SS().autoMemory;
 }
 async function maybeProposeMemory(m) {
   try {
@@ -5766,7 +5767,7 @@ async function maybeProposeMemory(m) {
           // model-driven semantic merge (rules stay lossless-only — never rewritten).
           if (merged.length >= SOFT_BUDGET[store]) {
             const r = await compactMemoryStore(store, "workspace", base, currentGroup,
-                                               {llm: settings.memCompactLLM ? _llmCompactFn : null});
+                                               {llm: __SS().memCompactLLM ? _llmCompactFn : null});
             if (r.changed) {
               if (store === "rules") renderRulesBanner();
               toast("info", t("mem.auto.compacted"),
@@ -5783,7 +5784,7 @@ async function maybeProposeMemory(m) {
       // under maxLines, merge the fresh entries straight in as usual; only when compaction
       // cannot reclaim room do we fall back to the draft/review path below.
       const comp = await compactMemoryStore(store, "workspace", base, currentGroup,
-                                           {llm: settings.memCompactLLM ? _llmCompactFn : null});
+                                           {llm: __SS().memCompactLLM ? _llmCompactFn : null});
       if (comp.changed) {
         const after = (await fsRead(storePath(store, "workspace", base, currentGroup)) || "")
           .split("\n").map((l) => l.trim()).filter(Boolean).length;
@@ -6296,7 +6297,7 @@ function extractDesign(text) {
 // Heuristic: if a meaningful share of characters are CJK, treat the text as Chinese.
 // Resolve the effective document language: explicit zh/en wins; auto follows the conversation.
 function designLangOf() {
-  const dl = settings.designLang || "auto";
+  const dl = __SS().designLang || "auto";
   if (dl === "zh") return "zh";
   if (dl === "en") return "en";
   const joined = messages.filter((m) => m.role === "user").map((m) => userText(m)).join("\n");
@@ -6316,7 +6317,7 @@ async function maybeProposeDesign(m) {
   // Auto-save (default on): write straight to <ws>/.design/ and the banner becomes a receipt.
   // The manual "Save design doc / Discard" buttons double as undo, so nothing is lost; a failed
   // write (or the switch off) falls back to the old approve-first banner.
-  if (settings.designAuto !== false) {
+  if (__SS().designAuto !== false) {
     try {
       await fsWrite(`${base}/.design/${pendingDesign.file}`, d.body + "\n");
       toast("ok", t("design.toast.autosaved"), `${base}/.design/${pendingDesign.file}`, 5000);
@@ -6631,7 +6632,7 @@ async function renderPrivateCard() {
   const clearBtn = $("mem-private-clear");
   const path = `${GLOBAL_ROOT}/private.md`;
   const txt = await fsRead(path);
-  const gateOn = !!String(settings.privateGateSha || "");
+  const gateOn = !!String(__SS().privateGateSha || "");
   // gate status line
   if (gate) gate.textContent = gateOn
     ? t("mem.private.gate_on") + (privateUnlocked ? " \u00b7 " + t("mem.private.gate_unlocked") : "")
@@ -7409,8 +7410,8 @@ function parkFoldLedger(folds) {
 const DEDUP_BAR_BYTES_DEF = 384;   // mirrors CREMATOR barBytes: bodies at/over this are fold candidates
 const DEDUP_BAR_MIN = 64;
 const DEDUP_BAR_MAX = 8192;
-function dedupeBarBytes() { const v = Math.round(+settings.dedupeBar); return v >= 1 ? v : DEDUP_BAR_BYTES_DEF; }
-function dedupeEnabled() { return settings.dedupeOn !== false; }   // default ON (undefined => true)
+function dedupeBarBytes() { const v = Math.round(+__SS().dedupeBar); return v >= 1 ? v : DEDUP_BAR_BYTES_DEF; }
+function dedupeEnabled() { return __SS().dedupeOn !== false; }   // default ON (undefined => true)
 function dedupeIdenticalToolResults(out, sink) {
   if (!dedupeEnabled()) return out;
   if (!Array.isArray(out) || out.length < 2) return out;
@@ -7536,11 +7537,11 @@ function sealFruitlessSearches(out, sink) {
 const STALE_BAR_BYTES_DEF = 1024;   // only fold already-consumed tool bodies at/over this many bytes
 const STALE_BAR_MIN = 256;
 const STALE_BAR_MAX = 8192;
-function staleBarBytes() { const v = Math.round(+settings.staleBar); return (v >= STALE_BAR_MIN && v <= STALE_BAR_MAX) ? v : STALE_BAR_BYTES_DEF; }
+function staleBarBytes() { const v = Math.round(+__SS().staleBar); return (v >= STALE_BAR_MIN && v <= STALE_BAR_MAX) ? v : STALE_BAR_BYTES_DEF; }
 const FRESH_ROUNDS_DEF = 3;   // keep the most-recent N assistant turns' tool results verbatim (active working set)
 const FRESH_ROUNDS_MIN = 1;
 const FRESH_ROUNDS_MAX = 6;
-function freshRoundsN() { const v = Math.round(+settings.freshRounds); return (v >= FRESH_ROUNDS_MIN && v <= FRESH_ROUNDS_MAX) ? v : FRESH_ROUNDS_DEF; }
+function freshRoundsN() { const v = Math.round(+__SS().freshRounds); return (v >= FRESH_ROUNDS_MIN && v <= FRESH_ROUNDS_MAX) ? v : FRESH_ROUNDS_DEF; }
 function foldStaleToolResults(out, sink) {
   if (!dedupeEnabled()) return out;                 // shared switch: off -> history fully untouched
   if (!Array.isArray(out) || out.length < 3) return out;
@@ -8633,7 +8634,7 @@ function requestModel() {                                   // what the request 
 // PER-TASK first: the active task's own level wins, so switching tasks switches thinking with it.
 // Then the global sampling default, then "high" (what an untouched install always did).
 function sessionThink(s) {
-  return normThink((s && s.thinking) || settings.thinking) || "high";
+  return normThink((s && s.thinking) || __SS().thinking) || "high";
 }
 // What to send upstream -> a level string, or null (= follow the model; omit the key entirely).
 function modelThinking() {
@@ -9201,7 +9202,7 @@ function renderSeedNote() {
   txt.textContent = t(lastSeedPinned ? "drawer.seed.last.pinned" : "drawer.seed.last", {n: lastSeedUsed});
   // "Pin" only means something while the field is empty: once the user has typed a seed there is
   // nothing to lock, and offering it again would look like the button did nothing.
-  if (lock) lock.hidden = lastSeedPinned || String(settings.seed) === String(lastSeedUsed);
+  if (lock) lock.hidden = lastSeedPinned || String(__SS().seed) === String(lastSeedUsed);
 }
 
 // Stream a fresh assistant reply for the LAST message in `messages` (which must already be a
@@ -9433,7 +9434,7 @@ function markBugVerified(ts) {
 // idle driver: opt-in, at most ONE fix per idle, take the OLDEST open bug, mark fixing at once
 // (so it can't be re-picked / feed back into itself).
 function autofixTick() {
-  if (!settings.autofix) return;
+  if (!__SS().autofix) return;
   if (busy) return;                                 // another task already owns the idle slot
   const open = bugBoxEntries().filter((x) => !x.status || x.status === "open").sort((a, b) => a.ts - b.ts);
   if (!open.length) return;
@@ -9481,7 +9482,7 @@ window.__strataDebug = {
 // says it fixed it") -- an unverified fix stays in fixing so no false auto-eject.
 let pendingFixTs = null;            // one-shot: set by pushBugFix, consumed by streamAssistant
 function maybeAutoVerifyFix(m) {
-  if (settings.autoVerifyFix === false) return;     // master switch off -> stay in fixing, await human
+  if (__SS().autoVerifyFix === false) return;     // master switch off -> stay in fixing, await human
   const ts = m && m._fixBugTs; if (!ts) return;     // this turn was not a bug-fix push -> nothing to verify
   let green = false;
   for (const t of (m.tools || [])) {                // reuse the SAME classifier the inspector uses
@@ -9521,7 +9522,7 @@ async function streamAssistant(targetSession = null) {
   // F3: on-demand knowledge recall — only when enabled, the query looks substantive, and the KB has hits.
   lastRag = "";
   const uq = recallQuery();
-  if (settings.recall && mcpInfo.tools && uq && uq.length >= 4 && !uq.startsWith("/")) {
+  if (__SS().recall && mcpInfo.tools && uq && uq.length >= 4 && !uq.startsWith("/")) {
     try { const hit = await recallKnowledge(uq); if (hit) lastRag = hit; } catch (e) { /* non-fatal */ }
   }
 
@@ -9530,14 +9531,14 @@ async function streamAssistant(targetSession = null) {
   if (_te) {
     body.reasoning_effort = _te;             // explicit level (off/low/medium/high)
     // 思考预算：显式数值框(settings.thinkBudget)优先，否则跟随档位(thinkingBudget)。
-    const _tb = (settings.thinkBudget && +settings.thinkBudget > 0) ? +settings.thinkBudget : thinkingBudget(_te);
+    const _tb = (__SS().thinkBudget && +__SS().thinkBudget > 0) ? +__SS().thinkBudget : thinkingBudget(_te);
     if (_tb) body.reasoning_budget_tokens = _tb;
   }
   // 方案A增强：正文保底额度随请求发出(后端 compute_output_cap 据此给正文留独立预算)。
-  if (settings.answerFloor && +settings.answerFloor > 0) body.answer_floor_tokens = +settings.answerFloor;
+  if (__SS().answerFloor && +__SS().answerFloor > 0) body.answer_floor_tokens = +__SS().answerFloor;
   // auto (跟随模型): omit BOTH -> the engine's own default (currently xhigh, uncapped)
-  if (settings.temperature > 0) {
-    Object.assign(body, {temperature: +settings.temperature, top_p: +settings.top_p, top_k: +settings.top_k});
+  if (__SS().temperature > 0) {
+    Object.assign(body, {temperature: +__SS().temperature, top_p: +__SS().top_p, top_k: +__SS().top_k});
   } else {
     body.temperature = 0;
   }
@@ -9549,19 +9550,19 @@ async function streamAssistant(targetSession = null) {
   // number this turn shows in its footer is exactly the number to type back to replay it.
   // Cost: none. The engine's prefix cache is keyed by prompt ids; sampling keys only ride the GEN
   // line (server.py: `sampling_keys`), so a fresh seed per turn does not lose prompt reuse.
-  const seedPinned = !!settings.seed;
-  const turnSeed = seedPinned ? +settings.seed : pickSeed();
+  const seedPinned = !!__SS().seed;
+  const turnSeed = seedPinned ? +__SS().seed : pickSeed();
   body.seed = turnSeed;
   m.seed = turnSeed;                    // footer chip + saved session (m.stats.seed)
   m.seedPinned = seedPinned;
   noteSeedUsed(turnSeed, seedPinned);   // the drawer's "this turn" line updates at send, not at the end
-  if (settings.max) body.max_tokens = +settings.max;
-  if (settings.maxCeiling) body.max_ceiling = +settings.maxCeiling;
-  if (projectionLoaded()) body.experimental_speed_projection = !!settings.esp;
+  if (__SS().max) body.max_tokens = +__SS().max;
+  if (__SS().maxCeiling) body.max_ceiling = +__SS().maxCeiling;
+  if (projectionLoaded()) body.experimental_speed_projection = !!__SS().esp;
   // per-model capability (symmetric to the vision gate): the user's "tools" checkbox on this
   // model decides whether the server may run MCP tools for it. Absent entry/flag => allow,
   // which keeps every pre-existing model's behaviour unchanged (tools !== false, like vision).
-  if (settings.mcp !== false && mcpInfo.tools > 0 && modelAllowsTools()) body.strata_mcp = true;
+  if (__SS().mcp !== false && mcpInfo.tools > 0 && modelAllowsTools()) body.strata_mcp = true;
   body.stop_id = stopId;                       // lets the gateway cancel this exact stream on Stop
   body.strata_session = (targetSession || activeSession() || {}).id || activeId;   // per-conversation context tracking: keeps the gateway's
                                                // proactive guard from leaking a previous task's occupancy
@@ -9793,7 +9794,7 @@ async function streamAssistant(targetSession = null) {
   if (m.stats) recordSpeedBaseline(m.stats);  // low-occupancy turns calibrate the speed rule
   const extras = [];
   if (m.stopped) extras.push(t("stat.stopped"));
-  if (projectionLoaded()) extras.push(settings.esp ? t("chat.proj.on") : t("chat.proj.off"));
+  if (projectionLoaded()) extras.push(__SS().esp ? t("chat.proj.on") : t("chat.proj.off"));
   if (extras.length) m.meta = extras.join(" · ");
   for (const t of m.tools || []) if (t.state === "writing" || t.state === "running") { t.state = "skipped"; t.ms = null; }
   const ran = (m.tools || []).filter((t) => t.state === "done" || t.state === "error").length;
@@ -9904,7 +9905,7 @@ async function streamAssistant(targetSession = null) {
     const dropped = withoutPair.slice(0, withoutPair.length - tail.length);
     let archivePointer = "";
     let whitelistKeep = "";
-    if (settings.archiveOn && dropped.length && activeSession()) {
+    if (__SS().archiveOn && dropped.length && activeSession()) {
       const abase = (activeSession().workspace || "").replace(/\/$/, "");
       const aid = "ar_" + Math.random().toString(36).slice(2, 14);
       const blob = dropped.map((d) => `${d.role}: ${(typeof d.content === "string" ? d.content : JSON.stringify(d.content))}`).join("\n\n");
@@ -9938,7 +9939,7 @@ async function streamAssistant(targetSession = null) {
           `${origLen} → ${messages.length} ${t("insp.compact.msgs")}`, auto ? 8000 : undefined);
     if (resumeSnapshot) {                             // auto-resume: the compact turn interrupted an unfinished task (auto or manual, approved 2026-10)
       const snap = resumeSnapshot; resumeSnapshot = null;   // one-shot: never resume twice
-      if (settings.compactResume === false) {         // drawer switch off -> no auto-resume here: the turn ends naturally,
+      if (__SS().compactResume === false) {         // drawer switch off -> no auto-resume here: the turn ends naturally,
         resumeSnapshot = snap;                        // and the task waits for the human to press Continue (continueTask
         toast("info", t("toast.compactresume.pause"), t("toast.compactresume.pausemsg"), 9000);   // re-arms the compact+resume)
         return;
@@ -11096,7 +11097,7 @@ function projectionLoaded() {
 // 避免主人把过长文本塞进默认人设而不知不觉稀释上下文。
 function personaWarnThreshold() {
   var el = $("s-pwarn");
-  var v = (el && el.value != null && el.value !== "") ? +el.value : +settings.personaTokenWarn;
+  var v = (el && el.value != null && el.value !== "") ? +el.value : +__SS().personaTokenWarn;
   return v >= 1 ? v : 600;
 }
 function renderPersonaCount() {
@@ -11128,7 +11129,7 @@ async function personaRestoreDefault() {
   renderPersonaCount();
 }
 // 预设：settings.personaPresets = [{name, text}]，存于 sampling 对象（与其它采样设置同生命周期）。
-function personaPresets() { return (settings.personaPresets && Array.isArray(settings.personaPresets)) ? settings.personaPresets : []; }
+function personaPresets() { return (__SS().personaPresets && Array.isArray(__SS().personaPresets)) ? __SS().personaPresets : []; }
 function renderPersonaPresets() {
   const sel = $("persona-preset"); const wrap = $("persona-presets");
   if (!sel || !wrap) return;
@@ -11177,14 +11178,14 @@ function outputs() {
   for (const id of ["s-topp", "s-topk"]) $(id).disabled = tempV === 0;
   const cp = +$("s-compactpct").value;
   $("o-compactpct").textContent = cp === 0 ? t("drawer.compactpct.auto") : cp + "%";
-  $("s-compactpct").disabled = !settings.autocompact;
+  $("s-compactpct").disabled = !__SS().autocompact;
   const sd = +$("s-speeddrop").value;
   $("o-targetpct").textContent = (+(+$("s-targetpct").value) || 25) + "%";
   $("o-precondmax").textContent = (+(+$("s-precondmax").value) || 2);
   $("o-sparkfreeze").textContent = (+$("s-sparkfreeze").value >= 0 ? +$("s-sparkfreeze").value : 10);
   $("o-sparkmax").textContent = (+$("s-sparkmax").value >= 1 ? +$("s-sparkmax").value : 24);
   $("o-speeddrop").textContent = sd + "%";
-  $("s-speeddrop").disabled = !settings.autocompact || settings.compactPct > 0;
+  $("s-speeddrop").disabled = !__SS().autocompact || __SS().compactPct > 0;
   var mcV = +$("s-memchunk").value;
   $("o-memchunk").textContent = mcV > 0 ? (mcV + " tok") : "auto";
   var mrV = +$("s-memreserve").value;
@@ -11371,7 +11372,7 @@ $("s-apply").onclick = async () => {
   const _tm = normThink(sel && sel.dataset.v) || "high";
   const _ts = activeSession();
   if (_ts) { _ts.thinking = _tm; saveSessions(); renderSessions(); }
-  const _oldArchiveOn = settings.archiveOn;   // plan-B+: the value BEFORE this save
+  const _oldArchiveOn = __SS().archiveOn;   // plan-B+: the value BEFORE this save
   settings = {thinking: _tm, temperature: +$("s-temp").value, top_p: +$("s-topp").value,
               top_k: +$("s-topk").value, max: $("s-max").value.trim(), maxCeiling: $("s-ceiling").value.trim(), seed: $("s-seed").value.trim(),
               thinkBudget: $("s-thinkbudget").value.trim(), answerFloor: $("s-answerfloor").value.trim(),
@@ -11442,7 +11443,7 @@ $("s-apply").onclick = async () => {
     return;
   }
   toast("success", t("toast.sampling.saved.title"),
-        settings.temperature === 0 ? t("toast.sampling.greedy.msg") : "");
+        __SS().temperature === 0 ? t("toast.sampling.greedy.msg") : "");
 };
 $("sampling-btn").onclick = () => openDrawer(true);
 $("drawer-close").onclick = () => openDrawer(false);
@@ -13449,8 +13450,8 @@ function memCardCollapsed(card){
   const key = memCardKey(card);
   if (Object.prototype.hasOwnProperty.call(memCollapsed, key)) return !!memCollapsed[key];
   // [调试页折叠可配置 2026-11-23] a debug card honours the 调试页卡片默认折叠 setting (settings.debugFold, default true=collapsed); a memory card always defaults to expanded. An explicit user toggle (memCollapsed key) already short-circuited above and wins over both.
-  if (card.dataset.db) return settings.debugFold !== false;   // debug default collapsed (setting)
-  return settings.memFold === true;   // memory default expanded, unless the 记忆页卡片默认折叠 setting is on
+  if (card.dataset.db) return __SS().debugFold !== false;   // debug default collapsed (setting)
+  return __SS().memFold === true;   // memory default expanded, unless the 记忆页卡片默认折叠 setting is on
 }
 function memCollapseSet(key, collapsed){
   memCollapsed[key] = collapsed;

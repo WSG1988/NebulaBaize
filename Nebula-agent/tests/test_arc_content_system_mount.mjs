@@ -56,7 +56,7 @@ check("A2 reverted text-only answerSpec source is GONE (differential)",
   spec && !/const\s+text\s*=\s*m\.text\s*\|\|\s*""/.test(spec));
 
 // ---- B: the pointer gate must NOT require workspace as a hard condition
-const gate = slice("if (settings.archiveOn && dropped.length && activeSession()) {",
+const gate = slice("if (__SS().archiveOn && dropped.length && activeSession()) {",
   "\n      const aid =");
 check("B1 pointer gate drops the workspace hard-condition", gate !== null);
 check("B2 abase falls back to an empty base (FS_ROOT root) via || \"\"",
