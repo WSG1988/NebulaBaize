@@ -8,7 +8,8 @@
 按下方命令即可重建。旧 bundle（E/F 盘各保留最新 14 份）亦含这些 tag，clone 旧 bundle 同样可恢复。
 
 ## 当前回滚点（速览 · 以本节为准）
-> 当前最新回滚点 = `v-baseline-2026-12-07-f`（commit `11b57299b8c4184c04efdba22198b5a4aa7bd5b1` = `11b5729`，把**已 push 的最终权威 HEAD 命名作回滚点**（本轮固化文档+工具成果，非拆新叶子）：① `docs/app-module-split-plan.md/.en.md` 中英双版追加「阶段性收尾」节——实测 app.js 501 个 ≥5 行顶层函数 ext=0=0 / ext=1=0 / ext≥2=501，坐实所有零模块级共享态耦合纯叶子已采尽（已摘入 app_calc/app_data/app_core/app_utils），app.js 剩余全是引用≥2 顶层声明的高耦合视图/流式/状态函数（C 档硬骨头），C 档转入可选深拆期、本轮不拆新叶子；② 把一次性 AST 候选扫描固化成可复用只读工具 `tools/scan_app_leaves.py`（日后深拆一键重扫 ext 三档）。验证：doc `numstat(8/0) == --ignore-cr-at-eol` 零行尾污染；`tools/scan_app_leaves.py` 已 py_compile + 真跑坐实 ext=0=0。本轮未拆新叶子、未跑 run_tests 全套（如实标注）。tag f 已单推 origin（ls-remote 实测 `8e10c1f`，deref→11b5729）。）  
+> 当前最新回滚点 = `v-baseline-2026-12-07-g`（commit `f246216765849aa6a1e2ee50b8032c3636993ab8` = `f246216`，AppState 收态第一步试点：settings 渐进登记双写；全套回归 ALL GREEN、L15 门禁全绿、已 push origin/main 快进 1e28f4b..f246216）
+> 当前最新回滚点（上一） = `v-baseline-2026-12-07-f`（commit `11b57299b8c4184c04efdba22198b5a4aa7bd5b1` = `11b5729`，把**已 push 的最终权威 HEAD 命名作回滚点**（本轮固化文档+工具成果，非拆新叶子）：① `docs/app-module-split-plan.md/.en.md` 中英双版追加「阶段性收尾」节——实测 app.js 501 个 ≥5 行顶层函数 ext=0=0 / ext=1=0 / ext≥2=501，坐实所有零模块级共享态耦合纯叶子已采尽（已摘入 app_calc/app_data/app_core/app_utils），app.js 剩余全是引用≥2 顶层声明的高耦合视图/流式/状态函数（C 档硬骨头），C 档转入可选深拆期、本轮不拆新叶子；② 把一次性 AST 候选扫描固化成可复用只读工具 `tools/scan_app_leaves.py`（日后深拆一键重扫 ext 三档）。验证：doc `numstat(8/0) == --ignore-cr-at-eol` 零行尾污染；`tools/scan_app_leaves.py` 已 py_compile + 真跑坐实 ext=0=0。本轮未拆新叶子、未跑 run_tests 全套（如实标注）。tag f 已单推 origin（ls-remote 实测 `8e10c1f`，deref→11b5729）。）  
 > 当前最新回滚点（上一） = `v-baseline-2026-12-07-e`（commit `c1b3e884ae00d7f9cbf9061aa097ee403482dc21` = `c1b3e88`，把**已 push 的最终权威功能 HEAD 命名作回滚点**（仿 -a/-b 那种指向功能 commit 的模式，区别于 -c/-d 的「账本登记 commit 本身命名作回滚点」）：本轮固化三项已落地改动——① 压缩摘要预算随「压缩保留·近期原文占比」联动（commit 2ab287e）② 惜字炉省墨层加「新鲜度保留轮数」freshRounds（commit 8d97884）③ 压缩保留·近期原文占比出厂默认 5%→3%（commit c1b3e88 即本 tag 所指）；全套 `run_tests --quick` ALL GREEN（含新增门禁 test_compact_link_fold 13/13、test_fresh_rounds 14/14 及两个 decoy 反向差分）；未跑 --full/post-green（如实标注）。tag e 已单推 origin（deref→c1b3e88）。本轮账本补登 chore commit 在 c1b3e88 之上另立、未单独 tag。）  
 > 当前最新回滚点（上一） = `v-baseline-2026-12-07-d`（commit `4813b017bfe688b7ab2474984a1348cce7a56bc7` = `4813b01`，登记账本 commit 本身命名作回滚点（仿 -b/-c 惯例）：本条 Batch-3A 工作线最终权威 HEAD——tag d 指向账本补登 commit 4813b01，其祖先链含两笔独立 chore（RULES.md 3 条别线已生效未 commit 的有效记忆落账 / models.json 别线运行态漂移 selected 切换 + iq3-s 条目重排落账）+ 文档回填 9f7eec1 + Batch-3A 代码 commit 160c327（8 纯叶子 + MD_EXT 三常量迁 app_utils.js）；全套 run_tests --full 含 post-green 真 checkout 回退复验 VERDICT: TAG IS A WORKING ROLLBACK POINT (ALL GREEN)；tag d 已单推 origin、origin/main 同步 0/0、E/F 双盘 bundle 已固化最终 HEAD 31636b7）。  
 > 当前最新回滚点（上一） = `v-baseline-2026-12-06-e`（commit `f0aa379491b9889afe114c8e0ccca2a9df0ab371` = `f0aa379`，固化工具运行实时展开开关 s-toolrunopen（默认关，onTool call/progress 展开受 settings.toolRunOpen 门控）+ 折叠态工具头部参数 chip（timeout/cwd 白名单 i18n）+ 反向差分门禁 test_toolrun_open.mjs / test_toolarg_chips.mjs；远端 main 已同步、E/F 双盘 bundle 已固化本 commit）。  
@@ -2544,4 +2545,27 @@ git tag -a v-baseline-2026-12-07-d 4813b017bfe688b7ab2474984a1348cce7a56bc7 -F <
 **重建命令**（如需精确复原）：
 ```
 git tag -a v-baseline-2026-12-07-f 11b57299b8c4184c04efdba22198b5a4aa7bd5b1 -F <msg-file>
+```
+
+## 2026-12-07 系列（续）：当前最新回滚点升级 -g（AppState 收态第一步试点：settings 渐进登记双写）
+
+**tag**: `v-baseline-2026-12-07-g` -> `f246216765849aa6a1e2ee50b8032c3636993ab8`
+
+本 tag 把本轮**已 push 的权威 HEAD** 命名作收态大重构第一步的小步试点回滚点。它固化已落地改动：
+① `serve/web/app.js`：把顶层 `let settings` 经 `AppState.register("settings", settings)` 登记为 seam 真相源引用，
+   并在 2 处整体重新赋值点（localStorage 重同步 L351 + s-apply L11353）加 runtime-guard `AppState.set("settings", settings)`
+   让 seam 跟随新对象；保留 `let settings` 词法绑定（~83 harness + 150 读点零改动、行为逐字节不变）。实测 settings 恰是核心 let
+   里引用面最大者（150 读点 + 3 处整体重新赋值），与施工图「从小到大」相反，因主人点名 settings 优先故先做。
+② `tests/test_app_core_contract.mjs` 新增 L15a-d（锁 register + 两处 set-sync + 保留 let 绑定 + 非 col-0 不 boot-reach），
+   含 3 条 decoy 证 load-bearing，本地实测全绿。
+③ `docs/app-module-split-plan.md/.en.md` 中英双版回填「settings 试点已启动」进度节。
+
+**本轮实测坐实**：`git diff --numstat == --ignore-cr-at-eol` 各 5/32/6/6 零行尾污染；全套 `tools/run_tests.py` 跑出
+`REGRESSION: ALL GREEN`；`node --check app.js` 过；commit `f246216765849aa6a1e2ee50b8032c3636993ab8` 已 push origin/main（快进 1e28f4b..f246216，refetch 坐实 ahead/behind=0 0）。
+
+**是否已在远端？**: 本地 tag、按 baseline 惯例未推（ls-remote origin refs/tags/v-baseline-2026-12-07-g 实测为空）。
+
+**重建命令**（如需精确复原）：
+```
+git tag -a v-baseline-2026-12-07-g f246216765849aa6a1e2ee50b8032c3636993ab8 -F <msg-file>
 ```
