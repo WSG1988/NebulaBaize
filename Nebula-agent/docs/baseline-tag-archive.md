@@ -8,7 +8,8 @@
 按下方命令即可重建。旧 bundle（E/F 盘各保留最新 14 份）亦含这些 tag，clone 旧 bundle 同样可恢复。
 
 ## 当前回滚点（速览 · 以本节为准）
-> 当前最新回滚点 = `v-baseline-2026-12-07-j`（commit `43c19262ebd26e47b1666b201feabc002358f29f` = `43c1926`，AppState 收态第四步：lastPromptTokens 渐进登记双写（标量）；全套回归 ALL GREEN、L18 门禁全绿、已 push origin/main 快进 4804055..43c1926）
+> 当前最新回滚点 = `v-baseline-2026-12-07-k`（commit `116ba7eed91fbe82bc2da1a7ec2375bafc954671` = `116ba7e`，AppState 收态第五步：activeId 渐进登记双写（标量）；全套回归 ALL GREEN、L19 门禁全绿、已 push origin/main 快进 45d3739..116ba7e）
+> 当前最新回滚点（上一） = `v-baseline-2026-12-07-j`（commit `43c19262ebd26e47b1666b201feabc002358f29f` = `43c1926`，AppState 收态第四步：lastPromptTokens 渐进登记双写（标量）；全套回归 ALL GREEN、L18 门禁全绿、已 push origin/main 快进 4804055..43c1926）
 > 当前最新回滚点（上一） = `v-baseline-2026-12-07-i`（commit `4b033284a05dde813f4e7b82233066756c0b29e0` = `4b03328`，AppState 收态第三步：maxCtx 渐进登记双写（标量）；全套回归 ALL GREEN、L17 门禁全绿、已 push origin/main 快进 331a558..4b03328）
 > 当前最新回滚点（上一） = `v-baseline-2026-12-07-h`（commit `744273080fbf6da19a1d5544639dee601bfccc44` = `7442730`，AppState 收态第二步：messages 渐进登记双写 + set guard 加固；全套回归 ALL GREEN、L16 门禁全绿、已 push origin/main 快进 c36867f..7442730）
 > 当前最新回滚点（上一） = `v-baseline-2026-12-07-g`（commit `f246216765849aa6a1e2ee50b8032c3636993ab8` = `f246216`，AppState 收态第一步试点：settings 渐进登记双写；全套回归 ALL GREEN、L15 门禁全绿、已 push origin/main 快进 1e28f4b..f246216）
@@ -2642,4 +2643,28 @@ git tag -a v-baseline-2026-12-07-i 4b033284a05dde813f4e7b82233066756c0b29e0 -F <
 **重建命令**（如需精确复原）：
 ```
 git tag -a v-baseline-2026-12-07-j 43c19262ebd26e47b1666b201feabc002358f29f -F <msg-file>
+```
+
+## 2026-12-07 系列（续）：当前最新回滚点升级 -k（AppState 收态第五步：activeId 渐进登记双写·标量）
+
+**tag**: `v-baseline-2026-12-07-k` -> `116ba7eed91fbe82bc2da1a7ec2375bafc954671`
+
+本 tag 把本轮**已 push 的权威 HEAD** 命名作收态大重构第五步（续收第五个核心 let `activeId`，token ~46 标量、值=session id 字符串或 null）的回滚点。它固化已落地改动：
+① `serve/web/app.js`：把顶层 `let activeId` 经 `AppState.register("activeId", activeId)` 登记为 seam 真相源（值类型值快照占位）。string/null 也是
+   值类型，register 登记的是值快照（非活引用），实测真实赋值点 10 处（均 semi；L1676 的 `= store.get(...)` 是 let 声明非赋值），故**每处赋值都必须
+   set-sync**（字节偏移定位结束分号后同行追加 `AppState.set("activeId", activeId)`，沿用 typeof 守卫）。保留 `let activeId` 词法绑定（~28 harness +
+   读点零改动、行为逐字节不变）。
+② `activeId` **独占一行声明**（无同 let 行姊妹变量，不同于 lastPromptTokens/lastCacheTokens 配对），故无越界收姊妹的风险、不需负向锁。
+③ `tests/test_app_core_contract.mjs` 新增 L19a-d（锁 register + 10 处 set-sync + 保留 let 绑定 + 非 col-0 不 boot-reach），含 3 decoy 证 load-bearing。
+④ `docs/app-module-split-plan.md/.en.md` 中英双版回填「activeId 试点已启动」进度节（待续列表移除 activeId）。
+
+**本轮实测坐实**：`git diff --numstat == --ignore-cr-at-eol` 各 13/10/32/4/1 零行尾污染；全套 `tools/run_tests.py` 经 subprocess rc=0 实测
+`REGRESSION: ALL GREEN`；`node --check app.js` 过；precondense guard/loopcap RC=0 无 ReferenceError；commit `116ba7e` 已 push origin/main（快进 45d3739..116ba7e，
+refetch 坐实 ahead/behind=0 0）。
+
+**是否已在远端？**: 本地 tag、按 baseline 惯例未推（ls-remote origin refs/tags/v-baseline-2026-12-07-k 实测为空）。
+
+**重建命令**（如需精确复原）：
+```
+git tag -a v-baseline-2026-12-07-k 116ba7eed91fbe82bc2da1a7ec2375bafc954671 -F <msg-file>
 ```

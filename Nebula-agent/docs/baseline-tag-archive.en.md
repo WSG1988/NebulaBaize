@@ -11,7 +11,8 @@ below. The old bundles (keeping the newest 14 each on the E/F drives) also conta
 cloning an old bundle can also restore them.
 
 ## Current rollback point (overview · this section is authoritative)
-> Current latest rollback point = `v-baseline-2026-12-07-j` (commit `43c19262ebd26e47b1666b201feabc002358f29f` = `43c1926`, AppState state-collapse step-4: lastPromptTokens progressive registration dual-write (scalar); full regression ALL GREEN, L18 gates all green, pushed origin/main fast-forward 4804055..43c1926)
+> Current latest rollback point = `v-baseline-2026-12-07-k` (commit `116ba7eed91fbe82bc2da1a7ec2375bafc954671` = `116ba7e`, AppState state-collapse step-5: activeId progressive registration dual-write (scalar); full regression ALL GREEN, L19 gates all green, pushed origin/main fast-forward 45d3739..116ba7e)
+> Current latest rollback point (previous) = `v-baseline-2026-12-07-j` (commit `43c19262ebd26e47b1666b201feabc002358f29f` = `43c1926`, AppState state-collapse step-4: lastPromptTokens progressive registration dual-write (scalar); full regression ALL GREEN, L18 gates all green, pushed origin/main fast-forward 4804055..43c1926)
 > Current latest rollback point (previous) = `v-baseline-2026-12-07-i` (commit `4b033284a05dde813f4e7b82233066756c0b29e0` = `4b03328`, AppState state-collapse step-3: maxCtx progressive registration dual-write (scalar); full regression ALL GREEN, L17 gates all green, pushed origin/main fast-forward 331a558..4b03328)
 > Current latest rollback point (previous) = `v-baseline-2026-12-07-h` (commit `744273080fbf6da19a1d5544639dee601bfccc44` = `7442730`, AppState state-collapse step-2: messages progressive registration dual-write + set-guard hardening; full regression ALL GREEN, L16 gates all green, pushed origin/main fast-forward c36867f..7442730)
 > Current latest rollback point (previous) = `v-baseline-2026-12-07-g` (commit `f246216765849aa6a1e2ee50b8032c3636993ab8` = `f246216`, AppState state-collapse step-1 pilot: settings progressive registration dual-write; full regression ALL GREEN, L15 gates all green, pushed origin/main fast-forward 1e28f4b..f246216)
@@ -2422,4 +2423,23 @@ This tag names the already-pushed authoritative HEAD of this round as the rollba
 **Rebuild command** (if needed):
 ```
 git tag -a v-baseline-2026-12-07-j 43c19262ebd26e47b1666b201feabc002358f29f -F <msg-file>
+```
+
+## 2026-12-07 series (cont.): raised to -k (AppState state-collapse step-5: activeId progressive registration dual-write, scalar)
+
+**tag**: `v-baseline-2026-12-07-k` -> `116ba7eed91fbe82bc2da1a7ec2375bafc954671`
+
+This tag names the already-pushed authoritative HEAD of this round as the rollback point for step-5 (collecting the fifth core let `activeId`, token ~46, a scalar whose value is a session-id string or null). It freezes the landed changes:
+(1) `serve/web/app.js`: the top-level `let activeId` is registered as a seam truth-source handle (value-type value-snapshot placeholder) via `AppState.register("activeId", activeId)`. A string/null is also a value type, so register snapshots the value (not a live reference); measured 10 real assignment points (all semi; the L1676 `= store.get(...)` is the let-declaration, not an assignment), hence EVERY assignment must set-sync (byte-offset to the terminating semicolon, same line `AppState.set("activeId", activeId)`, reusing the typeof guard). The `let activeId` lexical binding is KEPT (~28 harnesses + read sites untouched, behaviour byte-identical).
+(2) `activeId` has its OWN single let line (no sibling on the same line, unlike the lastPromptTokens/lastCacheTokens pair), so there is no over-collection risk needing a negative lock.
+(3) `tests/test_app_core_contract.mjs` gains L19a-d (register + 10 set-syncs + kept let binding + never-col-0/no-boot-reach), 3 decoys load-bearing.
+(4) `docs/app-module-split-plan.md/.en.md` (zh+en) gain an activeId-pilot-STARTED progress section (activeId removed from the pending list).
+
+**Verified this round**: `git diff --numstat == --ignore-cr-at-eol` is 13/10/32/4/1, zero eol pollution; full `tools/run_tests.py` via subprocess rc=0 `REGRESSION: ALL GREEN`; `node --check app.js` passes; precondense guard/loopcap RC=0 no ReferenceError; commit `116ba7e` pushed to origin/main (fast-forward 45d3739..116ba7e, refetch confirms ahead/behind=0 0).
+
+**On remote?**: local tag, not pushed per the baseline convention (ls-remote origin refs/tags/v-baseline-2026-12-07-k measured empty).
+
+**Rebuild command** (if needed):
+```
+git tag -a v-baseline-2026-12-07-k 116ba7eed91fbe82bc2da1a7ec2375bafc954671 -F <msg-file>
 ```
