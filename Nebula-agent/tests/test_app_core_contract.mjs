@@ -576,5 +576,37 @@ const appjsCol0Msg = appjs + "\nAppState.register(\"messages\", messages);\n";
 const col0Msg = appjsCol0Msg.split("\n").filter(l => (REG_MSG.test(l) || SET_MSG.test(l)) && !/^\s/.test(l));
 ok(col0Msg.length >= 1,
    "L16-DECOY a col-0 hoist of the messages register trips the no-boot-reach lock");
+
+// ---- L17 AppState collect maxCtx progressive-registration pilot (2026-12-08 step-3; 3rd core let, a SCALAR) --
+// maxCtx is a number (3rd core let; token~47, far smaller face than settings/messages). Unlike settings (object)
+// and messages (array), a scalar is a VALUE type: AppState.register snapshots the value at registration time, so
+// later `maxCtx = X` does NOT update the seam. Hence EVERY assignment (2 real ones, the L4190 mention is a comment)
+// must set-sync the seam; the register only bootstraps the initial value 0. The pilot keeps `let maxCtx` intact.
+const REG_MAX = /AppState\.register\(\s*["']maxCtx["']\s*,\s*maxCtx\s*\)/;
+const SET_MAX = /AppState\.set\(\s*["']maxCtx["']\s*,\s*maxCtx\s*\)/;
+ok(REG_MAX.test(appjs), "L17a app.js registers maxCtx into the seam (scalar value-snapshot handle registered)");
+const maxSetHits = appjs.split("\n").filter(l => SET_MAX.test(l));
+ok(maxSetHits.length === 2,
+   "L17b app.js set-syncs the seam at ALL maxCtx assignments (2 real; scalar values never auto-follow so every = must set); got " + maxSetHits.length);
+ok(/let maxCtx = 0;/.test(appjs),
+   "L17c the `let maxCtx` lexical binding is KEPT (progressive registration, not a read-site rewrite)");
+// L17d: the new AppState references must NEVER be a col-0 top-level init (would boot-reach before the ~90 harness
+// evals that omit app_core.js). Every register/set line must be indented (inside the guard / inside a function body).
+const maxRefLines = appjs.split("\n").filter(l => REG_MAX.test(l) || SET_MAX.test(l));
+ok(maxRefLines.length >= 1 && maxRefLines.every(l => /^\s/.test(l)),
+   "L17d every maxCtx register/set line is indented (runtime guard), never col-0 -> no boot-reach before omit-app_core evals");
+// decoy: drop the register line -> L17a trips
+const appjsNoRegMax = appjs.split("\n").filter(l => !REG_MAX.test(l)).join("\n");
+ok(REG_MAX.test(appjs) && !REG_MAX.test(appjsNoRegMax),
+   "L17-DECOY drop AppState.register('maxCtx', maxCtx) trips the registration lock");
+// decoy: filter OUT the set-sync lines -> L17b count drops and trips
+const appjsNoSetMax = appjs.split("\n").filter(l => !SET_MAX.test(l)).join("\n");
+ok(SET_MAX.test(appjs) && appjsNoSetMax.split("\n").filter(l => SET_MAX.test(l)).length < 2,
+   "L17-DECOY drop the maxCtx set-sync lines trips the every-assignment lock");
+// decoy: a col-0 hoist of the maxCtx register trips L17d
+const appjsCol0Max = appjs + "\nAppState.register(\"maxCtx\", maxCtx);\n";
+const col0Max = appjsCol0Max.split("\n").filter(l => (REG_MAX.test(l) || SET_MAX.test(l)) && !/^\s/.test(l));
+ok(col0Max.length >= 1,
+   "L17-DECOY a col-0 hoist of the maxCtx register trips the no-boot-reach lock");
 console.log(fails === 0 ? "APP_CORE_CONTRACT: ALL GREEN" : "APP_CORE_CONTRACT: " + fails + " FAIL");
 process.exit(fails === 0 ? 0 : 1);

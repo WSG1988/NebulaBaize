@@ -842,8 +842,8 @@ function render(m) {
   if (tab === "monitor") renderMonitor(live, hw, st, eng, h, last, m.requests || [], m.totals, m.requests_kept);
   if (tab === "monitor") renderConvCache(m.conversation_cache);
   if (tab === "about") renderAbout(eng, hw, st);
-  maxCtx = eng.max_context || maxCtx;          // R5: context window for the inspector fill bar
-  const _selW = currentModel(); const _declW = _selW ? (+( _selW.context_window || 0) || +( _selW.native_ctx || 0)) : 0; if (_declW > 0) maxCtx = _declW;
+  maxCtx = eng.max_context || maxCtx; if (typeof AppState !== "undefined" && AppState.set) AppState.set("maxCtx", maxCtx);          // R5: context window for the inspector fill bar
+  const _selW = currentModel(); const _declW = _selW ? (+( _selW.context_window || 0) || +( _selW.native_ctx || 0)) : 0; if (_declW > 0) maxCtx = _declW; if (typeof AppState !== "undefined" && AppState.set) AppState.set("maxCtx", maxCtx);
   // Live context occupancy: while a turn runs the engine reports the prompt length it is reading (and re-reads
   // an even bigger prompt after every tool round). Reading it here makes the fill bar climb during the task
   // instead of jumping once, at the end, when the turn's final `usage` chunk arrives.
@@ -6987,6 +6987,9 @@ function scopeName(scope, group) {
     // AppState 收态试点(2026-12-08 第二步)：messages 数组登记为 seam 真相源引用。register 幂等 no-clobber；
     // let messages 仍保留词法绑定(harness 不动)；原地 push/splice/length 改写 seam 自动可见，仅 20 处整体重新赋值处用 set 跟随新数组。
     window.AppState.register("messages", messages);
+    // AppState 收态试点(2026-12-08 第三步)：maxCtx 标量登记为 seam 真相源。number 是值类型，register 登记的是此刻数值快照(非活引用)，
+    // 故后续每处 maxCtx=X 都必须 set-sync(seam 真相源完全靠 set 跟随)；register 仅登记 boot 期初值 0 占位。保留 let maxCtx 词法绑定(harness 不动)。
+    window.AppState.register("maxCtx", maxCtx);
   }
 })();
 // Direct human-authored entry into a scope (global / group) without going through a workspace promotion.

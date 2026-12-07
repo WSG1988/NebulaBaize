@@ -76,7 +76,11 @@ C 档前置闸门已建、真拆已开始，按「0 引用起步→逐个读研�
 > **进度（2026-12-08，主人拍板：第二步 messages 已续收）**：按同法续收第二个核心 let `messages`（引用面仅次于 settings）。
 > 关键差异：`messages` 是**数组**——原地 `push/splice/length=` 改写不改变数组引用，seam 持同一引用自动可见、**无需 set**；只有 **20 处整体重新赋值**（`messages = 新数组`）会丢弃旧引用，故须 set-sync seam。落地仍为渐进登记双写：保留 `let messages` 词法绑定（harness 与读/mutate 点零改动、行为逐字节不变），在同一 wiring IIFE 内 `AppState.register("messages", messages)` 建 seam 真相源引用，并在 20 处整体重新赋值点（按字节偏移定位结束分号后同行追加 runtime-guard）的 `AppState.set("messages", messages)` 让 seam 跟随新数组。
 > **守卫稳健性教训**：初版用 `if (window.AppState && ...)`，被 `tests/test_precondense_guard.mjs`/`test_precondense_loopcap.mjs`（纯 Node makeScope eval app.js 函数源码、scope 无 `window`）真实执行到回滚路径 `messages = original;` 时抛 `ReferenceError: window is not defined`；统一改用 `if (typeof AppState !== "undefined" && AppState.set) AppState.set(...)`（`typeof` 对未声明标识符不抛 ReferenceError，makeScope/无 window/omit app_core 三 scope 均安全短路），并一并把 settings 的 2 处 set guard 加固为同型（健壮性兜底）。全套回归 REGRESSION: ALL GREEN。
-> 门禁：`tests/test_app_core_contract.mjs` 新增 L16a-d（锁 register + 20 处 set-sync + 保留 let 绑定 + 非 col-0 不 boot-reach），含 3 条 decoy 证 load-bearing。下一步可按同法续收 `maxCtx`/`lastPromptTokens`（引用面较小者）。
+下一步可按同法续收 `maxCtx`/`lastPromptTokens`（引用面较小者）。
+> **进度（2026-12-08，主人拍板：第三步 maxCtx 已续收）**：续收第三个核心 let `maxCtx`（token 仅 ~47，引用面远小于 settings/messages，风险最低）。
+> 关键差异：`maxCtx` 是**标量 number**（值类型）——与 settings（对象）/messages（数组）不同，`AppState.register` 登记的是登记那一刻的**数值快照**（非活引用），后续 `maxCtx = X` 不会改 seam 里的旧值。故**每个赋值点都必须 set 同步**（seam 真相源完全靠 set 跟随），register 仅登记 boot 期初值 0 占位。实测真实赋值点 2 处（L4190 的 `maxCtx=0` 是注释已排除）。落地仍为渐进登记双写：保留 `let maxCtx` 词法绑定（~21 harness + 读点零改动、行为逐字节不变），在同一 wiring IIFE 内 `AppState.register("maxCtx", maxCtx)` 占位，2 处赋值点（L845 引擎 status poll、L846 声明窗口覆盖）按字节偏移定位结束分号后同行追加 `AppState.set("maxCtx", maxCtx)`（沿用 typeof 守卫）。全套回归 REGRESSION: ALL GREEN。
+> 门禁：`tests/test_app_core_contract.mjs` 新增 L17a-d（锁 register + 2 处 set-sync + 保留 let 绑定 + 非 col-0 不 boot-reach），含 3 条 decoy 证 load-bearing。下一步可按同法续收 `lastPromptTokens`（token ~25，标量）。
+
 
 
 
