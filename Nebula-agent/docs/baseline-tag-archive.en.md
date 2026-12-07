@@ -11,7 +11,8 @@ below. The old bundles (keeping the newest 14 each on the E/F drives) also conta
 cloning an old bundle can also restore them.
 
 ## Current rollback point (overview · this section is authoritative)
-> Current latest rollback point = `v-baseline-2026-12-07-h` (commit `744273080fbf6da19a1d5544639dee601bfccc44` = `7442730`, AppState state-collapse step-2: messages progressive registration dual-write + set-guard hardening; full regression ALL GREEN, L16 gates all green, pushed origin/main fast-forward c36867f..7442730)
+> Current latest rollback point = `v-baseline-2026-12-07-i` (commit `4b033284a05dde813f4e7b82233066756c0b29e0` = `4b03328`, AppState state-collapse step-3: maxCtx progressive registration dual-write (scalar); full regression ALL GREEN, L17 gates all green, pushed origin/main fast-forward 331a558..4b03328)
+> Current latest rollback point (previous) = `v-baseline-2026-12-07-h` (commit `744273080fbf6da19a1d5544639dee601bfccc44` = `7442730`, AppState state-collapse step-2: messages progressive registration dual-write + set-guard hardening; full regression ALL GREEN, L16 gates all green, pushed origin/main fast-forward c36867f..7442730)
 > Current latest rollback point (previous) = `v-baseline-2026-12-07-g` (commit `f246216765849aa6a1e2ee50b8032c3636993ab8` = `f246216`, AppState state-collapse step-1 pilot: settings progressive registration dual-write; full regression ALL GREEN, L15 gates all green, pushed origin/main fast-forward 1e28f4b..f246216)
 > Current latest rollback point (previous) = `v-baseline-2026-12-07-f` (commit `11b57299b8c4184c04efdba22198b5a4aa7bd5b1` = `11b5729`, naming the already-pushed final authoritative HEAD as the rollback point -- this round freezes doc + tooling deliverables, no new leaf split: (1) `docs/app-module-split-plan.md/.en.md` (zh+en) gain a "Staging wrap-up" section stating, by AST measurement, that app.js's 501 top-level functions (body >= 5 lines) have ext=0=0 / ext=1=0 / ext>=2=501, i.e. every zero-module-level-state-coupling pure leaf has been harvested into app_calc/app_data/app_core/app_utils and what remains are all high-coupling view/streaming/state functions (>= 2 top-level decls), so Tier C enters an opt-in deep-split phase with no new leaf this round; (2) the one-off AST candidate scan is solidified as a reusable read-only tool `tools/scan_app_leaves.py` (re-scan the three ext buckets in one shot for future deep-splits). Verified: doc `numstat(8/0) == --ignore-cr-at-eol` zero eol pollution; `tools/scan_app_leaves.py` confirmed by py_compile + a real run (ext=0=0). No new leaf split this round, no full run_tests run (honestly noted). tag f already pushed to origin (ls-remote measured `8e10c1f`, deref->11b5729).)  
 > Current latest rollback point (previous) = `v-baseline-2026-12-07-e` (commit `c1b3e884ae00d7f9cbf9061aa097ee403482dc21` = `c1b3e88`, **naming the already-pushed final authoritative functional HEAD as the rollback point** (mirroring -a/-b: points at a functional commit, as opposed to -c/-d which name the ledger-registration commit itself). It freezes this round's three landed changes -- (1) the compression summary budget now derives from the kept-tail share (commit 2ab287e); (2) the Cremator stale-fold gains a Freshness-retention-window freshRounds, default 3 (commit 8d97884); (3) the kept-recent-verbatim share factory default 5%->3% (commit c1b3e88, the commit this tag points at). The full `run_tests --quick` suite is ALL GREEN (incl. new gates test_compact_link_fold 13/13 and test_fresh_rounds 14/14 plus two decoy reverse-differentials); --full/post-green NOT run (honestly noted). tag e already pushed to origin (deref->c1b3e88). This round's ledger-backfill chore commit sits above c1b3e88 and was not separately tagged.)  
@@ -2383,4 +2384,22 @@ This tag names the already-pushed authoritative HEAD of this round as the rollba
 **Rebuild command** (if needed):
 ```
 git tag -a v-baseline-2026-12-07-h 744273080fbf6da19a1d5544639dee601bfccc44 -F <msg-file>
+```
+
+## 2026-12-07 series (cont.): raised to -i (AppState state-collapse step-3: maxCtx progressive registration dual-write, scalar)
+
+**tag**: `v-baseline-2026-12-07-i` -> `4b033284a05dde813f4e7b82233066756c0b29e0`
+
+This tag names the already-pushed authoritative HEAD of this round as the rollback point for step-3 (collecting the third core let `maxCtx`, token ~47, the smallest-referenced scalar). It freezes the landed changes:
+(1) `serve/web/app.js`: the top-level `let maxCtx` is registered as a seam truth-source handle via `AppState.register("maxCtx", maxCtx)`. `maxCtx` is a SCALAR number (value type) — unlike settings (object) / messages (array), `register` snapshots the VALUE at registration time (not a live reference), so a later `maxCtx = X` does NOT update the seam, hence EVERY assignment must set-sync the seam (the seam truth-source follows entirely via set); the register only bootstraps the initial value 0. Measured: 2 real assignment points (L845 engine status poll, L846 declared-window override; the L4190 `maxCtx=0` is a comment, excluded): each gets an `AppState.set("maxCtx", maxCtx)` (byte-offset, same line after the terminating semicolon, reusing the typeof guard). The `let maxCtx` lexical binding is KEPT (~21 harnesses + read sites untouched, behaviour byte-identical).
+(2) `tests/test_app_core_contract.mjs` gains L17a-d (register + 2 set-syncs + kept let binding + never-col-0/no-boot-reach), 3 decoys load-bearing.
+(3) `docs/app-module-split-plan.md/.en.md` (zh+en) gain a maxCtx-pilot-STARTED progress section.
+
+**Verified this round**: `git diff --numstat == --ignore-cr-at-eol` is 5/2/32/5/1, zero eol pollution; full `tools/run_tests.py` via subprocess rc=0 `REGRESSION: ALL GREEN`; `node --check app.js` passes; commit `4b03328` pushed to origin/main (fast-forward 331a558..4b03328, refetch confirms ahead/behind=0 0).
+
+**On remote?**: local tag, not pushed per the baseline convention (ls-remote origin refs/tags/v-baseline-2026-12-07-i measured empty).
+
+**Rebuild command** (if needed):
+```
+git tag -a v-baseline-2026-12-07-i 4b033284a05dde813f4e7b82233066756c0b29e0 -F <msg-file>
 ```

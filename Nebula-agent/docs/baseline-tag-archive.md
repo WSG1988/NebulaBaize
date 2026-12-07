@@ -8,7 +8,8 @@
 按下方命令即可重建。旧 bundle（E/F 盘各保留最新 14 份）亦含这些 tag，clone 旧 bundle 同样可恢复。
 
 ## 当前回滚点（速览 · 以本节为准）
-> 当前最新回滚点 = `v-baseline-2026-12-07-h`（commit `744273080fbf6da19a1d5544639dee601bfccc44` = `7442730`，AppState 收态第二步：messages 渐进登记双写 + set guard 加固；全套回归 ALL GREEN、L16 门禁全绿、已 push origin/main 快进 c36867f..7442730）
+> 当前最新回滚点 = `v-baseline-2026-12-07-i`（commit `4b033284a05dde813f4e7b82233066756c0b29e0` = `4b03328`，AppState 收态第三步：maxCtx 渐进登记双写（标量）；全套回归 ALL GREEN、L17 门禁全绿、已 push origin/main 快进 331a558..4b03328）
+> 当前最新回滚点（上一） = `v-baseline-2026-12-07-h`（commit `744273080fbf6da19a1d5544639dee601bfccc44` = `7442730`，AppState 收态第二步：messages 渐进登记双写 + set guard 加固；全套回归 ALL GREEN、L16 门禁全绿、已 push origin/main 快进 c36867f..7442730）
 > 当前最新回滚点（上一） = `v-baseline-2026-12-07-g`（commit `f246216765849aa6a1e2ee50b8032c3636993ab8` = `f246216`，AppState 收态第一步试点：settings 渐进登记双写；全套回归 ALL GREEN、L15 门禁全绿、已 push origin/main 快进 1e28f4b..f246216）
 > 当前最新回滚点（上一） = `v-baseline-2026-12-07-f`（commit `11b57299b8c4184c04efdba22198b5a4aa7bd5b1` = `11b5729`，把**已 push 的最终权威 HEAD 命名作回滚点**（本轮固化文档+工具成果，非拆新叶子）：① `docs/app-module-split-plan.md/.en.md` 中英双版追加「阶段性收尾」节——实测 app.js 501 个 ≥5 行顶层函数 ext=0=0 / ext=1=0 / ext≥2=501，坐实所有零模块级共享态耦合纯叶子已采尽（已摘入 app_calc/app_data/app_core/app_utils），app.js 剩余全是引用≥2 顶层声明的高耦合视图/流式/状态函数（C 档硬骨头），C 档转入可选深拆期、本轮不拆新叶子；② 把一次性 AST 候选扫描固化成可复用只读工具 `tools/scan_app_leaves.py`（日后深拆一键重扫 ext 三档）。验证：doc `numstat(8/0) == --ignore-cr-at-eol` 零行尾污染；`tools/scan_app_leaves.py` 已 py_compile + 真跑坐实 ext=0=0。本轮未拆新叶子、未跑 run_tests 全套（如实标注）。tag f 已单推 origin（ls-remote 实测 `8e10c1f`，deref→11b5729）。）  
 > 当前最新回滚点（上一） = `v-baseline-2026-12-07-e`（commit `c1b3e884ae00d7f9cbf9061aa097ee403482dc21` = `c1b3e88`，把**已 push 的最终权威功能 HEAD 命名作回滚点**（仿 -a/-b 那种指向功能 commit 的模式，区别于 -c/-d 的「账本登记 commit 本身命名作回滚点」）：本轮固化三项已落地改动——① 压缩摘要预算随「压缩保留·近期原文占比」联动（commit 2ab287e）② 惜字炉省墨层加「新鲜度保留轮数」freshRounds（commit 8d97884）③ 压缩保留·近期原文占比出厂默认 5%→3%（commit c1b3e88 即本 tag 所指）；全套 `run_tests --quick` ALL GREEN（含新增门禁 test_compact_link_fold 13/13、test_fresh_rounds 14/14 及两个 decoy 反向差分）；未跑 --full/post-green（如实标注）。tag e 已单推 origin（deref→c1b3e88）。本轮账本补登 chore commit 在 c1b3e88 之上另立、未单独 tag。）  
@@ -2594,4 +2595,27 @@ git tag -a v-baseline-2026-12-07-g f246216765849aa6a1e2ee50b8032c3636993ab8 -F <
 **重建命令**（如需精确复原）：
 ```
 git tag -a v-baseline-2026-12-07-h 744273080fbf6da19a1d5544639dee601bfccc44 -F <msg-file>
+```
+
+## 2026-12-07 系列（续）：当前最新回滚点升级 -i（AppState 收态第三步：maxCtx 渐进登记双写·标量）
+
+**tag**: `v-baseline-2026-12-07-i` -> `4b033284a05dde813f4e7b82233066756c0b29e0`
+
+本 tag 把本轮**已 push 的权威 HEAD** 命名作收态大重构第三步（续收第三个核心 let `maxCtx`，token ~47 引用面最小的标量）的小步试点回滚点。它固化已落地改动：
+① `serve/web/app.js`：把顶层 `let maxCtx` 经 `AppState.register("maxCtx", maxCtx)` 登记为 seam 真相源。`maxCtx` 是**标量 number**（值类型）——与
+   settings（对象）/messages（数组）不同，`register` 登记的是登记那一刻的**数值快照**（非活引用），后续 `maxCtx = X` 不改 seam 旧值，故**每个赋值点都
+   必须 set-sync**（seam 真相源完全靠 set 跟随），`register` 仅登记 boot 期初值 0 占位。实测真实赋值点 2 处（L845 引擎 status poll、L846 声明窗口覆盖；
+   L4190 的 `maxCtx=0` 是注释已排除）：按字节偏移定位结束分号后同行追加 `AppState.set("maxCtx", maxCtx)`（沿用 typeof 守卫）。保留 `let maxCtx` 词法
+   绑定（~21 harness + 读点零改动、行为逐字节不变）。
+② `tests/test_app_core_contract.mjs` 新增 L17a-d（锁 register + 2 处 set-sync + 保留 let 绑定 + 非 col-0 不 boot-reach），含 3 decoy 证 load-bearing。
+③ `docs/app-module-split-plan.md/.en.md` 中英双版回填「maxCtx 试点已启动」进度节。
+
+**本轮实测坐实**：`git diff --numstat == --ignore-cr-at-eol` 各 5/2/32/5/1 零行尾污染；全套 `tools/run_tests.py` 经 subprocess rc=0 实测
+`REGRESSION: ALL GREEN`；`node --check app.js` 过；commit `4b03328` 已 push origin/main（快进 331a558..4b03328，refetch 坐实 ahead/behind=0 0）。
+
+**是否已在远端？**: 本地 tag、按 baseline 惯例未推（ls-remote origin refs/tags/v-baseline-2026-12-07-i 实测为空）。
+
+**重建命令**（如需精确复原）：
+```
+git tag -a v-baseline-2026-12-07-i 4b033284a05dde813f4e7b82233066756c0b29e0 -F <msg-file>
 ```
