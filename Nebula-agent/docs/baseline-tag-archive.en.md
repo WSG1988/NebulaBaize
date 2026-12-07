@@ -11,7 +11,8 @@ below. The old bundles (keeping the newest 14 each on the E/F drives) also conta
 cloning an old bundle can also restore them.
 
 ## Current rollback point (overview · this section is authoritative)
-> Current latest rollback point = `v-baseline-2026-12-07-i` (commit `4b033284a05dde813f4e7b82233066756c0b29e0` = `4b03328`, AppState state-collapse step-3: maxCtx progressive registration dual-write (scalar); full regression ALL GREEN, L17 gates all green, pushed origin/main fast-forward 331a558..4b03328)
+> Current latest rollback point = `v-baseline-2026-12-07-j` (commit `43c19262ebd26e47b1666b201feabc002358f29f` = `43c1926`, AppState state-collapse step-4: lastPromptTokens progressive registration dual-write (scalar); full regression ALL GREEN, L18 gates all green, pushed origin/main fast-forward 4804055..43c1926)
+> Current latest rollback point (previous) = `v-baseline-2026-12-07-i` (commit `4b033284a05dde813f4e7b82233066756c0b29e0` = `4b03328`, AppState state-collapse step-3: maxCtx progressive registration dual-write (scalar); full regression ALL GREEN, L17 gates all green, pushed origin/main fast-forward 331a558..4b03328)
 > Current latest rollback point (previous) = `v-baseline-2026-12-07-h` (commit `744273080fbf6da19a1d5544639dee601bfccc44` = `7442730`, AppState state-collapse step-2: messages progressive registration dual-write + set-guard hardening; full regression ALL GREEN, L16 gates all green, pushed origin/main fast-forward c36867f..7442730)
 > Current latest rollback point (previous) = `v-baseline-2026-12-07-g` (commit `f246216765849aa6a1e2ee50b8032c3636993ab8` = `f246216`, AppState state-collapse step-1 pilot: settings progressive registration dual-write; full regression ALL GREEN, L15 gates all green, pushed origin/main fast-forward 1e28f4b..f246216)
 > Current latest rollback point (previous) = `v-baseline-2026-12-07-f` (commit `11b57299b8c4184c04efdba22198b5a4aa7bd5b1` = `11b5729`, naming the already-pushed final authoritative HEAD as the rollback point -- this round freezes doc + tooling deliverables, no new leaf split: (1) `docs/app-module-split-plan.md/.en.md` (zh+en) gain a "Staging wrap-up" section stating, by AST measurement, that app.js's 501 top-level functions (body >= 5 lines) have ext=0=0 / ext=1=0 / ext>=2=501, i.e. every zero-module-level-state-coupling pure leaf has been harvested into app_calc/app_data/app_core/app_utils and what remains are all high-coupling view/streaming/state functions (>= 2 top-level decls), so Tier C enters an opt-in deep-split phase with no new leaf this round; (2) the one-off AST candidate scan is solidified as a reusable read-only tool `tools/scan_app_leaves.py` (re-scan the three ext buckets in one shot for future deep-splits). Verified: doc `numstat(8/0) == --ignore-cr-at-eol` zero eol pollution; `tools/scan_app_leaves.py` confirmed by py_compile + a real run (ext=0=0). No new leaf split this round, no full run_tests run (honestly noted). tag f already pushed to origin (ls-remote measured `8e10c1f`, deref->11b5729).)  
@@ -2402,4 +2403,23 @@ This tag names the already-pushed authoritative HEAD of this round as the rollba
 **Rebuild command** (if needed):
 ```
 git tag -a v-baseline-2026-12-07-i 4b033284a05dde813f4e7b82233066756c0b29e0 -F <msg-file>
+```
+
+## 2026-12-07 series (cont.): raised to -j (AppState state-collapse step-4: lastPromptTokens progressive registration dual-write, scalar)
+
+**tag**: `v-baseline-2026-12-07-j` -> `43c19262ebd26e47b1666b201feabc002358f29f`
+
+This tag names the already-pushed authoritative HEAD of this round as the rollback point for step-4 (collecting the fourth core let `lastPromptTokens`, token ~25, a scalar like maxCtx). It freezes the landed changes:
+(1) `serve/web/app.js`: the top-level `let lastPromptTokens` is registered as a seam truth-source handle (scalar value-snapshot placeholder) via `AppState.register("lastPromptTokens", lastPromptTokens)`. Measured 5 real assignment points (all semi; the L3750 `= 0` is the let-declaration, not an assignment); a scalar is not a live reference, so EVERY assignment must set-sync (byte-offset to the terminating semicolon, same line `AppState.set("lastPromptTokens", lastPromptTokens)`, reusing the typeof guard). The `let lastPromptTokens` lexical binding is KEPT (~11 harnesses + read sites untouched, behaviour byte-identical).
+(2) **Key scope constraint**: `lastCacheTokens` is declared on the SAME let line as `lastPromptTokens` (L3750 `let lastPromptTokens = 0, lastCacheTokens = 0;`), but the owner named only lastPromptTokens this round, so we collect ONLY lastPromptTokens and leave the sibling lastCacheTokens untouched (at the same-line double-assignment only lastPromptTokens's terminating semicolon is matched, the guard inserts after it as an independent statement, zero collateral).
+(3) `tests/test_app_core_contract.mjs` gains L18a-e (register + 5 set-syncs + kept let binding + lastCacheTokens NOT collected this round + never-col-0/no-boot-reach), 3 decoys load-bearing.
+(4) `docs/app-module-split-plan.md/.en.md` (zh+en) gain a lastPromptTokens-pilot-STARTED progress section.
+
+**Verified this round**: `git diff --numstat == --ignore-cr-at-eol` is 8/5/36/5/1, zero eol pollution; full `tools/run_tests.py` via subprocess rc=0 `REGRESSION: ALL GREEN`; `node --check app.js` passes; commit `43c1926` pushed to origin/main (fast-forward 4804055..43c1926, refetch confirms ahead/behind=0 0).
+
+**On remote?**: local tag, not pushed per the baseline convention (ls-remote origin refs/tags/v-baseline-2026-12-07-j measured empty).
+
+**Rebuild command** (if needed):
+```
+git tag -a v-baseline-2026-12-07-j 43c19262ebd26e47b1666b201feabc002358f29f -F <msg-file>
 ```
