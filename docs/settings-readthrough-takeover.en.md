@@ -53,7 +53,7 @@ Inline sacrifices "static-lock maintainability" (brittle-needle false-reds are h
 
 ## 3. Three adaptation classes + the standard action per class (all proven by test this round)
 
-Running batch1 (`__SS()`, 70 sync read sites) through the full suite turns 9 gates red in quick tier; each root cause classified into three types:
+Running batch1 (`__SS()`, 70 sync read sites) through the full suite turns 14 gates red in quick tier; each root cause classified into three types:
 
 ### Type A — BRIDGE: `__SS` symbol missing at runtime
 **Symptom**: `ReferenceError: __SS is not defined`.
@@ -80,8 +80,8 @@ Running batch1 (`__SS()`, 70 sync read sites) through the full suite turns 9 gat
 
 ## 4. Batched roll-out (per the call: sync pure-read → async read → mutate)
 
-- **Batch 1 (synchronous pure-read function sites)**: app.js worktree 70 `settings.`→`__SS().` done, node --check green. Adaptation = the A/B/C classes above; turn them green then commit + baseline tag (name slot in §6).
-- **Batch 2 (async read function sites)**: read sites in streamAssistant / unlockPrivate / maybeAutoLearn / s-apply.onclick; read-through naturally avoids the await trap, adaptation same A/B/C.
+- **Batch 1 (synchronous pure-read function sites)**: app.js worktree 70 `settings.`→`__SS().` done, node --check green. Adaptation = the A/B/C classes above; turned green then commit (`8b35dca`) + baseline tag `-p` (now in the ledger overview). [DONE]; turn them green then commit + baseline tag (name slot in §6).
+- **Batch 2 (async read function sites)**: read sites in streamAssistant / unlockPrivate / maybeAutoLearn / s-apply.onclick; read-through naturally avoids the await trap, adaptation same A/B/C. Measured: streamAssistant/maybeAutoLearn synchronous pure-read sites were already covered by batch 1; batch 2 only took over unlockPrivate's privateGateSha guard read site + s-apply.onclick's archiveOn read site; commit (`5093b06`) + baseline tag `-q` (now in the ledger overview). [DONE]the await trap, adaptation same A/B/C.
 - **Batch 3 (mutate function read-site unification)**: functions mixing read + mutate — the mutate runs on the fetched same reference `__SS().x = v` (equivalent to the original `settings.x = v`, same object); **never turn a property write into a set of a new value** (see the renderGallery flicker lesson: mutate-on-same-reference keeps the seam auto-visible).
 - **Retire the top-level let**: after all read sites are taken over, retire `let settings` (L1609) to a comment; point `__SS()`'s `|| settings` fallback at the seam itself or keep it — per "lexical identifier retired + decoy proves load-bearing".
 
@@ -106,7 +106,7 @@ Conclusion: settings takeover is **functionally correct**; the surface is about 
 
 - The ledger overview's latest business day = `v-baseline-2026-12-07-o` (the "current latest rollback point" pointer, commit `aacb1b5`).
 - Per "ledger-business-day first + same-day letter continuation", the settings read-through takeover (a tag per batch starting batch1) name slot is **pre-registered as `v-baseline-2026-12-07-p`** (continuing `-o`).
-- **This slot has no actual tag yet** (batch1 not fully green, not committed); so this round **does not write it into the ledger overview body** (the ledger-tag-parity gate checks that a tag registered in the overview must really exist in git — registering an un-tagged slot early would false-red); it is only reserved here. Once batch1 is fully ALL GREEN + committed, per convention actually tag `-p` and back-fill the ledger overview (Chinese/English symmetric).
+- **Batch 1 actually tagged `-p`, batch 2 continued the letter and tagged `-q`, both written into the ledger overview body** (the ledger-tag-parity gate checks that overview-registered tags exist in git — satisfied, S8 real-repo self-boot ALL GREEN). The original 'no tag yet, so not in overview body' wording is updated as the tags landed. Continued-tag-parity gate checks that a tag registered in the overview must really exist in git — registering an un-tagged slot early would false-red); it is only reserved here. Once batch1 is fully ALL GREEN + committed, per convention actually tag `-p` and back-fill the ledger overview (Chinese/English symmetric).
 
 ---
 

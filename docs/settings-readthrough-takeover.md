@@ -53,7 +53,7 @@ function __SS() { return (typeof AppState !== "undefined" && AppState.get && App
 
 ## 3. 三类适配面 + 每类标准动作（本轮全部实测坐实）
 
-把 `__SS()` 批1（70 同步读点）跑全套，quick 档 9 个门禁红，逐一定位根因分三类：
+把 `__SS()` 批1（70 同步读点）跑全套，quick 档 14 个门禁红，逐一定位根因分三类：
 
 ### 类型 A — BRIDGE：运行时缺 `__SS` 符号
 **症状**：`ReferenceError: __SS is not defined`。
@@ -80,8 +80,8 @@ function __SS() { return (typeof AppState !== "undefined" && AppState.get && App
 
 ## 4. 分批推进（按拍板：同步纯读 → async 读 → mutate）
 
-- **批1（同步纯读函数读点）**：已完成 app.js 工作树 70 处 `settings.`→`__SS().`，node --check 绿。适配面 = 上 A/B/C 三类，逐个转绿后 commit + baseline tag（命名槽见 §6）。
-- **批2（async 读函数读点）**：streamAssistant / unlockPrivate / maybeAutoLearn / s-apply.onclick 里的读点；读点现取天然规避 await 坑，适配面同 A/B/C。
+- **批1（同步纯读函数读点）**：已完成 app.js 工作树 70 处 `settings.`→`__SS().`，node --check 绿。适配面 = 上 A/B/C 三类，逐个转绿后 commit（`8b35dca`）+ baseline tag `-p`（已入账本速览）。【已落】
+- **批2（async 读函数读点）**：streamAssistant / unlockPrivate / maybeAutoLearn / s-apply.onclick 里的读点；读点现取天然规避 await 坑，适配面同 A/B/C。实测：streamAssistant/maybeAutoLearn 的同步纯读点已被批1 覆盖，批2 仅余 unlockPrivate 的 privateGateSha 守卫读点 + s-apply.onclick 的 archiveOn 读点接管；commit（`5093b06`）+ baseline tag `-q`（已入账本速览）。【已落】
 - **批3（mutate 函数读点统一）**：函数体内读+mutate 混用的，mutate 走现取的同一引用 `__SS().x = v`（与原 `settings.x = v` 同对象等价），**绝不把属性写改成 set 新值**（参 renderGallery 闪烁教训：mutate 同引用 seam 自动可见）。
 - **退役顶层 let**：全部读点接管后，`let settings`（L1609）退役为注释，`__SS()` 的 `|| settings` 降级源改指向 seam 自身或保留——按「词法标识符退役 + decoy 证 load-bearing」口径。
 
@@ -106,7 +106,7 @@ function __SS() { return (typeof AppState !== "undefined" && AppState.get && App
 
 - 账本速览最新业务日=`v-baseline-2026-12-07-o`（速览「当前最新回滚点」指针，commit `aacb1b5`）。
 - 按「速览业务日优先 + 同日续字母」铁律，settings 读点现取接管（批1 起每批 tag）的命名槽**预登记为 `v-baseline-2026-12-07-p`**（续 `-o`）。
-- **本槽尚未实际打 tag**（批1 全套适配未全绿、未 commit）；故本轮**不写入账本速览主体**（ledger-tag-parity 门禁会校验速览登记的 tag 须在 git 真实存在，提前登记未打 tag 会假红），仅在此文档预留。待批1 全套 ALL GREEN + commit 后，再按惯例正式打 `-p` tag 并补登账本速览（中英对称）。
+- **批1 已实际打 tag `-p`、批2 已续字母打 tag `-q`，均已写入账本速览主体**（ledger-tag-parity 门禁校验速览登记的 tag 须在 git 真实存在——已满足，S8 真实仓库自举 ALL GREEN）。原预留口径「未打 tag 不写速览主体」在 tag 落地后据实更新。续惯例正式打 `-p` tag 并补登账本速览（中英对称）。
 
 ---
 
