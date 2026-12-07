@@ -842,8 +842,8 @@ function render(m) {
   if (tab === "monitor") renderMonitor(live, hw, st, eng, h, last, m.requests || [], m.totals, m.requests_kept);
   if (tab === "monitor") renderConvCache(m.conversation_cache);
   if (tab === "about") renderAbout(eng, hw, st);
-  maxCtx = eng.max_context || maxCtx; if (typeof AppState !== "undefined" && AppState.set) AppState.set("maxCtx", maxCtx);          // R5: context window for the inspector fill bar
-  const _selW = currentModel(); const _declW = _selW ? (+( _selW.context_window || 0) || +( _selW.native_ctx || 0)) : 0; if (_declW > 0) maxCtx = _declW; if (typeof AppState !== "undefined" && AppState.set) AppState.set("maxCtx", maxCtx);
+  const __mxEng = eng.max_context || ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0); if (typeof AppState !== "undefined" && AppState.set) AppState.set("maxCtx", __mxEng);   // R5: context window for the inspector fill bar
+  const _selW = currentModel(); const _declW = _selW ? (+( _selW.context_window || 0) || +( _selW.native_ctx || 0)) : 0; if (_declW > 0 && typeof AppState !== "undefined" && AppState.set) AppState.set("maxCtx", _declW);
   // Live context occupancy: while a turn runs the engine reports the prompt length it is reading (and re-reads
   // an even bigger prompt after every tool round). Reading it here makes the fill bar climb during the task
   // instead of jumping once, at the end, when the turn's final `usage` chunk arrives.
@@ -3743,7 +3743,7 @@ function maybeAutoResume(m, targetSession = null) {
 // Pure-frontend: context fill, plan progress, generated files and test results are all derived from the
 // existing stream (usage.prompt_tokens, the `strata_mcp` tool events, and a ```plan block the model emits).
 // inspectorOpen is declared near `let tab` so it is initialized before the first applyInspector() call.
-let maxCtx = 0;                                  // model context window (from the status poll)
+// let maxCtx = 0;                               // [AppState TAKEOVER 2026-12-08] 词法绑定退役, 读写全走 AppState.get/set("maxCtx")
 let crematorSavedBytes = 0;                      // [CREMATOR badge 2026-12-02] cumulative net bytes saved, shown in the context panel (0 when nothing folded yet)
 let crematorSavedSessionBytes = 0;               // [dual-basis 2026-12] net bytes saved FOR THE CURRENT CONVERSATION only (a new conversation is naturally 0); shown as the main figure.
 let _lastCompactFailure = null;                  // [compact-fallback 2026-12] last failed-compaction diagnostic {reason, note, ts}; surfaced in the debug drawer so a user can tell "not compacted" from "compacted but still large"
@@ -3782,8 +3782,8 @@ function nativeWindow() {
 function autoCompactBlockReason() {
   if (!settings.autocompact) return null;
   if (pendingCompact || autoCompactRetryTimer) return null;              // already acting on it
-  if (!maxCtx || !((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0)) return null;
-  if (Math.max(((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0) || 0, engineRealTokensOf()) < (autoCompactThreshold() / 100) * maxCtx) return null;   // neither this session nor the engine crossed: nothing to explain
+  if (!((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) || !((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0)) return null;
+  if (Math.max(((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0) || 0, engineRealTokensOf()) < (autoCompactThreshold() / 100) * ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0)) return null;   // neither this session nor the engine crossed: nothing to explain
   if (autoCompactCooldown > Date.now())
     return t("insp.compact.block.cooldown", { s: Math.ceil((autoCompactCooldown - Date.now()) / 1000) });
   if (messages.length <= 6) return t("insp.compact.block.shortchat");
@@ -3791,10 +3791,10 @@ function autoCompactBlockReason() {
 }
 function autoCompactThreshold() {
   if (settings.compactPct > 0) return settings.compactPct;
-  if (!maxCtx) return 75;
-  const effective = Math.min(maxCtx, nativeWindow());
+  if (!((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0)) return 75;
+  const effective = Math.min(((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0), nativeWindow());
   const trigger = effective * 0.75;
-  const pct = Math.round((trigger / maxCtx) * 100);
+  const pct = Math.round((trigger / ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0)) * 100);
   return Math.min(Math.max(pct, 50), 90);
 }
 // [方案A 2026-12 触发口径双驱动] The engine's TRUE cross-session KV-pool occupancy is the
@@ -3807,7 +3807,7 @@ function autoCompactThreshold() {
 function engineRealTokensOf() {
   if (!engineMonitor || !engineMonitor.available) return 0;
   const r = +engineMonitor.engineRealTokens || 0;
-  if (!r || r < 0 || r > (maxCtx || 0) * 2) return 0;   // defensive: a wild reading must never drive the trigger
+  if (!r || r < 0 || r > (((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) || 0) * 2) return 0;   // defensive: a wild reading must never drive the trigger
   return r;
 }
 let compactCount = 0;                             // compactions performed in this page session (manual + auto)
@@ -3940,7 +3940,7 @@ function renderInspector() {
   if (!ins) return;
   // --- context fill ---
   const escNum = (s, tone) => s.replace(/(\d[\d,]*)/g, '<span class="ins-note__val"' + (tone ? ' data-tone="' + tone + '"' : '') + '>$1</span>');
-  const ctx = maxCtx || (currentModel() && (+currentModel().context_window || +currentModel().native_ctx || 0)) || 0, used = ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0) || 0;
+  const ctx = ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) || (currentModel() && (+currentModel().context_window || +currentModel().native_ctx || 0)) || 0, used = ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0) || 0;
   const frac = ctx ? Math.min(1, used / ctx) : 0, pct = Math.round(frac * 100);
   const cachePct = used ? Math.round(100 * ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastCacheTokens") : 0 || 0) / used) : 0;
   const tone = pct >= 90 ? "danger" : pct >= 75 ? "warning" : "success";
@@ -3992,7 +3992,7 @@ function renderInspector() {
     // 判定「引擎自报分母 ≠ 声明窗口 maxCtx」即壳引擎（两值都稳定，判定恒成立，不依赖会抖动的
     // engineRealTokens）。壳引擎场景直接隐藏本行：引擎侧读数语义不干净（假分母+恒0水位），隐藏后
     // 只留上方占用条（用真实声明窗口），零抖动、语义最干净。真 llama.cpp 引擎(自报≈声明)才显示共享池口径。
-    const decl = maxCtx || 0;
+    const decl = ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) || 0;
     const shell = decl > 0 && mx > 0 && Math.abs(mx - decl) / decl > 0.02;   // 引擎占位分母与声明窗口明显不同 = 壳引擎
     if (shell) {
       if (!en.hidden) { en.hidden = true; en.innerHTML = ""; en.dataset._h = ""; }
@@ -4193,7 +4193,7 @@ function measuredInjectTokens() {
   // window as the panel so the two guards can never disagree. (msgTok uses `messages`, not the
   // window, so only the bail/no-bail decision changes -- the computed number is unchanged when
   // maxCtx IS already set.)
-  const _win = maxCtx > 0 ? maxCtx : ((currentModel() && (+currentModel().context_window || +currentModel().native_ctx || 0)) || 0);
+  const _win = ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) > 0 ? ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) : ((currentModel() && (+currentModel().context_window || +currentModel().native_ctx || 0)) || 0);
   if (!(_win > 0) || !((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0)) return 0;
   // 固定开销 = the injected SYSTEM PREAMBLE the engine actually receives, measured FORWARD (positive
   // accumulation), NOT a backward lastPromptTokens-minus-history diff (which ranged system-preamble +
@@ -4228,11 +4228,11 @@ function compactReqBudgetChars() {
   // chunked path, and the single-shot compact request itself got 400ed -- deadlock.
   // char scale kept at 1.8/token (zh-mixed); token floors for injection and reply.
   const perTok = 1.8;
-  if (!(maxCtx && maxCtx > 0)) return 24000;
+  if (!(((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) && ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) > 0)) return 24000;
   const injectTok = _compactInjectTok();   // shared: standing injection (B: measured floor), not just 10%
-  const replyTok = Math.max(800, Math.floor(maxCtx * 0.05));      // the summarise reply itself
+  const replyTok = Math.max(800, Math.floor(((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) * 0.05));      // the summarise reply itself
   const safety = 0.92;  // CJK-heavy chunks run ~1 char/token, so the 1.8 estimate over-counts capacity; trim a pad so the worst chunk still fits
-  const tok = Math.floor(Math.max(Math.floor(maxCtx * 0.12), maxCtx - injectTok - replyTok) * safety);
+  const tok = Math.floor(Math.max(Math.floor(((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) * 0.12), ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) - injectTok - replyTok) * safety);
   return Math.max(6000, Math.floor(tok * perTok));
 }
 const COMPACT_SYS = "你是对话压缩器。把给定的对话历史合并为一份紧凑但信息完整的摘要：保留任务目标、已完成的步骤与结果、关键文件/命令/数据、重要决定、未完成的事项与下一步计划。不要评论，不要客套，直接输出摘要正文。";
@@ -4242,7 +4242,7 @@ const COMPACT_SYS = "你是对话压缩器。把给定的对话历史合并为�
 // Exposed as a function so tests can assert the slider actually moves it.
 function computeTailBudgetChars() {
   const pct = +settings.compactTarget || 25;
-  return (maxCtx && maxCtx > 0) ? maxCtx * 3 * (pct / 100) : 1e9;
+  return (((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) && ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) > 0) ? ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) * 3 * (pct / 100) : 1e9;
 }
 
 // splitForCompact migrated to app_core.js (2026-12-07): pure over renderMsgForCompact,
@@ -4256,7 +4256,7 @@ function computeTailBudgetChars() {
 // Standing-injection token estimate: the memory/rules injection rides along on EVERY
 // request, so history compaction and memory merge both charge for it. One source of truth.
 function _compactInjectTok() {
-  const base = maxCtx > 0 ? maxCtx : 16384;
+  const base = ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) > 0 ? ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) : 16384;
   return Math.max(8000, Math.floor(base * 0.10), measuredInjectTokens());
 }
 // 压缩后摘要预算（方案A 2026-11）：分段 summarise 调用的 max_tokens 出厂上限。
@@ -4281,15 +4281,15 @@ function compactSummaryMaxTokens() {
 }
 function compactChunkMaxTokens(requestChars) {
   const userCap = compactSummaryMaxTokens();   // 采样抽屉可调：settings.compactSummaryBudget，非法回落默认
-  if (!(maxCtx > 0)) return userCap;
+  if (!(((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) > 0)) return userCap;
   // Pure-frontend math: the gateway RESETS tracked occupancy for compact-flagged requests,
   // so its dynamic output ceiling assumes a near-empty window and can balloon the reply to
   // the edge. The chunk prompt is bounded by compactReqBudgetChars; the injection still
   // rides along on EVERY request, so charge for it here too before giving the reply room.
   const promptTok = Math.ceil(requestChars / 4);
   const injectTok = _compactInjectTok();   // shared: standing injection (B: measured floor)
-  const reserve = Math.floor(maxCtx * 0.05);
-  const safe = maxCtx - promptTok - injectTok - reserve;
+  const reserve = Math.floor(((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) * 0.05);
+  const safe = ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) - promptTok - injectTok - reserve;
   return Math.min(userCap, Math.max(800, safe));   // userCap 调大仍被 safe 封顶 -> 绝不超窗（load-bearing）
 }
 // Compression is a PURE summarisation task: a long thinking chain only adds latency
@@ -4502,8 +4502,8 @@ let autoCompactRetryTimer = null;         // one-shot re-check armed while past 
 // The speed rule below needs a real baseline to compare against - without one it stays silent.
 let speedBaseline = null;
 function recordSpeedBaseline(st) {
-  if (st == null || st.tokS == null || !maxCtx) return;
-  if (st.prompt == null || st.prompt >= maxCtx * 0.4) return;   // only low-occupancy turns calibrate
+  if (st == null || st.tokS == null || !((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0)) return;
+  if (st.prompt == null || st.prompt >= ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) * 0.4) return;   // only low-occupancy turns calibrate
   if ((st.completion || 0) < 20) return;                        // too few tokens -> noisy sample
   speedBaseline = speedBaseline == null ? st.tokS : Math.max(speedBaseline, st.tokS);
 }
@@ -4548,19 +4548,19 @@ function maybeAutoCompact() {
   // (方案A). lastPromptTokens is still required so a brand-new session with no usage of its own
   // never self-compacts just because OTHER sessions filled the engine pool (that is contention).
   const triggerTok = Math.max(((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0) || 0, engineRealTokensOf());
-  const pastThreshold = maxCtx && ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0) && triggerTok >= (autoCompactThreshold() / 100) * maxCtx;
+  const pastThreshold = ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) && ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0) && triggerTok >= (autoCompactThreshold() / 100) * ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0);
   if (autoCompactCooldown > Date.now()) {
     if (pastThreshold && !autoCompactRetryTimer)
       autoCompactRetryTimer = setTimeout(() => { autoCompactRetryTimer = null; maybeAutoCompact(); }, autoCompactCooldown - Date.now());
     return;
   }
-  if (!maxCtx || !((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0)) return;
-  if (messages.length <= 6 && !(pastThreshold && (settings.compactPct > 0 || ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0) >= maxCtx * 0.95))) return;      // tiny chats stay whole -- unless the window is genuinely full
+  if (!((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) || !((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0)) return;
+  if (messages.length <= 6 && !(pastThreshold && (settings.compactPct > 0 || ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0) >= ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) * 0.95))) return;      // tiny chats stay whole -- unless the window is genuinely full
   // rule 1: window rule (unchanged) - fires at threshold% of the physical window
-  let fire = triggerTok >= (autoCompactThreshold() / 100) * maxCtx;
+  let fire = triggerTok >= (autoCompactThreshold() / 100) * ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0);
   // rule 2: speed rule - measured decode speed fell below 85% of the low-occupancy
   // baseline while we are past half the window. Whichever rule fires first wins.
-  if (!fire && !settings.compactPct && speedBaseline != null && ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0) >= maxCtx * 0.5) {
+  if (!fire && !settings.compactPct && speedBaseline != null && ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0) >= ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) * 0.5) {
     const st = lastTurnSpeed();
     const drop = +settings.speedDropPct || 50;   // slider: how far below baseline = fire (default 50%)
     if (st && st.tokS < speedBaseline * (1 - drop / 100)) fire = true;
@@ -5943,10 +5943,10 @@ function _memCompactReservePct() {
 function memCompactChunkTokens() {
   const ov = (settings && settings.memCompactChunkTokens) | 0;
   if (ov > 0) return ov;
-  if (!(maxCtx > 0)) return MEM_COMPACT_CHUNK_DEFAULT;
+  if (!(((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) > 0)) return MEM_COMPACT_CHUNK_DEFAULT;
   const injectTok = _compactInjectTok();
-  const reserve = Math.max(4096, Math.floor(maxCtx * _memCompactReservePct()));   // room for the merged reply
-  const safe = maxCtx - injectTok - reserve;
+  const reserve = Math.max(4096, Math.floor(((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) * _memCompactReservePct()));   // room for the merged reply
+  const safe = ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) - injectTok - reserve;
   return Math.min(12000, Math.max(2000, safe));
 }
 async function realLlmCompact(text, store) {
@@ -6989,7 +6989,7 @@ function scopeName(scope, group) {
     window.AppState.register("messages", messages);
     // AppState 收态试点(2026-12-08 第三步)：maxCtx 标量登记为 seam 真相源。number 是值类型，register 登记的是此刻数值快照(非活引用)，
     // 故后续每处 maxCtx=X 都必须 set-sync(seam 真相源完全靠 set 跟随)；register 仅登记 boot 期初值 0 占位。保留 let maxCtx 词法绑定(harness 不动)。
-    window.AppState.register("maxCtx", maxCtx);
+    window.AppState.register("maxCtx", 0);
     // AppState 收态试点(2026-12-08 第四步)：lastPromptTokens 标量登记为 seam 真相源。number 值类型，register 登记的是此刻数值快照(非活引用)，
     // 故每处 lastPromptTokens=X 都必须 set-sync(5 处；seam 真相源完全靠 set 跟随)；register 仅登记 boot 初值 0 占位。保留 let 词法绑定(harness 不动)。
     window.AppState.register("lastPromptTokens", 0);   // 接管: 退役 let 绑定, seam 登记初值 0; 读写全走 AppState
@@ -9781,7 +9781,7 @@ async function streamAssistant(targetSession = null) {
     tokS: outTokS,               // output-phase speed (content tokens / generation time)
     thinkTokS: thinkTokS,        // reasoning-phase speed (when the engine reports reasoning tokens)
     ctxUsed: pt,                 // context consumed this turn ≈ its prompt tokens (null = unknown)
-    ctxMax: maxCtx || 0,
+    ctxMax: ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) || 0,
     cache: (typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastCacheTokens") : 0 || 0, // so switching sessions can restore the fill + cache-hit readout
     thinkSecs: m.thinkSecs != null ? Math.round(m.thinkSecs * 10) / 10 : null,
     partial: n == null,          // no usage arrived: the footer carries duration-only figures

@@ -49,7 +49,7 @@ win.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) });
 
 // Batch-3A: app_utils.js must load before app.js (moved helpers)
 const __utilsSrc = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "");
-const appCode = __utilsSrc + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
+const appCode = __utilsSrc + "\n" + fs.readFileSync(path.join(WEB, "app_core.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");  // 接管: 补 app_core.js 链
 win.eval(fs.readFileSync(path.join(WEB, "i18n.js"), "utf8"));
 win.eval(fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8").replace(/"use strict";?/, ""));
 win.eval(appCode + `
@@ -58,7 +58,7 @@ win.eval(appCode + `
   setMessages: (m) => { messages = m; },
   trimFallback: () => { try { compactLocalTrimFallback(); } catch (e) { /* renderChat/saveChat tail side-effect */ } },
   tailBudgetChars: () => computeTailBudgetChars(),
-  setMaxCtx: (v) => { maxCtx = v; },
+  setMaxCtx: (v) => { AppState.set("maxCtx", v); },  // 接管: 词法绑定退役, 写 seam
   setTarget: (v) => { settings.compactTarget = v; },
   setFailure: (o) => { _lastCompactFailure = o; },
   renderDebug: () => { try { renderDebug(); } catch (e) { } },

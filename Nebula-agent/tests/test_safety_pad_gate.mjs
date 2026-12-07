@@ -39,7 +39,7 @@ check("differential setup: no-pad twin differs", noPad !== body);
 function run(bodyTxt, maxCtx, inj) {
   const helper = "function _compactInjectTok(){const b=maxCtx>0?maxCtx:16384;return Math.max(8000,Math.floor(b*0.10),measuredInjectTokens());}\n";
   const src2 = helper + bodyTxt + "\nreturn compactReqBudgetChars();";
-  return new Function("maxCtx", "measuredInjectTokens", src2)(maxCtx, () => inj);
+  return new Function("maxCtx", "measuredInjectTokens", "AppState", src2)(maxCtx, () => inj, { get: (k) => (k === "maxCtx" ? maxCtx : 0), set: () => {} });  // 接管: AppState seam mock 桥接形参 maxCtx
 }
 
 const maxCtx = 131072; // selected real window

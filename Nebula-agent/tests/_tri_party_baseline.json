@@ -158,6 +158,18 @@
       "app_utils.js"
     ]
   ],
+  "test_compact_fallback_jsdom.mjs": [
+    [
+      "app.js",
+      "app_core.js"
+    ]
+  ],
+  "test_compact_target.mjs": [
+    [
+      "app.js",
+      "app_core.js"
+    ]
+  ],
   "test_compact_summary_budget_jsdom.mjs": [
     [
       "app.js",

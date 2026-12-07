@@ -21,8 +21,8 @@ win.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventList
 win.localStorage.setItem("strata.lang", "en");
 win.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) });
 
-let appCode = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
-appCode += "\n;window.__api = { memCompactChunkTokens, setSettings:(s)=>{settings=Object.assign({},settings,s);}, setMaxCtx:(v)=>{maxCtx=v;} };";
+let appCode = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "") + "\n" + fs.readFileSync(path.join(WEB, "app_core.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");  // 接管: 补 app_core.js 链
+appCode += "\n;window.__api = { memCompactChunkTokens, setSettings:(s)=>{settings=Object.assign({},settings,s);}, setMaxCtx:(v)=>{AppState.set('maxCtx', v);} };";  // 接管: 写 seam
 win.eval(appCode);
 const api = win.__api;
 api.setSettings({ memCompactChunkTokens: 0 });   // AUTO mode so the reserve feeds the formula

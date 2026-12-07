@@ -67,9 +67,9 @@ const bigMsgs = [{ role: "user", content: "x".repeat(90000) }];  // history size
 
 function runInject(maxCtx, lastPromptTokens, messages, model, preambleBytes, src){
   const f = new Function("maxCtx", "lastPromptTokens", "messages", "estMsgChars", "estWireChars",
-      "apiMessages", "currentModel",
+      "apiMessages", "currentModel", "AppState",
       (src || FUNC) + "\nreturn measuredInjectTokens();");
-  return f(maxCtx, lastPromptTokens, messages, estMsgChars, estWireChars, makeApiMessages(preambleBytes), () => model);
+  return f(maxCtx, lastPromptTokens, messages, estMsgChars, estWireChars, makeApiMessages(preambleBytes), () => model, { get: (k) => (k === "maxCtx" ? maxCtx : (k === "lastPromptTokens" ? lastPromptTokens : 0)), set: () => {} });  // 接管: AppState seam mock 桥接形参 maxCtx + lastPromptTokens
 }
 
 // ================= (1) GUARD-PARITY: the bail decision (maxCtx=0 + declared window must NOT bail) =================

@@ -577,37 +577,56 @@ const col0Msg = appjsCol0Msg.split("\n").filter(l => (REG_MSG.test(l) || SET_MSG
 ok(col0Msg.length >= 1,
    "L16-DECOY a col-0 hoist of the messages register trips the no-boot-reach lock");
 
-// ---- L17 AppState collect maxCtx progressive-registration pilot (2026-12-08 step-3; 3rd core let, a SCALAR) --
-// maxCtx is a number (3rd core let; token~47, far smaller face than settings/messages). Unlike settings (object)
-// and messages (array), a scalar is a VALUE type: AppState.register snapshots the value at registration time, so
-// later `maxCtx = X` does NOT update the seam. Hence EVERY assignment (2 real ones, the L4190 mention is a comment)
-// must set-sync the seam; the register only bootstraps the initial value 0. The pilot keeps `let maxCtx` intact.
-const REG_MAX = /AppState\.register\(\s*["']maxCtx["']\s*,\s*maxCtx\s*\)/;
-const SET_MAX = /AppState\.set\(\s*["']maxCtx["']\s*,\s*maxCtx\s*\)/;
-ok(REG_MAX.test(appjs), "L17a app.js registers maxCtx into the seam (scalar value-snapshot handle registered)");
-const maxSetHits = appjs.split("\n").filter(l => SET_MAX.test(l));
-ok(maxSetHits.length === 2,
-   "L17b app.js set-syncs the seam at ALL maxCtx assignments (2 real; scalar values never auto-follow so every = must set); got " + maxSetHits.length);
-ok(/let maxCtx = 0;/.test(appjs),
-   "L17c the `let maxCtx` lexical binding is KEPT (progressive registration, not a read-site rewrite)");
-// L17d: the new AppState references must NEVER be a col-0 top-level init (would boot-reach before the ~90 harness
-// evals that omit app_core.js). Every register/set line must be indented (inside the guard / inside a function body).
-const maxRefLines = appjs.split("\n").filter(l => REG_MAX.test(l) || SET_MAX.test(l));
-ok(maxRefLines.length >= 1 && maxRefLines.every(l => /^\s/.test(l)),
-   "L17d every maxCtx register/set line is indented (runtime guard), never col-0 -> no boot-reach before omit-app_core evals");
-// decoy: drop the register line -> L17a trips
-const appjsNoRegMax = appjs.split("\n").filter(l => !REG_MAX.test(l)).join("\n");
-ok(REG_MAX.test(appjs) && !REG_MAX.test(appjsNoRegMax),
-   "L17-DECOY drop AppState.register('maxCtx', maxCtx) trips the registration lock");
-// decoy: filter OUT the set-sync lines -> L17b count drops and trips
-const appjsNoSetMax = appjs.split("\n").filter(l => !SET_MAX.test(l)).join("\n");
-ok(SET_MAX.test(appjs) && appjsNoSetMax.split("\n").filter(l => SET_MAX.test(l)).length < 2,
-   "L17-DECOY drop the maxCtx set-sync lines trips the every-assignment lock");
-// decoy: a col-0 hoist of the maxCtx register trips L17d
-const appjsCol0Max = appjs + "\nAppState.register(\"maxCtx\", maxCtx);\n";
-const col0Max = appjsCol0Max.split("\n").filter(l => (REG_MAX.test(l) || SET_MAX.test(l)) && !/^\s/.test(l));
-ok(col0Max.length >= 1,
-   "L17-DECOY a col-0 hoist of the maxCtx register trips the no-boot-reach lock");
+// ---- L17 AppState TAKEOVER maxCtx (2026-12-08 stage-4 标量接管; scope-lift: let 退役, 读写全走 seam) --
+// TAKEOVER 2026-12-08 stage-4: maxCtx(number 标量, 值类型)。接管前为渐进登记双写(每赋值 set-sync, register 快照);
+// 接管后词法 let 声明 L3746 整行注释化, register 登记初值 0, 2 写点直接 set(...,<新值>) __mxEng/_declW, 读点全走 AppState.get。
+// number 是值类型 -> seam 不会活引用跟随, 故每个写点必须显式 set 新值(无 set-sync 双写)。锁「register 0 + 写 seam 新值 + 读 seam 次数 + 词法退役」。含接管专属 decoy 证 load-bearing。
+const REG_MAX_TKO = /AppState\.register\(\s*["']maxCtx["']\s*,\s*0\s*\)/;
+const SET_MAX_TKO = /AppState\.set\(\s*["']maxCtx["']\s*,\s*(__mxEng|_declW)\s*\)/;
+const GET_MAX_TKO = /AppState\.get\(\s*["']maxCtx["']\s*\)/;
+ok(REG_MAX_TKO.test(appjs), "L17a app.js register(\"maxCtx\", 0) 登记初值(post-takeover, 词法绑定已退役)");
+const maxSetTKO = appjs.split("\n").filter(l => SET_MAX_TKO.test(l));
+ok(maxSetTKO.length === 2,
+   "L17b app.js 2 处写点都直接 AppState.set(\"maxCtx\", <新值>)（number 值类型每写必 set, 不再 set(…,maxCtx)）；got " + maxSetTKO.length);
+// 读 seam 用「出现次数」计(部分行一行含 2 个读点, 如三元/复合表达式), 故次数(36) > 行数(29)。
+const maxGetCount = appjs.split("AppState.get(\"maxCtx\")").length - 1;
+ok(maxGetCount === 36,
+   "L17c app.js 36 处读点都走 AppState.get(\"maxCtx\")（按出现次数计; 面板/inspector/measured/autoCompact/compact chunk/speed）；got " + maxGetCount);
+// L17d 词法绑定彻底退役: 除注释 + AppState 字符串 key 外, 不应再有裸 maxCtx 标识符被引用。
+const lexMaxTKO = appjs.split("\n").filter(l => {
+   if (l.trim().startsWith("//")) return false;
+   const cut = l.replace(/\/\/.*$/, "");
+   const cut2 = cut.replace(/"(?:[^"\\]|\\.)*"/g, function(m){return m.indexOf("maxCtx") !== -1 ? "X".repeat(m.length) : m;});
+   return /\bmaxCtx\b/.test(cut2);
+});
+ok(lexMaxTKO.length === 0,
+   "L17d 词法 maxCtx 标识符已从非注释非字符串上下文退役；lexRefs=" + lexMaxTKO.length + (lexMaxTKO.length ? " first="+lexMaxTKO[0].trim().slice(0,140) : ""));
+// L17e 接管后这些 register/set/get 行仍不得是 col-0 顶层 init(会在省略 app_core 的 harness eval 前 boot-reach)。
+const maxRefLinesTKO = appjs.split("\n").filter(l => REG_MAX_TKO.test(l) || SET_MAX_TKO.test(l) || GET_MAX_TKO.test(l));
+ok(maxRefLinesTKO.length >= 1 && maxRefLinesTKO.every(l => /^\s/.test(l)),
+   "L17e 所有 maxCtx register/set/get 行都缩进(非 col-0) -> 不在省略 app_core 的 eval 前 boot-reach");
+// decoy: drop register 0 行 -> L17a trips
+const appjsNoRegMaxTKO = appjs.split("\n").filter(l => !REG_MAX_TKO.test(l)).join("\n");
+ok(REG_MAX_TKO.test(appjs) && !REG_MAX_TKO.test(appjsNoRegMaxTKO),
+   "L17-DECOY drop AppState.register(\"maxCtx\", 0) trips the registration lock");
+// decoy: drop set 新值行 -> L17b 归零
+const appjsNoSetMaxTKO = appjs.split("\n").filter(l => !SET_MAX_TKO.test(l)).join("\n");
+ok(SET_MAX_TKO.test(appjs) && appjsNoSetMaxTKO.split("\n").filter(l => SET_MAX_TKO.test(l)).length < 2,
+   "L17-DECOY drop the set-新值 lines trips the write-side lock");
+// decoy: drop 含 get 的读 seam 行 -> L17c 计数降(证按次数计仍 load-bearing)
+const appjsNoGetMaxTKO = appjs.split("\n").filter(l => !GET_MAX_TKO.test(l)).join("\n");
+ok(appjs.split("AppState.get(\"maxCtx\")").length - 1 === 36 && appjsNoGetMaxTKO.split("AppState.get(\"maxCtx\")").length - 1 < 36,
+   "L17-DECOY drop the AppState.get(\"maxCtx\") read lines trips the read-side count lock");
+// decoy(接管专属): 把一处写回退旧双写形态, L17d 词法锁应翻红
+const appjsBackMaxTKO = appjs.replace('AppState.set("maxCtx", _declW)', 'maxCtx = _declW; if (typeof AppState !== "undefined" && AppState.set) AppState.set("maxCtx", maxCtx);');
+const lexBackMaxTKO = appjsBackMaxTKO.split("\n").filter(l => {
+   if (l.trim().startsWith("//")) return false;
+   const cut = l.replace(/\/\/.*$/, "");
+   const cut2 = cut.replace(/"(?:[^"\\]|\\.)*"/g, function(m){return m.indexOf("maxCtx") !== -1 ? "X".repeat(m.length) : m;});
+   return /\bmaxCtx\b/.test(cut2);
+});
+ok(lexBackMaxTKO.length > 0,
+   "L17-DECOY 把一处写回退试点旧形态, 词法锁 L17d 应翻红(证 L17d 非装饰)");
 
 // ---- L18 AppState TAKEOVER lastPromptTokens (2026-12-08 stage-3 sister; scope-lift: 姊妹 let 退役, 读写全走 seam) --
 // TAKEOVER 2026-12-08 stage-3: lastPromptTokens 是 lastCacheTokens(见 L20)的同 let 行姊妹, 本轮一并退役。

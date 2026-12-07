@@ -65,7 +65,7 @@ win.eval(app + `
 ;window.__api = {
   renderInspector,
   setEngine: (v) => { engineMonitor = v; },
-  setMaxCtx: (v) => { maxCtx = v; },
+  setMaxCtx: (v) => { AppState.set("maxCtx", v); },  // 接管: 词法绑定退役, 写 seam
   setUsed: (v) => { AppState.set("lastPromptTokens", v); },  // 接管: 词法绑定退役, 写 seam
   setTab: (v) => { tab = v; },
   setBusy: (v) => { busy = v; },

@@ -55,13 +55,13 @@ if (typeof win.requestAnimationFrame !== "function") win.requestAnimationFrame =
 win.localStorage.setItem("strata.lang", "en");
 win.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) });
 
-const appCode = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "") + "\n" + fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
+const appCode = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "") + "\n" + fs.readFileSync(path.join(WEB, "app_core.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");  // 接管: 补 app_core.js 链
 win.eval(fs.readFileSync(path.join(WEB, "i18n.js"), "utf8"));
 win.eval(appCode + `
 ;window.__api = {
   compactChunkMaxTokens,
   compactSummaryMaxTokens,
-  setMaxCtx: (v) => { maxCtx = v; },
+  setMaxCtx: (v) => { AppState.set("maxCtx", v); },  // 接管: 词法绑定退役, 写 seam
   setBudget: (v) => { settings.compactSummaryBudget = v; },
   loadDrawer: (s) => loadDrawer(s),
   MIN: COMPACT_SUMMARY_BUDGET_MIN, MAX: COMPACT_SUMMARY_BUDGET_MAX, DEF: COMPACT_SUMMARY_BUDGET_DEF,
