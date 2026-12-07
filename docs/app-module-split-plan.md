@@ -59,6 +59,14 @@ C 档前置闸门已建、真拆已开始，按「0 引用起步→逐个读研�
 - **配套门禁（2026-12-07）**：`tests/test_tri_party_scripts.mjs` 三方对账——index.html script 清单（权威）vs 测试 concat boot 链（冻结基线 `tests/_tri_party_baseline.json`，只许增腿不许丢腿）vs 真页 e2e 复制清单（必含全部 app 脚本）。搬叶子后凡测试 boot 链获得新腿须重生成基线，否则 T3 红（该机制已实咬一次：app_utils_jsdom 加 app_core 腿后即时翻红）。
 - **收尾硬证**：每拆一次全套回归 `REGRESSION: ALL GREEN`（含 APP_CORE_CONTRACT 全 L1–L11）；`git numstat == --ignore-cr-at-eol` 零行尾污染（含 i/-text 测试文件按 HEAD blob 字节重建）；commit + push origin/main 同步 0 0。C 档真正的价值是把「视图函数经 app_core 承载、调用点经共享 classic-script realm 解析」立成合法、回归全绿、可逐项回滚的先例——四叶子 + helper 接缝各有独立 commit 可单点回滚。
 
+## 阶段性收尾（2026-12-07，A 档纯叶子已采尽 → C 档转入可选深拆期）
+
+本轮据实标注拆分链当前进展（回滚点 = tag `v-baseline-2026-12-07-f`，本轮不拆新叶子）：
+
+- **A 档（零模块级共享态耦合、可 byte-identical 裸搬的纯叶子）已采尽**：把本轮一次性 AST 候选扫描固化成可复用只读工具 `tools/scan_app_leaves.py`，实测 app.js 501 个 ≥5 行顶层函数中 **ext=0（body 不读任何模块级共享声明）= 0、ext=1（走接缝可拆）= 0、ext≥2（高耦合）= 501**。即所有「输入→输出零耦合」叶子都已摘入 app_calc / app_data / app_core / app_utils，app.js 剩下的全是引用 ≥2 个顶层声明的视图 / 流式 / 状态多对多函数。
+- **C 档转入「可选深拆期」**：剩余每叶都要走 `AppState.resolveHelper` 接缝逐叶研判（DOM / 流式 / 状态读写多对多），工时与风险陡增、减行收益边际递减，故不再主动拆；是否继续深拆按需另拍板。日后想深拆时一键重扫 ext 三档分布：`python tools/scan_app_leaves.py`（粗筛非终审，每个 ext=0 候选仍须逐个读 body 核验对象默认值 / 模板 / property-key 启发式误差后再搬）。
+- 本轮两项产出：① 本「阶段性收尾」标注（中英双版）；② 固化扫描器 `tools/scan_app_leaves.py`（py_compile + 真跑坐实 ext=0=0 后入库）。`app.js` 实测仍 13810 行，但已稳定、契约全绿、可单点回滚。
+
 ## 每阶段统一纪律（沿用既有铁律）
 
 1. 改 app.js 前先备份 `app.js.bak-<主题>`。
