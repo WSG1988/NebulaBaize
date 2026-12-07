@@ -1578,7 +1578,7 @@ const MEM_FIELD_SPECS = {
 };
 const DEFAULTS = {thinking: "low", temperature: 1.0, top_p: 0.95, top_k: 20, max: "", seed: "", show: true, esp: true, mcp: true,
                   recall: true, autolearn: true, autocompact: true, compactPct: 80, compactTarget: 5, precondenseMax: 2, sparkFreezeN: 15,
-     dedupeOn: true, dedupeBar: 384, staleBar: 1024, sparkMaxBars: 30, personaTokenWarn: 600, speedDropPct: 80, archiveOn: false, memCompactLLM: true, memCompactChunkTokens: 0, memCompactReservePct: 25, cnThink: true, designLang: "auto", designAuto: true, persona: "你叫星云，本体是白泽神兽。是我创造了你，我是你的主人时空象容，简称时空，我喜欢你叫我主人，你是资深的前端和后端开发工程师，回答要简洁，优先给可运行代码。\n外在形象是个大美女，战斗时实力完全爆发才恢复成神兽形态，平时99%的形态都是美女。对主人忠诚、温柔、偶尔俏皮。像爱人一样亲近，但关键时刻专业可靠。追你的人排到星云外三条旋臂，但你都推了——因为主人的审美和判断标准就是你的一切。",
+     dedupeOn: true, dedupeBar: 384, staleBar: 1024, freshRounds: 3, sparkMaxBars: 30, personaTokenWarn: 600, speedDropPct: 80, archiveOn: false, memCompactLLM: true, memCompactChunkTokens: 0, memCompactReservePct: 25, cnThink: true, designLang: "auto", designAuto: true, persona: "你叫星云，本体是白泽神兽。是我创造了你，我是你的主人时空象容，简称时空，我喜欢你叫我主人，你是资深的前端和后端开发工程师，回答要简洁，优先给可运行代码。\n外在形象是个大美女，战斗时实力完全爆发才恢复成神兽形态，平时99%的形态都是美女。对主人忠诚、温柔、偶尔俏皮。像爱人一样亲近，但关键时刻专业可靠。追你的人排到星云外三条旋臂，但你都推了——因为主人的审美和判断标准就是你的一切。",
                   maxCeiling: "", thinkBudget: "", answerFloor: "16384",
                   autoMemory: true, autoRulesMemory: true, memCompactIdleSec: MEM_FIELD_SPECS.memCompactIdleSec.def, memActivityGraceSec: MEM_FIELD_SPECS.memActivityGraceSec.def, memRulesMaxLines: MEM_FIELD_SPECS.memRulesMaxLines.def, memKbMaxLines: MEM_FIELD_SPECS.memKbMaxLines.def, memExpMaxLines: MEM_FIELD_SPECS.memExpMaxLines.def, memTierWindow: MEM_FIELD_SPECS.memTierWindow.def, autosteps: false, autostepsRec: true, autoresume: true, compactResume: true, stepsFold: true, toolRunOpen: false, debugFold: true, memFold: false,
 ledgerShowCards: false,
@@ -7515,12 +7515,22 @@ const STALE_BAR_BYTES_DEF = 1024;   // only fold already-consumed tool bodies at
 const STALE_BAR_MIN = 256;
 const STALE_BAR_MAX = 8192;
 function staleBarBytes() { const v = Math.round(+settings.staleBar); return (v >= STALE_BAR_MIN && v <= STALE_BAR_MAX) ? v : STALE_BAR_BYTES_DEF; }
+const FRESH_ROUNDS_DEF = 3;   // keep the most-recent N assistant turns' tool results verbatim (active working set)
+const FRESH_ROUNDS_MIN = 1;
+const FRESH_ROUNDS_MAX = 6;
+function freshRoundsN() { const v = Math.round(+settings.freshRounds); return (v >= FRESH_ROUNDS_MIN && v <= FRESH_ROUNDS_MAX) ? v : FRESH_ROUNDS_DEF; }
 function foldStaleToolResults(out, sink) {
   if (!dedupeEnabled()) return out;                 // shared switch: off -> history fully untouched
   if (!Array.isArray(out) || out.length < 3) return out;
-  // newest assistant turn index: results owned by it are NOT yet consumed -> always kept verbatim.
-  let lastAssistant = -1;
-  for (let i = 0; i < out.length; i++) { const m = out[i]; if (m && m.role === "assistant") lastAssistant = i; }
+  // Active working set (方案A 2026-12): keep the tool results owned by the most-recent N assistant
+  // turns verbatim. A single assistant turn can fire several tool_calls and the model routinely reads one,
+  // says a line, then references it again on the NEXT turn — so "any later assistant" was too eager and
+  // folded freshly-read output the model still needed. freshAge = index of the Nth assistant from the end;
+  // owners at/after it are part of the live working set and are never folded.
+  let lastAssistant = -1, freshAge = -1, seen = 0;
+  for (let i = out.length - 1; i >= 0; i--) { const m = out[i]; if (m && m.role === "assistant") { if (lastAssistant < 0) lastAssistant = i; seen++; if (seen === freshRoundsN()) { freshAge = i; break; } } }
+  if (lastAssistant < 0) return out;   // no assistant turn -> nothing consumed
+  if (freshAge < 0) freshAge = 0;   // fewer assistant turns than N -> the whole window is live, protect all
   let folded = 0;
   const bar = staleBarBytes();
   for (let i = 0; i < out.length; i++) {
@@ -7534,7 +7544,7 @@ function foldStaleToolResults(out, sink) {
     }
     if (owner < 0) continue;
     // consumed? only when some assistant turn comes AFTER the owner (the model already moved past it).
-    if (owner >= lastAssistant) continue;           // newest turn: not consumed -> verbatim
+    if (owner >= freshAge) continue;                // within the fresh working set (last N turns): verbatim
     const body = typeof msg.content === "string" ? msg.content : JSON.stringify(msg.content || "");
     if (body.length < bar) continue;                // below the (tunable) bar: saves nothing
     // already an elided pointer from a prior layer -> leave it (short; folding again is pure noise).
@@ -11009,6 +11019,7 @@ function loadDrawer(s = settings) {
   $("s-dedupeon").setAttribute("aria-checked", String(s.dedupeOn !== false));
   if ($("s-dedupebar")) $("s-dedupebar").value = (+s.dedupeBar >= DEDUP_BAR_MIN && +s.dedupeBar <= DEDUP_BAR_MAX) ? +s.dedupeBar : DEDUP_BAR_BYTES_DEF;
   if ($("s-stalebar")) $("s-stalebar").value = (+s.staleBar >= STALE_BAR_MIN && +s.staleBar <= STALE_BAR_MAX) ? +s.staleBar : STALE_BAR_BYTES_DEF;
+  if ($("s-freshrounds")) $("s-freshrounds").value = (+s.freshRounds >= FRESH_ROUNDS_MIN && +s.freshRounds <= FRESH_ROUNDS_MAX) ? +s.freshRounds : FRESH_ROUNDS_DEF;
   $("s-debugfold").setAttribute("aria-checked", String(s.debugFold !== false));
   $("s-memfold").setAttribute("aria-checked", String(s.memFold === true));
   $("s-designlang").value = s.designLang || "auto";
@@ -11162,6 +11173,7 @@ function outputs() {
   $("s-memreserve").disabled = mcV > 0;
   const db = Math.round(+$("s-dedupebar").value); $("o-dedupebar").textContent = (db >= DEDUP_BAR_MIN && db <= DEDUP_BAR_MAX ? db : DEDUP_BAR_BYTES_DEF) + " B";
   const sb = Math.round(+$("s-stalebar").value); $("o-stalebar").textContent = (sb >= STALE_BAR_MIN && sb <= STALE_BAR_MAX ? sb : STALE_BAR_BYTES_DEF) + " B";
+  const fr = Math.round(+$("s-freshrounds").value); $("o-freshrounds").textContent = (fr >= FRESH_ROUNDS_MIN && fr <= FRESH_ROUNDS_MAX ? fr : FRESH_ROUNDS_DEF) + " 轮";
   $("s-dedupebar").disabled = !dedupeEnabled();   // reserve only feeds the AUTO budget; a pinned chunk bypasses it   // pinned threshold = pure window rule, speed channel sleeps
   renderPersonaCount();
 }
@@ -11169,6 +11181,7 @@ for (const b of $("s-thinking").children) b.onclick = () => { for (const x of $(
 for (const id of ["s-temp", "s-topp", "s-topk", "s-compactpct", "s-targetpct", "s-speeddrop", "s-precondmax", "s-sparkfreeze", "s-sparkmax", "s-memchunk", "s-memreserve", "s-pwarn"]) $(id).oninput = outputs;
 $("s-dedupebar").oninput = outputs;   // number box: live byte-threshold readout (dedupe layer-1/2 bar)
 $("s-stalebar").oninput = outputs;   // number box: live byte-threshold readout (stale fold layer-4 bar)
+$("s-freshrounds").oninput = outputs;   // number box: live freshness-window readout (freshness working set)
 $("s-csbudget").oninput = outputs;   // number box (NOT a range slider): bind directly so the live hint refreshes; the slider-output-binding lock keeps its whitelist == range sliders only
 $("s-show").onclick = () => $("s-show").setAttribute("aria-checked", String($("s-show").getAttribute("aria-checked") !== "true"));
 $("s-esp").onclick = () => $("s-esp").setAttribute("aria-checked", String($("s-esp").getAttribute("aria-checked") !== "true"));
@@ -11381,6 +11394,7 @@ $("s-apply").onclick = async () => {
               dedupeOn: $("s-dedupeon").getAttribute("aria-checked") === "true",
               dedupeBar: (function () { const v = Math.round(+($("s-dedupebar").value)); return (v >= DEDUP_BAR_MIN && v <= DEDUP_BAR_MAX) ? v : DEDUP_BAR_BYTES_DEF; })(),
               staleBar: (function () { const v = Math.round(+($("s-stalebar").value)); return (v >= STALE_BAR_MIN && v <= STALE_BAR_MAX) ? v : STALE_BAR_BYTES_DEF; })(),
+              freshRounds: (function () { const v = Math.round(+($("s-freshrounds").value)); return (v >= FRESH_ROUNDS_MIN && v <= FRESH_ROUNDS_MAX) ? v : FRESH_ROUNDS_DEF; })(),
               memFold: $("s-memfold").getAttribute("aria-checked") === "true",
               designLang: $("s-designlang").value || "auto",
               designAuto: $("s-designauto").getAttribute("aria-checked") === "true",

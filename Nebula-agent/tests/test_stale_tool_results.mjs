@@ -3,7 +3,10 @@
  * folds BYTE-IDENTICAL repeats, so distinct-argument calls (read different files, run different
  * scripts) never trigger it -- a long debug session still drags every file read / shell output
  * verbatim (the real 2026-12 report: tool results were 92% of the history, none dedupable).
- * A result is "consumed" once its owner assistant turn is followed by a NEWER assistant turn.
+ * A result is "consumed" once its owner assistant turn falls OUTSIDE the freshness window
+ * (the last N=freshRoundsN assistant turns are the active working set and are NEVER folded;
+ * default N=3). This suite pins the FOLDING semantics with setFresh(1) (window=latest only,
+ * the pre-方案A behavior); the multi-turn window itself is locked by test_fresh_rounds.mjs.
  *
  * Locked facts (each with a load-bearing / decoy branch):
  *   S1  consumed big result (owner followed by a newer assistant turn, body >= bar) -> folded.
@@ -45,7 +48,7 @@ win.eval(fs.readFileSync(path.join(WEB, "i18n.js"), "utf8"));
 let code = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "") + "\n" + fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app_core.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
 code += `
 ;window.__api = { fold: foldStaleToolResults, defBar: STALE_BAR_BYTES_DEF, barBytes: staleBarBytes,
-  setOn: (v) => { settings.dedupeOn = v; }, setBar: (v) => { settings.staleBar = v; } };`;
+  setOn: (v) => { settings.dedupeOn = v; }, setBar: (v) => { settings.staleBar = v; }, setFresh: (v) => { settings.freshRounds = v; } };`;
 win.eval(code);
 const api = win.__api;
 
@@ -71,7 +74,7 @@ check("default stale bar is the literal 1024", api.defBar === 1024, "defBar=" + 
 check("barBytes() with no settings.staleBar falls back to 1024", api.barBytes() === 1024, "got=" + api.barBytes());
 
 console.log("\n=== S1: a CONSUMED large result folds, the model's already-moved-past body elides ===");
-api.setOn(true); api.setBar(0);
+api.setOn(true); api.setBar(0); api.setFresh(1);
 let out = wire(true, true, true);
 let sink = [];
 const before = out[3].content.length;
@@ -88,7 +91,7 @@ api.fold(out, sink);
 check("t2 (owner IS the last assistant, not consumed) stays verbatim", !out[5].content.startsWith("[stale]"), out[5].content.slice(0,16));
 
 console.log("\n=== S3 (load-bearing): a consumed body UNDER the bar is not folded ===");
-api.setBar(1000);
+api.setBar(1000); api.setFresh(1);
 out = wire(false, true, true);   // body1 only 22 bytes, body2 4000
 sink = [];
 api.fold(out, sink);
@@ -110,7 +113,7 @@ api.fold(out, sink);
 check("a [dedup] pointer is left as-is (no double-fold)", out[3].content.startsWith("[dedup]"), out[3].content.slice(0,12));
 
 console.log("\n=== S6: a fold records a reversible ledger entry (kind stale + full body) ===");
-api.setOn(true); api.setBar(0);
+api.setOn(true); api.setBar(0); api.setFresh(1);
 out = wire(true, true, true); sink = [];
 api.fold(out, sink);
 const st = sink.find((s) => s.kind === "stale");

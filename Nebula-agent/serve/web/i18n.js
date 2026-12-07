@@ -886,6 +886,10 @@
     "drawer.stalebar": "消陈折叠阈值",
     "drawer.stalebar.hint": "已被后续发言消费过的旧工具结果，超过此字节数才折叠成可还原指针（最近还没被读过的不折）。默认 1024 B；调小更激进，调大更保守",
     "drawer.stalebar.tip": "只有已被模型读过并被其后发言消费、且 body 达到该字节数才会被折叠；范围 256-8192",
+"drawer.freshrounds": "新鲜度保留轮数",
+"drawer.freshrounds.hint": "保留最近 N 轮工具结果原样不折（当前+往前 N-1 轮），避免把本轮还要用的输出折掉。默认 3；调大更保守，调小更激进",
+"drawer.freshrounds.tip": "活跃工作集窗口：最近 N 轮 assistant 的工具结果从不折叠；范围 1-6",
+
       "drawer.debugfold.hint": "开：调试页各卡片（Bug 收集箱/日志/网关等）默认折叠，仅显示标题；关：默认展开。用户手动展开/折叠的选择仍会被记住并优先于此项（记忆页卡片不受影响，始终默认展开）",
       "drawer.memfold": "记忆页卡片默认折叠",
       "drawer.memfold.hint": "开：记忆页各卡片（知识库/工作规则/经验等）默认折叠，仅显示标题；关（默认）：默认展开。用户手动展开/折叠的选择仍会被记住并优先于此项（调试页卡片由上方独立开关控制）",
@@ -2518,6 +2522,10 @@
     "drawer.stalebar": "Stale-result fold threshold",
     "drawer.stalebar.hint": "Only tool results the model has already read and that a later reply has acted on are folded into a recoverable pointer, and only once they exceed this many bytes (the most recent, not-yet-read ones stay whole). Default 1024 B; lower is more aggressive, higher more conservative",
     "drawer.stalebar.tip": "A body is folded only when it has been consumed by a later turn AND reaches this many bytes; range 256-8192.",
+"drawer.freshrounds": "Freshness retention (turns)",
+"drawer.freshrounds.hint": "Keep the tool results of the most recent N assistant turns verbatim (current + the N-1 before it) so freshly-read output the model still needs is never folded. Default 3; higher is more conservative (folds less), lower is more aggressive (saves more bytes)",
+"drawer.freshrounds.tip": "Active working-set window: tool results owned by the last N assistant turns are never folded; range 1-6",
+
       "drawer.debugfold.hint": "On: each debug-page card (bug box / log / gateway…) starts collapsed, showing only its title; off: expanded. A card the user manually toggled is remembered and wins over this setting (memory cards are unaffected and always default expanded)",
       "drawer.memfold": "Memory cards default collapsed",
       "drawer.memfold.hint": "On: each memory-page card (knowledge base / workspace rules / experience…) starts collapsed, showing only its title; off (default): expanded. A card the user manually toggled is remembered and wins over this setting (debug cards are controlled by the separate switch above)",
