@@ -2293,3 +2293,16 @@ This work-line's rollback point, on the doc-backfill commit `9f7eec1`, whose anc
 ```
 git tag -a v-baseline-2026-12-07-c 9f7eec141ea603db6ca772334b8ec70a7e396fb3 -F <msg-file>
 ```
+
+## 2026-12-07 series (cont.): raised to -d (final authoritative HEAD after ledger backfill + two chores)
+
+**tag**: `v-baseline-2026-12-07-d` -> `4813b017bfe688b7ab2474984a1348cce7a56bc7`
+
+This work-line's **final authoritative HEAD**, on the ledger-backfill commit `4813b01` (the commit this tag points at). Its ancestor chain includes two independent chores -- `6728d0c` (landing 3 RULES.md memory bullets that were already in effect but never committed: the boot-chain regression rule / MoveHere silently failing in a UI-less session so use ParseName+InvokeVerb + poll / git proxy 7897's intermittent schannel handshake failure so fall back to a direct connection) and `0279945` (models.json selected runtime drift: qwen4-35b -> qwen3.8-flash-next-iq3_s); above them sit the doc backfill `9f7eec1` and the Batch-3A code commit `160c327`. The whole chain is pushed to origin/main (verified 0/0) and was re-verified with the full `run_tests --full` including a real post-green checkout rollback re-verify: VERDICT: TAG IS A WORKING ROLLBACK POINT (ALL GREEN). Annotated tag mirroring the day's -a/-b/-c.
+
+**On remote?**: local tag, not pushed per repo convention, pending decision.
+
+**Rebuild command** (if needed):
+```
+git tag -a v-baseline-2026-12-07-d 4813b017bfe688b7ab2474984a1348cce7a56bc7 -F <msg-file>
+```

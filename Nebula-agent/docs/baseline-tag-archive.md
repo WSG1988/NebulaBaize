@@ -2493,3 +2493,16 @@ git tag -a v-baseline-2026-12-07-b 04d2fc3985fd2aedd3836a87fd5fb12bb4b8b1bd -F <
 ```
 git tag -a v-baseline-2026-12-07-c 9f7eec141ea603db6ca772334b8ec70a7e396fb3 -F <msg-file>
 ```
+
+## 2026-12-07 系列（续）：当前最新回滚点升级 -d（账本补登 + 两 chore 落账后的最终权威 HEAD）
+
+**tag**: `v-baseline-2026-12-07-d` -> `4813b017bfe688b7ab2474984a1348cce7a56bc7`
+
+本条工作线的**最终权威 HEAD**，落账本补登 commit `4813b01`（即本 tag 所指）。其祖先链上含两笔独立 chore——`6728d0c`（RULES.md 3 条别线已生效但一直未 commit 的有效记忆落账：boot 链回归铁律 / MoveHere 送回收站静默失败改用 ParseName+InvokeVerb 轮询 / git 代理 7897 偶发 schannel 握手失败改用直连）与 `0279945`（models.json selected 运行态漂移落账：qwen4-35b → qwen3.8-flash-next-iq3_s）；再上是文档回填 `9f7eec1` 与 Batch-3A 代码 commit `160c327`。全链均已 push origin/main（实跑 0/0 坐实），并经全套 `run_tests --full` 含 post-green 真 checkout 回退复验：VERDICT: TAG IS A WORKING ROLLBACK POINT (ALL GREEN)。annotated tag 镜像当天 -a/-b/-c。
+
+**是否已在远端？**: 本地 tag、按惯例未推、留待拍板。
+
+**重建命令**（如需精确复原）：
+```
+git tag -a v-baseline-2026-12-07-d 4813b017bfe688b7ab2474984a1348cce7a56bc7 -F <msg-file>
+```
