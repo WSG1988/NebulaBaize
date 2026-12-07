@@ -109,6 +109,8 @@ C 档前置闸门已建、真拆已开始，按「0 引用起步→逐个读研�
 **风险点（启动前须知）**：① boot 链 TDZ——app_core 先于 app.js 执行，任何在 app.js col-0 顶层初始化器里调用的函数搬入 app_core 会撞未初始化的 let/const；② strict 加载序；③ 全套 jsdom harness 改动量大；④ 第一步短期不减行（易被误判「没进展」），它是搬迁的前置而非搬迁本身。本轮**仅登记此路线图，未收任何 app.js 态、未拆新叶子、未打 baseline tag**（回滚点仍是 `v-baseline-2026-12-07-f`）。
 > 📌 **接管立项已独立成文**（2026-12-08）：本路线图的「收态 → 接管读点 → 退役 `let` 双写」下阶段已写成独立立项 [`docs/appstate-takeover-plan.md`](appstate-takeover-plan.md)（+ [English](appstate-takeover-plan.en.md)）——八节含七步收态总表、四阶段施工图、风险对策与验收判据；其中**阶段 0（lastCacheTokens 接管试水）已于 2026-12-08 试水完成**（实测适配面：生产 7 处 + harness 仅 1 处 + 门禁翻正 1 块；boot 链已含 `app_core.js` 故 seam 天然可达、阶段 1 适配成本近零）。
 
+> 🚫 **数组型状态 `const` 局部遮蔽接管模型已证伪（2026-12-08，messages 试水实测）**：owner 拍板续做 `messages` 接管时，曾试「逐函数注入 `const messages = AppState.get("messages")`（局部遮蔽顶层 `let`）+ typeof 守卫 + 顶层活别名降级」。三轮证伪层层递进——① 38 处裸 `AppState.get` 令「不加载 app_core 的 harness」（test_thinking/test_nebula 等）抛 `AppState is not defined`（加 typeof 守卫修复）；② 含「整体重赋值 `messages = 新数组`」的函数里 `const` 不可写，抛 `Assignment to constant variable`（撤 7 个）；③ `async` 函数里 `const messages` 是**函数入口时刻的数组快照**，`await` 跨点后顶层 `let` 已被整体重赋值换新数组、局部 const 仍指旧数组，渲染时序错乱致空 bubble（撤 10 个）。最后**二分坐实**：half1(10)/half2(11)/别名各自单独注入都不崩、全 21 叠加才崩。根因定论：`messages` 被 stream/compact **异步渲染链**密集读写、await 跨点整体换引用，`const` 入口快照对这类高频异步数组**本质不适用**。故数组型状态接管必须用**读点现取**（每个读点写 `(typeof AppState!=="undefined"&&AppState.get&&AppState.get("messages"))||<降级>`、每次求值现读 seam 最新引用），**绝不可用 const 局部遮蔽**。`settings`（对象，整体重赋值仅 2 处已 set-sync、属性写全是 mutate 同引用）与标量（maxCtx/activeId 等）无此坑，读点现取成立；唯一铁律仍是「typeof 守卫 + 绝不 col-0 boot-reach」。详见 `docs/messages-readthrough-takeover.md`（+ `.en.md`）。
+
 ## 每阶段统一纪律（沿用既有铁律）
 
 1. 改 app.js 前先备份 `app.js.bak-<主题>`。
