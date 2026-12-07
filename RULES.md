@@ -385,3 +385,5 @@ app_utils→app_core 迁移的 TDZ 前置判据（已两轮验证）：调用点
 修 boot 链类回归（如 Batch-3A 搬迁）：quick 全绿不代表完——--full 档另有独立 boot 形态（test_stale_tab 两腿 concat、tools/_pixel_backstop_fixture 三腿分次 eval、python 驱动的 fixture），须逐个按真实 boot 形态补接线，勿套 quick 档模式一刀切
 Shell.Application 的 Namespace(10).MoveHere 送回收站对无 UI 会话可能静默失败（rc=0 但文件仍在）——改用 NameSpace(dir).ParseName(leaf).InvokeVerb('delete') + 轮询 os.path.exists 确认，才是可靠判据
 本机 git 默认代理 7897 偶发 schannel TLS 握手失败：push 失败先试 -c http.proxy= -c https.proxy= 直连，别急着重启代理
+AppState 收态续收数组型 let(如 messages)：原地 push/splice/length= 不改引用故 seam 自动可见、无需 set，只对「整体重新赋值」(arr=新数组)逐处 set-sync；用字节偏移定位每处赋值结束分号后同行追加 guard(纯追加语句，对 ALONE/INLINE 同行都作用域安全、无 ASI/dangling 风险)，降序插入防偏移漂移
+AppState 收态续收「标量 number」let(如 maxCtx)：number 是值类型，register 登记的是登记时刻的数值快照(非活引用)，后续 =X 不改 seam 旧值，故每个赋值点都必须 set-sync(区别于对象/数组——原地 mutate 不改引用无需 set)；register 仅登记初值占位；侦察时务必排除注释行内的同名赋值(同行 // 之前判定)
