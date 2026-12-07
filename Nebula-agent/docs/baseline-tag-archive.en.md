@@ -11,7 +11,8 @@ below. The old bundles (keeping the newest 14 each on the E/F drives) also conta
 cloning an old bundle can also restore them.
 
 ## Current rollback point (overview · this section is authoritative)
-> Current latest rollback point = `v-baseline-2026-12-07-l` (commit `1e179700c44441b6514be292c7ca3d283060e0f9` = `1e17970`, AppState state-collapse step-6: lastCacheTokens progressive registration dual-write (scalar, cross-line ternary); full regression ALL GREEN, L18d flipped + L20 gates all green, pushed origin/main fast-forward fe4c776..1e17970)
+> Current latest rollback point = `v-baseline-2026-12-07-m` (commit `c706cdacda0a9ee7bad55db2210ba83acf6f0a35` = `c706cda`, AppState state-collapse step-7: sessions progressive registration (array law, collapse pilots complete); full regression ALL GREEN, L21 incl. array-specific lock all green, pushed origin/main fast-forward c074da0..c706cda)
+> Current latest rollback point (previous) = `v-baseline-2026-12-07-l` (commit `1e179700c44441b6514be292c7ca3d283060e0f9` = `1e17970`, AppState state-collapse step-6: lastCacheTokens progressive registration dual-write (scalar, cross-line ternary); full regression ALL GREEN, L18d flipped + L20 gates all green, pushed origin/main fast-forward fe4c776..1e17970)
 > Current latest rollback point (previous) = `v-baseline-2026-12-07-k` (commit `116ba7eed91fbe82bc2da1a7ec2375bafc954671` = `116ba7e`, AppState state-collapse step-5: activeId progressive registration dual-write (scalar); full regression ALL GREEN, L19 gates all green, pushed origin/main fast-forward 45d3739..116ba7e)
 > Current latest rollback point (previous) = `v-baseline-2026-12-07-j` (commit `43c19262ebd26e47b1666b201feabc002358f29f` = `43c1926`, AppState state-collapse step-4: lastPromptTokens progressive registration dual-write (scalar); full regression ALL GREEN, L18 gates all green, pushed origin/main fast-forward 4804055..43c1926)
 > Current latest rollback point (previous) = `v-baseline-2026-12-07-i` (commit `4b033284a05dde813f4e7b82233066756c0b29e0` = `4b03328`, AppState state-collapse step-3: maxCtx progressive registration dual-write (scalar); full regression ALL GREEN, L17 gates all green, pushed origin/main fast-forward 331a558..4b03328)
@@ -2462,4 +2463,23 @@ This tag names the already-pushed authoritative HEAD of this round as the rollba
 **Rebuild command** (if needed):
 ```
 git tag -a v-baseline-2026-12-07-l 1e179700c44441b6514be292c7ca3d283060e0f9 -F <msg-file>
+```
+
+## 2026-12-07 series (cont.): raised to -m (AppState state-collapse step-7: sessions progressive registration, array law, pilots complete)
+
+**tag**: `v-baseline-2026-12-07-m` -> `c706cdacda0a9ee7bad55db2210ba83acf6f0a35`
+
+This tag names the already-pushed authoritative HEAD of this round as the rollback point for step-7 (collecting the seventh and most complex core let `sessions`, token ~68, an array) -- **the core-let collapse pilots are now all seven steps complete**. It freezes the landed changes:
+(1) `serve/web/app.js`: `sessions` (an array, its own single let line, no sibling) is registered as the seam truth-source handle by its **reference** via `AppState.register("sessions", sessions)`. **Array reference semantics**: in-place push/splice/unshift do NOT change the reference so the seam sees them automatically -> NO set (measured 11 mutate sites all set-free); only the **5 whole-array reassignments** (new reference) must set-sync (L359 `= store.get(...)`, L1978/L2109/L2171 `= sessions.filter(...)`, `= backup` in the L2177 undo callback; exact unique anchors after the terminating semicolon, typeof guard). The `let sessions` lexical binding is KEPT (~26 harnesses + read/mutate sites untouched, behaviour byte-identical).
+(2) Collapse-pilot panorama over seven steps (object/array/scalar shapes and all declaration cases): settings(-g) / messages(-h) / maxCtx(-i) / lastPromptTokens(-j) / activeId(-k) / lastCacheTokens(-l) / sessions(-m).
+(3) `tests/test_app_core_contract.mjs` gains L21a-e (register + 5 whole-array set-syncs + kept let binding + never-col-0/no-boot-reach), plus the **array-specific load-bearing lock L21d** (in-place mutate push/unshift/splice lines must NEVER be set-synced, proving the array law -- not the scalar "set every =" law) and its decoy, 4 decoys total load-bearing.
+(4) `docs/app-module-split-plan.md/.en.md` (zh+en) gain a sessions progress section (announcing the seven-step pilots complete, core-let pool empty).
+
+**Verified this round**: `git diff --numstat == --ignore-cr-at-eol` is 8/5/44/4/1, zero eol pollution (test file index=i/lf kept pure LF); full `tools/run_tests.py` via subprocess rc=0 `REGRESSION: ALL GREEN`; batch/sidebar/session-stream/store harnesses individually RC=0 (jsdom lacks EventSource, caught by the test's own try/catch, unrelated to this change); `node --check app.js` passes; commit `c706cda` pushed to origin/main (fast-forward c074da0..c706cda, refetch confirms ahead/behind=0 0).
+
+**On remote?**: local tag, not pushed per the baseline convention (ls-remote origin refs/tags/v-baseline-2026-12-07-m measured empty).
+
+**Rebuild command** (if needed):
+```
+git tag -a v-baseline-2026-12-07-m c706cdacda0a9ee7bad55db2210ba83acf6f0a35 -F <msg-file>
 ```

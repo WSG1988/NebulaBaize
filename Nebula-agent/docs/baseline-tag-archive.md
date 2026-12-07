@@ -8,7 +8,8 @@
 按下方命令即可重建。旧 bundle（E/F 盘各保留最新 14 份）亦含这些 tag，clone 旧 bundle 同样可恢复。
 
 ## 当前回滚点（速览 · 以本节为准）
-> 当前最新回滚点 = `v-baseline-2026-12-07-l`（commit `1e179700c44441b6514be292c7ca3d283060e0f9` = `1e17970`，AppState 收态第六步：lastCacheTokens 渐进登记双写（标量·跨行三元）；全套回归 ALL GREEN、L18d 翻正+L20 门禁全绿、已 push origin/main 快进 fe4c776..1e17970）
+> 当前最新回滚点 = `v-baseline-2026-12-07-m`（commit `c706cdacda0a9ee7bad55db2210ba83acf6f0a35` = `c706cda`，AppState 收态第七步：sessions 渐进登记（数组法·收态试点七步收官）；全套回归 ALL GREEN、L21 含数组专属锁全绿、已 push origin/main 快进 c074da0..c706cda）
+> 当前最新回滚点（上一） = `v-baseline-2026-12-07-l`（commit `1e179700c44441b6514be292c7ca3d283060e0f9` = `1e17970`，AppState 收态第六步：lastCacheTokens 渐进登记双写（标量·跨行三元）；全套回归 ALL GREEN、L18d 翻正+L20 门禁全绿、已 push origin/main 快进 fe4c776..1e17970）
 > 当前最新回滚点（上一） = `v-baseline-2026-12-07-k`（commit `116ba7eed91fbe82bc2da1a7ec2375bafc954671` = `116ba7e`，AppState 收态第五步：activeId 渐进登记双写（标量）；全套回归 ALL GREEN、L19 门禁全绿、已 push origin/main 快进 45d3739..116ba7e）
 > 当前最新回滚点（上一） = `v-baseline-2026-12-07-j`（commit `43c19262ebd26e47b1666b201feabc002358f29f` = `43c1926`，AppState 收态第四步：lastPromptTokens 渐进登记双写（标量）；全套回归 ALL GREEN、L18 门禁全绿、已 push origin/main 快进 4804055..43c1926）
 > 当前最新回滚点（上一） = `v-baseline-2026-12-07-i`（commit `4b033284a05dde813f4e7b82233066756c0b29e0` = `4b03328`，AppState 收态第三步：maxCtx 渐进登记双写（标量）；全套回归 ALL GREEN、L17 门禁全绿、已 push origin/main 快进 331a558..4b03328）
@@ -2694,4 +2695,31 @@ refetch 坐实 ahead/behind=0 0）。
 **重建命令**（如需精确复原）：
 ```
 git tag -a v-baseline-2026-12-07-l 1e179700c44441b6514be292c7ca3d283060e0f9 -F <msg-file>
+```
+
+## 2026-12-07 系列（续）：当前最新回滚点升级 -m（AppState 收态第七步：sessions 渐进登记·数组法·收态试点收官）
+
+**tag**: `v-baseline-2026-12-07-m` -> `c706cdacda0a9ee7bad55db2210ba83acf6f0a35`
+
+本 tag 把本轮**已 push 的权威 HEAD** 命名作收态大重构第七步（续收第七个、也是最复杂的核心 let `sessions`，token ~68 数组）的回滚点——**至此核心 let 收态试点七步全部完成**。
+它固化已落地改动：
+① `serve/web/app.js`：把 `sessions`（数组，独占一行声明、无姊妹）经 `AppState.register("sessions", sessions)` 登记数组**引用**为 seam 真相源。
+   **数组引用语义**：原地 push/splice/unshift 不改引用故 seam 自动可见、不需 set（实测 11 处 mutate 全免 set）；仅 **5 处整体重新赋值**（新引用）必须
+   set-sync（L359 `= store.get(...)`、L1978/L2109/L2171 `= sessions.filter(...)`、L2177 undo 回调内 `= backup`，精确唯一锚定位结束分号后同行追加，typeof 守卫）。
+   保留 `let sessions` 词法绑定（~26 harness + 读/mutate 点零改动、行为逐字节不变）。
+② 收态试点七步全景（覆盖对象/数组/标量三形态及全部声明情形）：settings(-g) / messages(-h) / maxCtx(-i) / lastPromptTokens(-j) / activeId(-k) /
+   lastCacheTokens(-l) / sessions(-m)。
+③ `tests/test_app_core_contract.mjs` 新增 L21a-e（register + 5 处整体换 set-sync + 保留 let 绑定 + 非 col-0 不 boot-reach），含**数组专属 load-bearing 锁
+   L21d**（原地 mutate push/unshift/splice 行绝不得被 set-sync，证用数组法而非「每处都 set」标量法）及其 decoy，共 4 decoy 证 load-bearing。
+④ `docs/app-module-split-plan.md/.en.md` 中英双版回填 sessions 进度节（宣布七步收态试点收官、核心 let 池清空）。
+
+**本轮实测坐实**：`git diff --numstat == --ignore-cr-at-eol` 各 8/5/44/4/1 零行尾污染（test 文件 index=i/lf 保持纯 LF）；全套 `tools/run_tests.py` 经
+subprocess rc=0 实测 `REGRESSION: ALL GREEN`；batch/sidebar/session-stream/store harness 单独 RC=0（jsdom 缺 EventSource 被测试自身 try/catch 捕获、与本改无关）；
+`node --check app.js` 过；commit `c706cda` 已 push origin/main（快进 c074da0..c706cda，refetch 坐实 ahead/behind=0 0）。
+
+**是否已在远端？**: 本地 tag、按 baseline 惯例未推（ls-remote origin refs/tags/v-baseline-2026-12-07-m 实测为空）。
+
+**重建命令**（如需精确复原）：
+```
+git tag -a v-baseline-2026-12-07-m c706cdacda0a9ee7bad55db2210ba83acf6f0a35 -F <msg-file>
 ```
