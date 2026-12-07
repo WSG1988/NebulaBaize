@@ -37,10 +37,10 @@ function expandSetSave(key, set){ try { localStorage.setItem(key, JSON.stringify
 function privateGateLoad() {
   // hydrate the in-memory gate sha from its own persisted key (boot / memory refresh).
   const v = store.get(PRIVATE_GATE_KEY, "");
-  settings.privateGateSha = typeof v === "string" ? v : "";
+  __SS().privateGateSha = typeof v === "string" ? v : "";
 }
 function privateGateSave() {
-  store.set(PRIVATE_GATE_KEY, String(settings.privateGateSha || ""));
+  store.set(PRIVATE_GATE_KEY, String(__SS().privateGateSha || ""));
 }
 
 // bugBoxSave: persist the bug collection box to its own localStorage key, trimming to the newest

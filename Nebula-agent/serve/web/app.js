@@ -350,7 +350,7 @@ function _uiReload() {
   try {
     settings = Object.assign({}, DEFAULTS, store.get("sampling", {}));
     if (typeof AppState !== "undefined" && AppState.set) AppState.set("settings", settings);  // seam 跟随新对象(收态试点)
-    settings.sidebarTabs = Array.isArray(store.get("sidebar.tabs", null)) ? store.get("sidebar.tabs") : DEFAULTS.sidebarTabs.slice();
+    __SS().sidebarTabs = Array.isArray(store.get("sidebar.tabs", null)) ? store.get("sidebar.tabs") : DEFAULTS.sidebarTabs.slice();
     messages = store.get("chat", []); if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages);
     branches = store.get("branches", []);
     branchSeq = branches.reduce((m, b) => Math.max(m, b.id || 0), 0);
@@ -481,7 +481,7 @@ function setSidebarTabVisible(name, on) {
   const i = arr.indexOf(name);
   if (on && i < 0) arr.push(name);
   else if (!on && i >= 0) arr.splice(i, 1);
-  settings.sidebarTabs = arr;
+  __SS().sidebarTabs = arr;
   sidebarVisSave();
   sidebarVisApply(tab);   // reflect on the CURRENT view immediately, no reload
 }
@@ -492,11 +492,11 @@ function bindSidebarSettings() {
     row.onclick = () => { const on = row.getAttribute("aria-checked") !== "true";
       row.setAttribute("aria-checked", String(on)); setSidebarTabVisible(row.dataset.sidevis, on); };
   const all = $("sidevis-all"); if (all) all.onclick = () => {
-    settings.sidebarTabs = ALL_TABS.slice(); sidebarVisSave(); renderSidebarSettings(); sidebarVisApply(tab); };
+    __SS().sidebarTabs = ALL_TABS.slice(); sidebarVisSave(); renderSidebarSettings(); sidebarVisApply(tab); };
   const none = $("sidevis-none"); if (none) none.onclick = () => {
-    settings.sidebarTabs = []; sidebarVisSave(); renderSidebarSettings(); sidebarVisApply(tab); };
+    __SS().sidebarTabs = []; sidebarVisSave(); renderSidebarSettings(); sidebarVisApply(tab); };
   const reset = $("sidevis-reset"); if (reset) reset.onclick = () => {
-    settings.sidebarTabs = DEFAULTS.sidebarTabs.slice(); sidebarVisSave(); renderSidebarSettings(); sidebarVisApply(tab); };
+    __SS().sidebarTabs = DEFAULTS.sidebarTabs.slice(); sidebarVisSave(); renderSidebarSettings(); sidebarVisApply(tab); };
   const wsReset = $("ws-order-reset"); if (wsReset) wsReset.onclick = () => {
     resetWorkspaceOrder(); toast("success", t("toast.wsorder.title"), t("toast.wsorder.msg"), 3000); };
   const spBrowse = $("store-path-browse"); if (spBrowse) spBrowse.onclick = moveStorePath;   // [存储路径 2026-11-30]
@@ -570,7 +570,7 @@ async function clearLocalCache() {
 function saveStorageLimit(n0) {
   const n = Math.max(0, Math.min(10240, Math.round(Number(n0) || 0)));
   store.set("storageLimitMb", n);
-  settings.storageLimitMb = n;
+  __SS().storageLimitMb = n;
   toast("success", t("toast.sampling.saved.title"), 2500);
   storageLimitCheck();
 }
@@ -1611,7 +1611,7 @@ function __SS() { return (typeof AppState !== "undefined" && AppState.get && App
 // sidebarTabs lives in its OWN key. Sampling saves write the WHOLE settings object to the shared
 // "sampling" key, so a stale in-memory snapshot (loaded once, never re-read) used to clobber a
 // freshly-restored show-list -> sidebar silently went all-hidden. Load it from its own key (authoritative).
-settings.sidebarTabs = Array.isArray(store.get("sidebar.tabs", null)) ? store.get("sidebar.tabs") : DEFAULTS.sidebarTabs.slice();
+__SS().sidebarTabs = Array.isArray(store.get("sidebar.tabs", null)) ? store.get("sidebar.tabs") : DEFAULTS.sidebarTabs.slice();
 // [defaultsVersion migration 2026-11-24] A settings object saved under an OLDER defaultsVersion may
 // still carry the PREVIOUS shipped default in a field whose factory default has since changed (the
 // persona became the 星云白泽/主人时空 identity this round). The plain {...DEFAULTS, ...stored}
@@ -3895,7 +3895,7 @@ const SPARK_MAX_BARS = 24; // overall window cap (frozen + current); left bars r
 // Keep the last N occupancy bars from before a compaction cut. settings.sparkFreezeN drives N;
 // 0 means keep none (the documented meaning) -- guarded because arr.slice(-0) === the WHOLE array.
 function sparkFreezeSlice(msgs) {
-  const n = (typeof settings !== "undefined" && +settings.sparkFreezeN >= 0) ? +settings.sparkFreezeN : SPARK_FREEZE_N;
+  const n = (typeof settings !== "undefined" && +__SS().sparkFreezeN >= 0) ? +__SS().sparkFreezeN : SPARK_FREEZE_N;
   const arr = buildCtxArr(msgs);
   return n <= 0 ? [] : arr.slice(-n);
 }
@@ -3904,7 +3904,7 @@ function ctxSpark(arr, sepAfter) {
   // Plan C (2026-11-13): overall display cap = frozen segment + current segment. Past the
   // cap the oldest bar rolls off the LEFT (smooth rolling window, not a hard reset); the
   // dashed sepAfter divider re-indexes for the window. At/below the cap = show all (unchanged).
-  const maxBars = (typeof settings !== "undefined" && +settings.sparkMaxBars >= 1) ? +settings.sparkMaxBars : SPARK_MAX_BARS;
+  const maxBars = (typeof settings !== "undefined" && +__SS().sparkMaxBars >= 1) ? +__SS().sparkMaxBars : SPARK_MAX_BARS;
   if (arr.length > maxBars) {
     const dropped = arr.length - maxBars;
     arr = arr.slice(dropped);
@@ -4124,7 +4124,7 @@ function renderInspector() {
     // Bar count: the user asked to SEE how many bars are on screen instead of counting them
     // by hand. It must report the number actually rendered, so it mirrors ctxSpark's own
     // rolling-window cap (settings.sparkMaxBars, same fallback as SPARK_MAX_BARS) exactly.
-    const cap = (typeof settings !== "undefined" && +settings.sparkMaxBars >= 1) ? +settings.sparkMaxBars : SPARK_MAX_BARS;
+    const cap = (typeof settings !== "undefined" && +__SS().sparkMaxBars >= 1) ? +__SS().sparkMaxBars : SPARK_MAX_BARS;
     const sc = $("ins-spark-count");
     if (sc) {
       const nshown = Math.min(shown.length, cap);
@@ -5137,7 +5137,7 @@ async function _sha256Hex(s) {
 }
 function privateShaReady() { return !!(crypto && crypto.subtle && crypto.subtle.digest); }
 function setPrivateMemory(content) { privateMemory = content || ""; }
-function setPrivateGate(hexsha) { settings.privateGateSha = hexsha || ""; }
+function setPrivateGate(hexsha) { __SS().privateGateSha = hexsha || ""; }
 function lockPrivate() { privateUnlocked = false; }
 async function unlockPrivate(pass) {
   // owner handshake: no gate configured -> open. Otherwise hash the passphrase and
@@ -10986,7 +10986,7 @@ function openDrawer(open) {
   $("scrim").hidden = !open;
   if (open) { loadDrawer(); loadShared(); loadMcp(); loadGatewayPort(); }
 }
-function loadDrawer(s = settings) {
+function loadDrawer(s = __SS()) {
   // Per-task: show the ACTIVE task's level, not the global one, so the drawer reflects reality.
   const _tv = sessionThink(activeSession());
   for (const b of $("s-thinking").children) b.setAttribute("aria-checked", String(b.dataset.v === _tv));
@@ -11154,7 +11154,7 @@ function personaSavePreset() {
   name = name.trim(); if (!name) return;
   const list = personaPresets().filter(function (pt) { return pt.name !== name; });
   list.push({name: name, text: txt});
-  settings.personaPresets = list;
+  __SS().personaPresets = list;
   renderPersonaPresets();
   if ($("persona-preset")) $("persona-preset").value = name;
   toast("success", t("drawer.persona.preset.saved").replace("{n}", name), "");
@@ -11165,7 +11165,7 @@ async function personaDelPreset() {
   const msg = t("drawer.persona.preset.del.confirm").replace("{n}", name);
   let ok = await askConfirm(msg);
   if (!ok) return;
-  settings.personaPresets = personaPresets().filter(function (pt) { return pt.name !== name; });
+  __SS().personaPresets = personaPresets().filter(function (pt) { return pt.name !== name; });
   renderPersonaPresets();
 }
 function outputs() {
@@ -11247,7 +11247,7 @@ for (const _mk of Object.keys(MEM_FIELD_SPECS)) {
 }
 bindNumGuard("s-csbudget", "s-csbudget-warn", COMPACT_SUMMARY_BUDGET_MIN, COMPACT_SUMMARY_BUDGET_MAX, COMPACT_SUMMARY_BUDGET_DEF, "drawer.csbudget.range");
 bindNumGuard("s-ctxrefbudget", "s-ctxrefbudget-warn", CTX_REF_BUDGET_MIN, CTX_REF_BUDGET_MAX, CTX_REF_BUDGET_CHARS, "drawer.ctxrefbudget.range");
-$("s-autorules").onclick = () => { const on = $("s-autorules").getAttribute("aria-checked") !== "true"; $("s-autorules").setAttribute("aria-checked", String(on)); settings.autoRulesMemory = on; store.set("sampling", settings); };
+$("s-autorules").onclick = () => { const on = $("s-autorules").getAttribute("aria-checked") !== "true"; $("s-autorules").setAttribute("aria-checked", String(on)); __SS().autoRulesMemory = on; store.set("sampling", __SS()); };
 $("s-memcompact").onclick = () => $("s-memcompact").setAttribute("aria-checked", String($("s-memcompact").getAttribute("aria-checked") !== "true"));
 $("s-autocompact").onclick = () => $("s-autocompact").setAttribute("aria-checked", String($("s-autocompact").getAttribute("aria-checked") !== "true"));
 $("s-archiveon").onclick = () => $("s-archiveon").setAttribute("aria-checked", String($("s-archiveon").getAttribute("aria-checked") !== "true"));
@@ -11288,8 +11288,8 @@ $("s-setdefault").onclick = async () => { if (!(await askConfirm(t("drawer.setde
 $("seed-lock").onclick = () => {
   if (lastSeedUsed == null) return;
   $("s-seed").value = lastSeedUsed;
-  settings.seed = String(lastSeedUsed);
-  store.set("sampling", settings);
+  __SS().seed = String(lastSeedUsed);
+  store.set("sampling", __SS());
   renderSeedNote();
   toast("success", t("toast.seed.locked.title"), t("toast.seed.locked.msg", {n: lastSeedUsed}));
 };
@@ -11434,7 +11434,7 @@ $("s-apply").onclick = async () => {
   openDrawer(false);
   if (share || sharedOn) {
     try {
-      await saveShared(share, settings);
+      await saveShared(share, __SS());
       toast("success", t("toast.sampling.saved.title"),
             share ? t("toast.sampling.share.msg") : t("toast.sampling.unshare.msg"));
     } catch (e) {
