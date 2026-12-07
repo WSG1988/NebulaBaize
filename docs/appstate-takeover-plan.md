@@ -84,9 +84,21 @@ messages = newArray;   if (typeof AppState !== "undefined" && AppState.set) AppS
 
 ## 5. 施工图（每阶段独立 commit + 独立 baseline tag，可单点回滚）
 
+> **Baseline tag 命名槽预登记（2026-12-08 拍板）**：本立项四阶段各预占一枚 `v-baseline-<业务日>-<字母>` tag 字母，落地时按当时账本速览最新业务日续用（若已过期/冲突则按既有「遇日期歧义直接续账本字母」惯例续新字母）。**四枚按阶段预留，防止后续多任务并发抢占字母致连续性断裂**。
+
+| 阶段 | 预留 tag 字母（当前账本速览最新业务日 2026-12-07 续字） | 落地状态 |
+|---|---|---|
+| 阶段 0（lastCacheTokens 接管试水） | `v-baseline-2026-12-07-n` | ✅ **已落地（2026-12-08）**——见 §5.1 实测结论 |
+| 阶段 1（harness 适配层先行） | `v-baseline-2026-12-07-o` | ⏳ 未开工（预留） |
+| 阶段 2（按形态分批退役 let 双写） | `v-baseline-2026-12-07-p` | ⏳ 未开工（预留） |
+| 阶段 3（视图函数按接缝批量搬出） | `v-baseline-2026-12-07-q` | ⏳ 未开工（预留） |
+
+> 若后续新增工作线插入字母（如别线先落 `-n`），本立项四枚字母整体后移，账本续字母即可；预占的语义是「这四阶段各会产一枚 tag」，不是硬绑死字母本身。
+
 > 沿用既有铁律：含中文的前端文件用文件工具（UTF-8）读写；改 app.js 前先备份 `.bak-*`，逐处断言命中=1 的精确锚点替换；改完 `node --check` + 跑对应 jsdom 门禁 + `tools/run_tests.py` 全套 ALL GREEN；`git diff --numstat == --ignore-cr-at-eol` 零行尾污染才 commit。
 
-1. **阶段 0 · 选一个最小状态试水接管（低风险探针）**：挑引用面最小的已收标量（如 `lastCacheTokens`，4 读点级别）做「接管试点」：把它的**读点**逐个改成 `AppState.get("lastCacheTokens")`、退役该 `let` 双写，跑全套回归。验证「退役 let 会不会破 harness 断言」这一最大不确定性，得到可控样本后再扩面。tag 命名续 `v-baseline-<业务日>-<字母>`。
+1. **阶段 0 · 选一个最小状态试水接管（低风险探针）** ✅ **已试水完成（2026-12-08，tag 见下 §5.1）**：挑引用面最小的已收标量 `lastCacheTokens` 做「接管试点」：读点逐个改成 `AppState.get("lastCacheTokens")`、退役该 `let` 双写、跑全套回归。验证「退役 let 会不会破 harness 断言」这一最大不确定性，得到可控样本后再扩面。
+§5.1 实测结论：适配面比预估更小——生产 7 处（声明摘姊妹半边 / register 初值改字面 `0` / 4 写点改直接 `AppState.set("lastCacheTokens", <新值>)`，含一处跨行三元改用局部块 `{ const __nxtCache = …: AppState.get(…); set(…, __nxtCache); }` / 2 读点改 `AppState.get`）+ harness 仅 1 处（`test_stream_intel.mjs` L87 闭包 `() => lastCacheTokens`→`() => AppState.get("lastCacheTokens")`，**boot 链已含 `app_core.js`，seam 天然可达、无需任何适配层**）+ 门禁翻正 1 块（`test_app_core_contract.mjs` L18c/L18d/L20 重写为锁「读写全走 seam + 词法标识符退役」，含接管专属 decoy：把任一处写回退试点旧形态则词法锁翻红）。**关键结论**：阶段 1「harness 适配层先行」对本状态近乎零成本——boot 已加载 app_core.js 的 harness 改一个闭包即可；最大不确定性（退役 let 破 harness 断言）已证可控。全套回归 `REGRESSION: ALL GREEN`（subprocess rc=0）、`test_stream_intel` 实测 `12345/6789` 读写经 seam 跑通。
 
 2. **阶段 1 · harness 适配层先行（关键前置）**：在退役任何 `let` 前，先建一个 realm 内的读点适配——要么把所有 jsdom harness 的断言从读 realm 顶层 `let`（`settings`/`messages`/…）改读 `AppState.get(...)`，要么在 harness boot 后注入别名 `let settings = AppState.get("settings")` 桥接。判据：现有 ~90+ harness 逐个跑 GREEN。**这一步是接管期的真正主成本**（收态期只登记、harness 零改动；接管期 harness 是要偿还的债）。
 

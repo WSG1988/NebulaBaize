@@ -3747,7 +3747,7 @@ let maxCtx = 0;                                  // model context window (from t
 let crematorSavedBytes = 0;                      // [CREMATOR badge 2026-12-02] cumulative net bytes saved, shown in the context panel (0 when nothing folded yet)
 let crematorSavedSessionBytes = 0;               // [dual-basis 2026-12] net bytes saved FOR THE CURRENT CONVERSATION only (a new conversation is naturally 0); shown as the main figure.
 let _lastCompactFailure = null;                  // [compact-fallback 2026-12] last failed-compaction diagnostic {reason, note, ts}; surfaced in the debug drawer so a user can tell "not compacted" from "compacted but still large"
-let lastPromptTokens = 0, lastCacheTokens = 0;    // latest request usage (per turn)
+let lastPromptTokens = 0;                          // latest request usage (per turn; lastCacheTokens 已退役 let 双写走 seam)
 let lastRag = "";                                 // F3: knowledge recalled for the current turn (empty if none)
 let pendingCompact = false;
 let pendingCompactOwner = null;   // C2 (2026-11-08): the session that armed the pending compact. A
@@ -3942,7 +3942,7 @@ function renderInspector() {
   const escNum = (s, tone) => s.replace(/(\d[\d,]*)/g, '<span class="ins-note__val"' + (tone ? ' data-tone="' + tone + '"' : '') + '>$1</span>');
   const ctx = maxCtx || (currentModel() && (+currentModel().context_window || +currentModel().native_ctx || 0)) || 0, used = lastPromptTokens || 0;
   const frac = ctx ? Math.min(1, used / ctx) : 0, pct = Math.round(frac * 100);
-  const cachePct = used ? Math.round(100 * (lastCacheTokens || 0) / used) : 0;
+  const cachePct = used ? Math.round(100 * ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastCacheTokens") : 0 || 0) / used) : 0;
   const tone = pct >= 90 ? "danger" : pct >= 75 ? "warning" : "success";
   const bar = $("ins-ctx-bar"); if (bar) { bar.style.width = (frac * 100) + "%"; bar.dataset.tone = tone; }
   const pe = $("ins-ctx-pct"); if (pe) { const h = ctx ? escNum(esc(`${pct}%`), tone) : esc("–"); if (pe.dataset._h !== h) { pe.innerHTML = h; pe.dataset._h = h; } }
@@ -4144,7 +4144,7 @@ function syncCtxFromSession() {
       pt = mm.stats.ctxUsed; ct = mm.stats.cache || 0; break;
     }
   }
-  lastPromptTokens = pt; if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastPromptTokens", lastPromptTokens); lastCacheTokens = ct; if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastCacheTokens", lastCacheTokens);
+  lastPromptTokens = pt; if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastPromptTokens", lastPromptTokens); if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastCacheTokens", ct);
   renderInspector();
 }
 // Estimate how many context characters a message actually costs (mirrors the backend
@@ -4465,7 +4465,7 @@ function compactLocalTrimFallback() {
     } catch (e) { /* spark freeze is cosmetic; never block the fallback trim */ }
   }
   messages = [{role: "system", content: placeholder}, ...tail]; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages);
-  lastPromptTokens = 0; if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastPromptTokens", lastPromptTokens); lastCacheTokens = 0; if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastCacheTokens", lastCacheTokens);
+  lastPromptTokens = 0; if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastPromptTokens", lastPromptTokens); if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastCacheTokens", 0);
   try { saveChat(); renderChat(); } catch (e) { /* persistence/render blip: the in-memory trim already stands */ }
   toast("info", t("insp.compact.localtrim.title"), `${origLen} \u2192 ${messages.length} ${t("insp.compact.msgs")}`, 9000);
 }
@@ -6998,7 +6998,7 @@ function scopeName(scope, group) {
     window.AppState.register("activeId", activeId);
     // AppState 收态试点(2026-12-08 第六步)：lastCacheTokens 标量登记为 seam 真相源。number 值类型, register 登记值快照占位;
     // 每处 lastCacheTokens=X 必须 set-sync(4 处)；与 lastPromptTokens 同 let 行声明(姊妹), register 仅登记 boot 初值占位, 保留 let 绑定。
-    window.AppState.register("lastCacheTokens", lastCacheTokens);
+    window.AppState.register("lastCacheTokens", 0);   // 接管试水(阶段0): 退役 let 绑定, seam 登记初值 0; 读写全走 AppState
     // AppState 收态试点(2026-12-08 第七步/镜像 messages 数组法)：sessions 数组登记为 seam 真相源。register 登记数组引用初值;
     // 原地 push/splice/unshift 不改引用故 seam 自动可见(不需 set); 仅 5 处整体重新赋值(新引用)必须 set-sync。保留 let sessions 绑定。
     window.AppState.register("sessions", sessions);
@@ -9653,8 +9653,8 @@ async function streamAssistant(targetSession = null) {
           if (usage.completion_tokens != null) sumCompletion += usage.completion_tokens;   // turn total
           lastPromptTokens = usage.prompt_tokens || lastPromptTokens; if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastPromptTokens", lastPromptTokens);     // R5: live context fill
           const det = usage.prompt_tokens_details || {};
-          lastCacheTokens = det.cached_tokens != null ? det.cached_tokens
-            : (det.cache_read_input_tokens != null ? det.cache_read_input_tokens : lastCacheTokens); if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastCacheTokens", lastCacheTokens);
+          { const __nxtCache = det.cached_tokens != null ? det.cached_tokens
+            : (det.cache_read_input_tokens != null ? det.cache_read_input_tokens : (typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastCacheTokens") : 0); if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastCacheTokens", __nxtCache); }
           // D12: when the engine reports it, split reasoning tokens from content tokens so the
           // output-speed figure isn't inflated by reasoning tokens counted against generation time.
           const cd = usage.completion_tokens_details || {};
@@ -9782,7 +9782,7 @@ async function streamAssistant(targetSession = null) {
     thinkTokS: thinkTokS,        // reasoning-phase speed (when the engine reports reasoning tokens)
     ctxUsed: pt,                 // context consumed this turn ≈ its prompt tokens (null = unknown)
     ctxMax: maxCtx || 0,
-    cache: lastCacheTokens || 0, // so switching sessions can restore the fill + cache-hit readout
+    cache: (typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastCacheTokens") : 0 || 0, // so switching sessions can restore the fill + cache-hit readout
     thinkSecs: m.thinkSecs != null ? Math.round(m.thinkSecs * 10) / 10 : null,
     partial: n == null,          // no usage arrived: the footer carries duration-only figures
     // The seed this turn actually ran on. Kept in stats (not only on m) so it rides saveChat() into
@@ -9932,7 +9932,7 @@ async function streamAssistant(targetSession = null) {
     messages = [{role: "system", content: `【对话压缩摘要】\n${summary}${archivePointer}${whitelistKeep ? ("\n\n[kept resident \u2014 recent decisions/task-state]\n" + whitelistKeep) : ""}`}, ...foldToolResultsInTail(tail)]; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages);
     // the old occupancy described a conversation that no longer exists: show "–" until the next turn
     // reports the real prompt size again (the note under the bar explains why).
-    lastPromptTokens = 0; if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastPromptTokens", lastPromptTokens); lastCacheTokens = 0; if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastCacheTokens", lastCacheTokens);
+    lastPromptTokens = 0; if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastPromptTokens", lastPromptTokens); if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastCacheTokens", 0);
     saveChat(); renderChat();       // saveChat (NOT saveSessions): the rebuilt transcript must survive a reload renderInspector();
     toast("ok", auto ? t("insp.compact.autodone") : t("insp.compact.done"),
           `${origLen} → ${messages.length} ${t("insp.compact.msgs")}`, auto ? 8000 : undefined);

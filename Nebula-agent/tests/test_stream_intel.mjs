@@ -84,7 +84,7 @@ appCode += `
   openImageView, closeImageView, renderAttachments, msgEl, insertPlaceholder, attachNextPid, ceText,
   getAttachments: () => attachments, setAttachments: (v) => { attachments = v; },
   getCompactCount: () => compactCount, getLastPromptTokens: () => lastPromptTokens,
-  getLastCacheTokens: () => lastCacheTokens,
+  getLastCacheTokens: () => (typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastCacheTokens") : 0,  // 接管试水(阶段0): 词法绑定退役, 走 seam
   PROJECT_MEMORY, fsRead, fsWrite,
   extractDesign, detectLang, designLangOf, designFileName,
   maybeProposeDesign, approveDesignDraft, discardDesignDraft, generateDesignFromChat,
