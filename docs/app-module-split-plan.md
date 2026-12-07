@@ -79,7 +79,11 @@ C 档前置闸门已建、真拆已开始，按「0 引用起步→逐个读研�
 下一步可按同法续收 `maxCtx`/`lastPromptTokens`（引用面较小者）。
 > **进度（2026-12-08，主人拍板：第三步 maxCtx 已续收）**：续收第三个核心 let `maxCtx`（token 仅 ~47，引用面远小于 settings/messages，风险最低）。
 > 关键差异：`maxCtx` 是**标量 number**（值类型）——与 settings（对象）/messages（数组）不同，`AppState.register` 登记的是登记那一刻的**数值快照**（非活引用），后续 `maxCtx = X` 不会改 seam 里的旧值。故**每个赋值点都必须 set 同步**（seam 真相源完全靠 set 跟随），register 仅登记 boot 期初值 0 占位。实测真实赋值点 2 处（L4190 的 `maxCtx=0` 是注释已排除）。落地仍为渐进登记双写：保留 `let maxCtx` 词法绑定（~21 harness + 读点零改动、行为逐字节不变），在同一 wiring IIFE 内 `AppState.register("maxCtx", maxCtx)` 占位，2 处赋值点（L845 引擎 status poll、L846 声明窗口覆盖）按字节偏移定位结束分号后同行追加 `AppState.set("maxCtx", maxCtx)`（沿用 typeof 守卫）。全套回归 REGRESSION: ALL GREEN。
-> 门禁：`tests/test_app_core_contract.mjs` 新增 L17a-d（锁 register + 2 处 set-sync + 保留 let 绑定 + 非 col-0 不 boot-reach），含 3 条 decoy 证 load-bearing。下一步可按同法续收 `lastPromptTokens`（token ~25，标量）。
+下一步可按同法续收 `lastPromptTokens`（token ~25，标量）。
+> **进度（2026-12-08，主人拍板：第四步 lastPromptTokens 已续收）**：续收第四个核心 let `lastPromptTokens`（token ~25，与 maxCtx 同为标量、风险最低）。
+> 沿用标量收态法：number 值类型，`AppState.register("lastPromptTokens", lastPromptTokens)` 登记数值快照占位（boot 初值 0）；实测真实赋值点 5 处（均 semi；L3750 的 `= 0` 是 let 声明非赋值），故**每处赋值都必须 set-sync**——按字节偏移定位结束分号后同行追加 `AppState.set("lastPromptTokens", lastPromptTokens)`（typeof 守卫）。保留 `let lastPromptTokens` 词法绑定（~11 harness + 读点零改动、行为逐字节不变）。**关键 scope 约束**：`lastCacheTokens` 与 `lastPromptTokens` 同一 let 行声明（L3750 `let lastPromptTokens = 0, lastCacheTokens = 0;`），但主人本轮只点名 lastPromptTokens，故**严格只收 lastPromptTokens、不碰姊妹 lastCacheTokens**（同行双赋值处只命中 lastPromptTokens 的结束分号，guard 插其后成独立语句、零误伤）。全套回归 REGRESSION: ALL GREEN。
+> 门禁：`tests/test_app_core_contract.mjs` 新增 L18a-e（锁 register + 5 处 set-sync + 保留 let 绑定 + **lastCacheTokens 本轮未被收** + 非 col-0 不 boot-reach），含 3 条 decoy 证 load-bearing。剩余标量/引用核心 let 待续：activeId（token 46）/sessions（token 68）/lastCacheTokens（本轮有意不收）。
+
 
 
 

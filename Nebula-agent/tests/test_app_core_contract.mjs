@@ -608,5 +608,41 @@ const appjsCol0Max = appjs + "\nAppState.register(\"maxCtx\", maxCtx);\n";
 const col0Max = appjsCol0Max.split("\n").filter(l => (REG_MAX.test(l) || SET_MAX.test(l)) && !/^\s/.test(l));
 ok(col0Max.length >= 1,
    "L17-DECOY a col-0 hoist of the maxCtx register trips the no-boot-reach lock");
+
+// ---- L18 AppState collect lastPromptTokens pilot (2026-12-08 step-4; 4th core let, a SCALAR; same as maxCtx) --
+// lastPromptTokens is a number (token ~25, smallest face). A scalar is a VALUE type: AppState.register snapshots
+// the value at registration time, so later `lastPromptTokens = X` does NOT update the seam -> EVERY assignment (5 real
+// ones, all semi-terminated; the L3750 `= 0` is the let-declaration, not an assignment) must set-sync. The pilot
+// keeps `let lastPromptTokens` intact. SCOPE GUARD: the sibling `lastCacheTokens` (declared on the SAME let line,
+// L3750) is OUT OF SCOPE this round and MUST NOT be collected -- the patch must never set it.
+const REG_LPT = /AppState\.register\(\s*["']lastPromptTokens["']\s*,\s*lastPromptTokens\s*\)/;
+const SET_LPT = /AppState\.set\(\s*["']lastPromptTokens["']\s*,\s*lastPromptTokens\s*\)/;
+ok(REG_LPT.test(appjs), "L18a app.js registers lastPromptTokens into the seam (scalar value-snapshot handle registered)");
+const lptSetHits = appjs.split("\n").filter(l => SET_LPT.test(l));
+ok(lptSetHits.length === 5,
+   "L18b app.js set-syncs the seam at ALL lastPromptTokens assignments (5 real; scalar values never auto-follow so every = must set); got " + lptSetHits.length);
+ok(/let lastPromptTokens = 0, lastCacheTokens = 0;/.test(appjs),
+   "L18c the `let lastPromptTokens` lexical binding (shared with lastCacheTokens on one line) is KEPT (progressive registration, not a read-site rewrite)");
+// L18d: lastCacheTokens is OUT OF SCOPE this round -> it must NEVER appear as a registered/set seam key.
+ok(!/AppState\.(register|set)\(\s*["']lastCacheTokens["']/.test(appjs),
+   "L18d lastCacheTokens (the sibling on the same let line) is NOT collected this round -> no register/set for it");
+// L18e: the new AppState references must NEVER be a col-0 top-level init (would boot-reach before the ~90 harness
+// evals that omit app_core.js). Every register/set line must be indented (inside the guard / inside a function body).
+const lptRefLines = appjs.split("\n").filter(l => REG_LPT.test(l) || SET_LPT.test(l));
+ok(lptRefLines.length >= 1 && lptRefLines.every(l => /^\s/.test(l)),
+   "L18e every lastPromptTokens register/set line is indented (runtime guard), never col-0 -> no boot-reach before omit-app_core evals");
+// decoy: drop the register line -> L18a trips
+const appjsNoRegLpt = appjs.split("\n").filter(l => !REG_LPT.test(l)).join("\n");
+ok(REG_LPT.test(appjs) && !REG_LPT.test(appjsNoRegLpt),
+   "L18-DECOY drop AppState.register('lastPromptTokens', lastPromptTokens) trips the registration lock");
+// decoy: filter OUT the set-sync lines -> L18b count drops and trips
+const appjsNoSetLpt = appjs.split("\n").filter(l => !SET_LPT.test(l)).join("\n");
+ok(SET_LPT.test(appjs) && appjsNoSetLpt.split("\n").filter(l => SET_LPT.test(l)).length < 5,
+   "L18-DECOY drop the lastPromptTokens set-sync lines trips the every-assignment lock");
+// decoy: a col-0 hoist of the lastPromptTokens register trips L18e
+const appjsCol0Lpt = appjs + "\nAppState.register(\"lastPromptTokens\", lastPromptTokens);\n";
+const col0Lpt = appjsCol0Lpt.split("\n").filter(l => (REG_LPT.test(l) || SET_LPT.test(l)) && !/^\s/.test(l));
+ok(col0Lpt.length >= 1,
+   "L18-DECOY a col-0 hoist of the lastPromptTokens register trips the no-boot-reach lock");
 console.log(fails === 0 ? "APP_CORE_CONTRACT: ALL GREEN" : "APP_CORE_CONTRACT: " + fails + " FAIL");
 process.exit(fails === 0 ? 0 : 1);
