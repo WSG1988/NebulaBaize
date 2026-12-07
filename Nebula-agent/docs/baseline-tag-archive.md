@@ -8,7 +8,8 @@
 按下方命令即可重建。旧 bundle（E/F 盘各保留最新 14 份）亦含这些 tag，clone 旧 bundle 同样可恢复。
 
 ## 当前回滚点（速览 · 以本节为准）
-> 当前最新回滚点 = `v-baseline-2026-12-07-e`（commit `c1b3e884ae00d7f9cbf9061aa097ee403482dc21` = `c1b3e88`，把**已 push 的最终权威功能 HEAD 命名作回滚点**（仿 -a/-b 那种指向功能 commit 的模式，区别于 -c/-d 的「账本登记 commit 本身命名作回滚点」）：本轮固化三项已落地改动——① 压缩摘要预算随「压缩保留·近期原文占比」联动（commit 2ab287e）② 惜字炉省墨层加「新鲜度保留轮数」freshRounds（commit 8d97884）③ 压缩保留·近期原文占比出厂默认 5%→3%（commit c1b3e88 即本 tag 所指）；全套 `run_tests --quick` ALL GREEN（含新增门禁 test_compact_link_fold 13/13、test_fresh_rounds 14/14 及两个 decoy 反向差分）；未跑 --full/post-green（如实标注）。tag e 已单推 origin（deref→c1b3e88）。本轮账本补登 chore commit 在 c1b3e88 之上另立、未单独 tag。）  
+> 当前最新回滚点 = `v-baseline-2026-12-07-f`（commit `11b57299b8c4184c04efdba22198b5a4aa7bd5b1` = `11b5729`，把**已 push 的最终权威 HEAD 命名作回滚点**（本轮固化文档+工具成果，非拆新叶子）：① `docs/app-module-split-plan.md/.en.md` 中英双版追加「阶段性收尾」节——实测 app.js 501 个 ≥5 行顶层函数 ext=0=0 / ext=1=0 / ext≥2=501，坐实所有零模块级共享态耦合纯叶子已采尽（已摘入 app_calc/app_data/app_core/app_utils），app.js 剩余全是引用≥2 顶层声明的高耦合视图/流式/状态函数（C 档硬骨头），C 档转入可选深拆期、本轮不拆新叶子；② 把一次性 AST 候选扫描固化成可复用只读工具 `tools/scan_app_leaves.py`（日后深拆一键重扫 ext 三档）。验证：doc `numstat(8/0) == --ignore-cr-at-eol` 零行尾污染；`tools/scan_app_leaves.py` 已 py_compile + 真跑坐实 ext=0=0。本轮未拆新叶子、未跑 run_tests 全套（如实标注）。tag f 已单推 origin（ls-remote 实测 `8e10c1f`，deref→11b5729）。）  
+> 当前最新回滚点（上一） = `v-baseline-2026-12-07-e`（commit `c1b3e884ae00d7f9cbf9061aa097ee403482dc21` = `c1b3e88`，把**已 push 的最终权威功能 HEAD 命名作回滚点**（仿 -a/-b 那种指向功能 commit 的模式，区别于 -c/-d 的「账本登记 commit 本身命名作回滚点」）：本轮固化三项已落地改动——① 压缩摘要预算随「压缩保留·近期原文占比」联动（commit 2ab287e）② 惜字炉省墨层加「新鲜度保留轮数」freshRounds（commit 8d97884）③ 压缩保留·近期原文占比出厂默认 5%→3%（commit c1b3e88 即本 tag 所指）；全套 `run_tests --quick` ALL GREEN（含新增门禁 test_compact_link_fold 13/13、test_fresh_rounds 14/14 及两个 decoy 反向差分）；未跑 --full/post-green（如实标注）。tag e 已单推 origin（deref→c1b3e88）。本轮账本补登 chore commit 在 c1b3e88 之上另立、未单独 tag。）  
 > 当前最新回滚点（上一） = `v-baseline-2026-12-07-d`（commit `4813b017bfe688b7ab2474984a1348cce7a56bc7` = `4813b01`，登记账本 commit 本身命名作回滚点（仿 -b/-c 惯例）：本条 Batch-3A 工作线最终权威 HEAD——tag d 指向账本补登 commit 4813b01，其祖先链含两笔独立 chore（RULES.md 3 条别线已生效未 commit 的有效记忆落账 / models.json 别线运行态漂移 selected 切换 + iq3-s 条目重排落账）+ 文档回填 9f7eec1 + Batch-3A 代码 commit 160c327（8 纯叶子 + MD_EXT 三常量迁 app_utils.js）；全套 run_tests --full 含 post-green 真 checkout 回退复验 VERDICT: TAG IS A WORKING ROLLBACK POINT (ALL GREEN)；tag d 已单推 origin、origin/main 同步 0/0、E/F 双盘 bundle 已固化最终 HEAD 31636b7）。  
 > 当前最新回滚点（上一） = `v-baseline-2026-12-06-e`（commit `f0aa379491b9889afe114c8e0ccca2a9df0ab371` = `f0aa379`，固化工具运行实时展开开关 s-toolrunopen（默认关，onTool call/progress 展开受 settings.toolRunOpen 门控）+ 折叠态工具头部参数 chip（timeout/cwd 白名单 i18n）+ 反向差分门禁 test_toolrun_open.mjs / test_toolarg_chips.mjs；远端 main 已同步、E/F 双盘 bundle 已固化本 commit）。  
 > 当前最新回滚点（上一） = `v-baseline-2026-12-06-d`（commit `135945a3d3df5477e7ee84e50e20d2d298ec6b51` = `135945a`，固化 C 档 phase-3 收官后的全链修复：8 个消费测试 boot 序补 app_core（22b0e71）+ 4 个测试补 app_calc 腿修 A 档拆分遗留红（018dc06）+ 真页 e2e 复制清单补 app_calc/app_data 修 harness 404（135945a）；--full 含 post-green ALL GREEN、E/F 双盘 bundle 已固化本 commit）。
@@ -2526,4 +2527,21 @@ git tag -a v-baseline-2026-12-07-e c1b3e884ae00d7f9cbf9061aa097ee403482dc21 -F <
 **重建命令**（如需精确复原）：
 ```
 git tag -a v-baseline-2026-12-07-d 4813b017bfe688b7ab2474984a1348cce7a56bc7 -F <msg-file>
+```
+
+## 2026-12-07 系列（续）：当前最新回滚点升级 -f（阶段性收尾：A 档纯叶子采尽 + 固化 ext 扫描器，本轮不拆新叶子）
+
+**tag**: `v-baseline-2026-12-07-f` -> `11b57299b8c4184c04efdba22198b5a4aa7bd5b1`
+
+本 tag 把**已 push 的最终权威 HEAD** 命名作回滚点（本轮固化文档+工具成果，**未拆新叶子**）。它固化本轮两项已落地改动——
+① `docs/app-module-split-plan.md/.en.md` 中英双版追加「阶段性收尾」节：据实标注 A 档纯叶子已采尽（AST 实测 app.js 501 个 ≥5 行顶层函数中 ext=0=0 / ext=1=0 / ext≥2=501，所有零模块级共享态耦合叶子已摘入 app_calc/app_data/app_core/app_utils），C 档转入可选深拆期；
+② 把一次性 AST 候选扫描固化成可复用只读工具 `tools/scan_app_leaves.py`（按 col-0 顶层 function + body≥5 行 + ext=引用的模块级共享声明名数分三档：ext=0 可裸搬 / ext=1 走接缝 / ext≥2 C 档硬骨头；日后深拆一键重扫）。
+
+**本轮实测坐实**：doc `git diff --numstat == --ignore-cr-at-eol` 各 8/0 零行尾污染；`tools/scan_app_leaves.py` 经 `python -m py_compile` + 真跑坐实 ext=0=0 / ext=1=0 / ext≥2=501。**本轮未拆新叶子、未跑 run_tests 全套**（如实标注，不谎称 CI green）。
+
+**是否已在远端？**: 已在远端（`git ls-remote origin refs/tags/v-baseline-2026-12-07-f` = `8e10c1f`，deref→11b5729）。
+
+**重建命令**（如需精确复原）：
+```
+git tag -a v-baseline-2026-12-07-f 11b57299b8c4184c04efdba22198b5a4aa7bd5b1 -F <msg-file>
 ```
