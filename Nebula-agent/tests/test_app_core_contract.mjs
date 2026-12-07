@@ -543,5 +543,38 @@ const appjsCol0 = appjs + "\nAppState.register(\"settings\", settings);\n";
 const col0Settings = appjsCol0.split("\n").filter(l => (REG_SETTINGS.test(l) || SET_SETTINGS.test(l)) && !/^\s/.test(l));
 ok(col0Settings.length >= 1,
    "L15-DECOY a col-0 hoist of the settings register trips the no-boot-reach lock");
+
+// ---- L16 AppState collect messages progressive-registration pilot (2026-12-08 step-2; roadmap: 2nd core let after settings) --
+// messages is the SECOND-largest core let. Unlike settings (an object swapped wholesale on reassignment),
+// messages is an ARRAY: in-place push/splice/length rewrites keep the SAME array reference, so the seam
+// (which holds that same reference) sees them automatically and needs NO set-sync. Only the 20 WHOLE-ARRAY
+// reassignments (messages = <new array>) drop the old reference, so each must set-sync the seam. The pilot
+// keeps `let messages` intact (harnesses + all read/mutate sites untouched, behaviour byte-identical).
+const REG_MSG = /AppState\.register\(\s*["']messages["']\s*,\s*messages\s*\)/;
+const SET_MSG = /AppState\.set\(\s*["']messages["']\s*,\s*messages\s*\)/;
+ok(REG_MSG.test(appjs), "L16a app.js registers messages into the seam (truth-source handle registered)");
+const msgSetHits = appjs.split("\n").filter(l => SET_MSG.test(l));
+ok(msgSetHits.length === 20,
+   "L16b app.js set-syncs the seam at ALL 20 whole-array reassignment points of messages; got " + msgSetHits.length);
+ok(/let messages = store\.get\("chat"/.test(appjs),
+   "L16c the `let messages` lexical binding is KEPT (progressive registration, not a read/mutate-site rewrite)");
+// L16d: the new AppState references must NEVER be a col-0 top-level init (would boot-reach before the ~90
+// harness evals that omit app_core.js). Every register/set line must be indented (inside the guard).
+const msgRefLines = appjs.split("\n").filter(l => REG_MSG.test(l) || SET_MSG.test(l));
+ok(msgRefLines.length >= 1 && msgRefLines.every(l => /^\s/.test(l)),
+   "L16d every messages register/set line is indented (runtime guard), never col-0 -> no boot-reach before omit-app_core evals");
+// decoy: drop the register line -> L16a trips
+const appjsNoRegMsg = appjs.split("\n").filter(l => !REG_MSG.test(l)).join("\n");
+ok(REG_MSG.test(appjs) && !REG_MSG.test(appjsNoRegMsg),
+   "L16-DECOY drop AppState.register('messages', messages) trips the registration lock");
+// decoy: filter OUT the set-sync lines -> L16b count drops and trips
+const appjsNoSetMsg = appjs.split("\n").filter(l => !SET_MSG.test(l)).join("\n");
+ok(SET_MSG.test(appjs) && appjsNoSetMsg.split("\n").filter(l => SET_MSG.test(l)).length < 20,
+   "L16-DECOY drop the messages set-sync lines trips the all-reassignment-points lock");
+// decoy: a col-0 hoist of the messages register trips L16d
+const appjsCol0Msg = appjs + "\nAppState.register(\"messages\", messages);\n";
+const col0Msg = appjsCol0Msg.split("\n").filter(l => (REG_MSG.test(l) || SET_MSG.test(l)) && !/^\s/.test(l));
+ok(col0Msg.length >= 1,
+   "L16-DECOY a col-0 hoist of the messages register trips the no-boot-reach lock");
 console.log(fails === 0 ? "APP_CORE_CONTRACT: ALL GREEN" : "APP_CORE_CONTRACT: " + fails + " FAIL");
 process.exit(fails === 0 ? 0 : 1);

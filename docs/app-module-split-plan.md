@@ -72,7 +72,12 @@ C 档前置闸门已建、真拆已开始，按「0 引用起步→逐个读研�
 > **进度（2026-12-08，主人拍板：第一步已启动）**：按施工图第一步「先 `AppState.register` 收 `settings` 单个 let、跑全套回归」小步试点已落地。
 > 实测发现：`settings` 恰是核心 let 里**引用面最大**者（app.js 150 读点 + 3 处整体重新赋值，且 ~83 个 jsdom harness boot app.js 后词法读 `settings`），与原文「从小到大」相反——因主人点名 `settings` 优先，故先做它。
 > 落地采用**渐进登记双写**（非读写点全改）：保留 `let settings` 词法绑定（harness 与 150 读点零改动、行为逐字节不变），在既有 runtime-guard wiring 内 `AppState.register("settings", settings)` 建立 seam 真相源引用，并在 2 处整体重新赋值点（localStorage 重同步 + s-apply）以 runtime-guard 的 `AppState.set("settings", settings)` 让 seam 跟随新对象。全套回归 ALL GREEN。
-> 门禁：`tests/test_app_core_contract.mjs` 新增 L15a-d（锁 register + 两处 set-sync + 保留 let 绑定 + 非 col-0 不 boot-reach），含 3 条 decoy 证 load-bearing。下一步可按同法续收 `messages`/`maxCtx`/`lastPromptTokens`（引用面较小者），或先让 seam 消费 settings 后再逐步把读写点迁移过去。
+下一步可按同法续收 `messages`/`maxCtx`/`lastPromptTokens`（引用面较小者），或先让 seam 消费 settings 后再逐步把读写点迁移过去。
+> **进度（2026-12-08，主人拍板：第二步 messages 已续收）**：按同法续收第二个核心 let `messages`（引用面仅次于 settings）。
+> 关键差异：`messages` 是**数组**——原地 `push/splice/length=` 改写不改变数组引用，seam 持同一引用自动可见、**无需 set**；只有 **20 处整体重新赋值**（`messages = 新数组`）会丢弃旧引用，故须 set-sync seam。落地仍为渐进登记双写：保留 `let messages` 词法绑定（harness 与读/mutate 点零改动、行为逐字节不变），在同一 wiring IIFE 内 `AppState.register("messages", messages)` 建 seam 真相源引用，并在 20 处整体重新赋值点（按字节偏移定位结束分号后同行追加 runtime-guard）的 `AppState.set("messages", messages)` 让 seam 跟随新数组。
+> **守卫稳健性教训**：初版用 `if (window.AppState && ...)`，被 `tests/test_precondense_guard.mjs`/`test_precondense_loopcap.mjs`（纯 Node makeScope eval app.js 函数源码、scope 无 `window`）真实执行到回滚路径 `messages = original;` 时抛 `ReferenceError: window is not defined`；统一改用 `if (typeof AppState !== "undefined" && AppState.set) AppState.set(...)`（`typeof` 对未声明标识符不抛 ReferenceError，makeScope/无 window/omit app_core 三 scope 均安全短路），并一并把 settings 的 2 处 set guard 加固为同型（健壮性兜底）。全套回归 REGRESSION: ALL GREEN。
+> 门禁：`tests/test_app_core_contract.mjs` 新增 L16a-d（锁 register + 20 处 set-sync + 保留 let 绑定 + 非 col-0 不 boot-reach），含 3 条 decoy 证 load-bearing。下一步可按同法续收 `maxCtx`/`lastPromptTokens`（引用面较小者）。
+
 
 
 六轮扫描（ext / seam-clean / seam-friendly / runtime-only / zero-data-state / col-0 复核）已硬证：**app.js 单叶小拆已采尽**（ext=0=0 / ext=1=0 / 走接缝的 esc·fmt·scopeName 三 helper 批次 + 成对搬的 CREMATOR `toolResultText`+`renderMsgForCompact`+`splitForCompact`+`assistantMessages` 都已搬入）。`app.js` 剩余全是引用多个 `let` 闭包态（`settings`/`messages`/`maxCtx`/`lastPromptTokens`/流式态）多对多的重视图函数，单叶可搬候选 = 0。

@@ -349,9 +349,9 @@ function _uiReload() {
   // 重新同步读取权威 localStorage 回内存变量（这些都是顶层 let，闭包内可直接赋值）。
   try {
     settings = Object.assign({}, DEFAULTS, store.get("sampling", {}));
-    if (window.AppState && window.AppState.set) window.AppState.set("settings", settings);  // seam 跟随新对象(收态试点)
+    if (typeof AppState !== "undefined" && AppState.set) AppState.set("settings", settings);  // seam 跟随新对象(收态试点)
     settings.sidebarTabs = Array.isArray(store.get("sidebar.tabs", null)) ? store.get("sidebar.tabs") : DEFAULTS.sidebarTabs.slice();
-    messages = store.get("chat", []);
+    messages = store.get("chat", []); if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages);
     branches = store.get("branches", []);
     branchSeq = branches.reduce((m, b) => Math.max(m, b.id || 0), 0);
     liveMessages = null;
@@ -361,7 +361,7 @@ function _uiReload() {
     workspaces = store.get("workspaces", []);
     looseCollapsed = store.get("side.loose.collapsed", false);
     inspectorOpen = store.get("inspector.open", true);
-    if (!findSession(activeId) && sessions.length) { activeId = sessions[0].id; messages = sessions[0].messages || []; }
+    if (!findSession(activeId) && sessions.length) { activeId = sessions[0].id; messages = sessions[0].messages || []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); }
     const themeSaved = store.get("theme", null); if (themeSaved) setTheme(themeSaved, false);
     applyInspector();
     renderSessions(); renderChat(); syncPermSelect();
@@ -1958,7 +1958,7 @@ function selectSession(sid) {
     const owner = findSession(busy.sessionId);
     if (owner) { owner.messages = messages; busy.origin = owner; }
   }
-  activeId = s.id; messages = s.messages || [];
+  activeId = s.id; messages = s.messages || []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages);
   loadMemoryState(s.workspace);          // H2: switch the injected rules to this session's workspace
   saveSessions(); renderSessions(); renderChat(); syncPermSelect(); syncCtxFromSession(); fillCtxRefSelect(); $("input").focus();
 }
@@ -1977,7 +1977,7 @@ async function deleteTask(sid) {
   if (!(await askConfirm(t("side.deltask.confirm", {name: sessionTitle(s)})))) return;
   sessions = sessions.filter((x) => x.id !== sid);
   batchSel.delete(sid);
-  if (activeId === sid) { activeId = sessions[0].id; messages = sessions[0].messages || []; renderChat(); syncCtxFromSession(); }
+  if (activeId === sid) { activeId = sessions[0].id; messages = sessions[0].messages || []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); renderChat(); syncCtxFromSession(); }
   saveSessions(); renderSessions(); syncPermSelect();
 }
 // The chat button on a workspace row: a fresh task that already lives inside that folder, no picker.
@@ -1995,7 +1995,7 @@ function newTaskInWorkspace(path) {
              permission: last ? sessionPerm(last) : "auto",          // safe default for a brand-new space
              persona: (last && last.persona) || ""};
   sessions.unshift(s);
-  activeId = s.id; messages = [];
+  activeId = s.id; messages = []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages);
   loadMemoryState(p);
   saveSessions(); renderSessions(); renderChat(); syncPermSelect(); syncCtxFromSession(); fillCtxRefSelect(); $("input").focus();
 }
@@ -2110,7 +2110,7 @@ async function removeWorkspace(path) {
   workspaces = workspaces.filter((w) => wsKey(w.path) !== wsKey(path));
   if (!sessions.length) sessions.push({id: newSessionId(), title: "", workspace: "", messages: [],
                                        permission: "auto", updatedAt: Date.now()});
-  if (!findSession(activeId)) { activeId = sessions[0].id; messages = sessions[0].messages || []; renderChat(); syncCtxFromSession(); }
+  if (!findSession(activeId)) { activeId = sessions[0].id; messages = sessions[0].messages || []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); renderChat(); syncCtxFromSession(); }
   saveSessions(); saveWorkspaces(); renderSessions(); syncPermSelect();
 }
 function onTaskAction(sid, key) {
@@ -2171,10 +2171,10 @@ async function batchDelete() {
   sessions = sessions.filter((s) => !batchSel.has(s.id));
   if (!sessions.length) sessions.push({id: newSessionId(), title: "", workspace: "", messages: [],
                                        permission: "auto", updatedAt: Date.now()});
-  if (!findSession(activeId)) { activeId = sessions[0].id; messages = sessions[0].messages || []; renderChat(); syncCtxFromSession(); }
+  if (!findSession(activeId)) { activeId = sessions[0].id; messages = sessions[0].messages || []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); renderChat(); syncCtxFromSession(); }
   batchSel.clear(); batchMode = false;
   saveSessions(); renderSessions(); syncPermSelect();
-  toast("info", t("side.batch.deleted", {n: ids.length}), "", 5000, {label: t("toast.undo"), run: () => { sessions = backup; if (!findSession(activeId)) activeId = sessions[0].id; messages = (findSession(activeId) || {}).messages || []; saveSessions(); renderSessions(); renderChat(); syncCtxFromSession(); }});
+  toast("info", t("side.batch.deleted", {n: ids.length}), "", 5000, {label: t("toast.undo"), run: () => { sessions = backup; if (!findSession(activeId)) activeId = sessions[0].id; messages = (findSession(activeId) || {}).messages || []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); saveSessions(); renderSessions(); renderChat(); syncCtxFromSession(); }});
 }
 function batchMove(path) {
   const p = wsNorm(path);
@@ -2409,7 +2409,7 @@ $("ws-apply").onclick = async () => {
     const s = {id, title: "", workspace: path, permission: wsPermSel, persona, messages: [], updatedAt: Date.now()};
     sessions.push(s);
     activeId = id;
-    messages = [];
+    messages = []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages);
   } else {
     const s = activeSession();
     if (s) { s.workspace = path; s.permission = wsPermSel; s.persona = persona; }
@@ -4398,14 +4398,14 @@ async function precondenseAndCompact(auto) {
       const frozenBars = sparkFreezeSlice(original);
       if (frozenBars.length) { const _s = activeSession(); if (_s) _s.sparkHistory = ((_s.sparkHistory) || []).concat(frozenBars); sparkFrozenThisEpisode = true; }
     }
-    messages = [{role: "system", content: "【对话压缩摘要·分段预压缩】\n" + carry}, ...foldToolResultsInTail(tail)];
+    messages = [{role: "system", content: "【对话压缩摘要·分段预压缩】\n" + carry}, ...foldToolResultsInTail(tail)]; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages);
     saveChat(); renderChat();
   } catch (e) {
     pendingCompact = false; pendingCompactOwner = null;    // C2: this view's own pending turn is over
     // C1 (2026-11-08): KEEP the resume snapshot on failure. History is untouched, so the task the
     // compaction interrupted is still there and the user can retry — clearing the snapshot here is
     // exactly what left "compaction failed but the task no longer resumes". The retry re-arms it.
-    messages = original;
+    messages = original; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages);
     toast("err", t("insp.compact.chunkfail"), String(e && e.message || e), 9000);
     return;
   } finally {
@@ -4464,7 +4464,7 @@ function compactLocalTrimFallback() {
       if (frozenBars.length) { const _s = activeSession(); if (_s) _s.sparkHistory = ((_s.sparkHistory) || []).concat(frozenBars); sparkFrozenThisEpisode = true; }
     } catch (e) { /* spark freeze is cosmetic; never block the fallback trim */ }
   }
-  messages = [{role: "system", content: placeholder}, ...tail];
+  messages = [{role: "system", content: placeholder}, ...tail]; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages);
   lastPromptTokens = 0; lastCacheTokens = 0;
   try { saveChat(); renderChat(); } catch (e) { /* persistence/render blip: the in-memory trim already stands */ }
   toast("info", t("insp.compact.localtrim.title"), `${origLen} \u2192 ${messages.length} ${t("insp.compact.msgs")}`, 9000);
@@ -6984,6 +6984,9 @@ function scopeName(scope, group) {
     // AppState 收态试点(2026-12-08)：settings 对象登记为 seam 真相源引用。register 幂等 no-clobber；
     // let settings 仍保留词法绑定(83 harness 不动)，仅 seam 另持同一引用；两处整体重新赋值处用 set 跟随新对象。
     window.AppState.register("settings", settings);
+    // AppState 收态试点(2026-12-08 第二步)：messages 数组登记为 seam 真相源引用。register 幂等 no-clobber；
+    // let messages 仍保留词法绑定(harness 不动)；原地 push/splice/length 改写 seam 自动可见，仅 20 处整体重新赋值处用 set 跟随新数组。
+    window.AppState.register("messages", messages);
   }
 })();
 // Direct human-authored entry into a scope (global / group) without going through a workspace promotion.
@@ -9128,7 +9131,7 @@ async function send(human = true, targetSession = null) {
   // deferred send() after the user switched to another task to look around. targetSession is the
   // SESSION SNAPSHOT captured at trigger time (still the originating task); bind it so this turn lands on
   // the task the interruption belongs to, not on whatever task is on screen when the timer fires.
-  if (targetSession) { activeId = targetSession.id; messages = targetSession.messages || (targetSession.messages = []); loadMemoryState(targetSession.workspace); syncCtxFromSession(); }
+  if (targetSession) { activeId = targetSession.id; messages = targetSession.messages || (targetSession.messages = []); if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); loadMemoryState(targetSession.workspace); syncCtxFromSession(); }
   if (busy) { toast("warn", t("toast.busy.title"), t("toast.busy.msg")); return; }   // the composer guard now speaks up, like the other 6 guards
   if (chunkedCompacting) return;   // chunked pre-compaction owns the transcript while it folds (kept silent: the auto path must not spam)
   if (human) { autoDriveDepth = 0; autoDriveAbort = false; showAutoDrivePill(false); autoResumeChain = 0; emptyRoundChain = 0; }  // a human turn starts a fresh chain on every lane
@@ -9833,7 +9836,7 @@ async function streamAssistant(targetSession = null) {
     // model thought out loud; this is what silently broke manual compaction on the custom model.
     if (!(m.text || "").trim() && (m.reasoning || "").trim()) { m.text = m.reasoning; }
     if (!(m.text || "").trim()) {
-      messages = messages.slice(0, -2);
+      messages = messages.slice(0, -2); if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages);
       saveChat(); renderChat();
       toast("err", t("insp.compact.chunkfail"), m.error || "", 9000);
       // [dual-fallback 2026-12] a compact whose summary generation came back EMPTY (an over-window
@@ -9911,7 +9914,7 @@ async function streamAssistant(targetSession = null) {
       const frozenBars = sparkFreezeSlice(messages);
       if (frozenBars.length) { const _s = activeSession(); if (_s) _s.sparkHistory = ((_s.sparkHistory) || []).concat(frozenBars); }
     }
-    messages = [{role: "system", content: `【对话压缩摘要】\n${summary}${archivePointer}${whitelistKeep ? ("\n\n[kept resident \u2014 recent decisions/task-state]\n" + whitelistKeep) : ""}`}, ...foldToolResultsInTail(tail)];
+    messages = [{role: "system", content: `【对话压缩摘要】\n${summary}${archivePointer}${whitelistKeep ? ("\n\n[kept resident \u2014 recent decisions/task-state]\n" + whitelistKeep) : ""}`}, ...foldToolResultsInTail(tail)]; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages);
     // the old occupancy described a conversation that no longer exists: show "–" until the next turn
     // reports the real prompt size again (the note under the bar explains why).
     lastPromptTokens = 0; lastCacheTokens = 0;
@@ -10028,7 +10031,7 @@ function doRegenerate(i) {
   // inside userText, which blanked the UI and left `busy` stuck on.)
   const removed = messages.slice(userIdx + 1);
   undoStack = {at: userIdx + 1, removed, editedFrom: null, editedTo: null};
-  messages = messages.slice(0, userIdx + 1);
+  messages = messages.slice(0, userIdx + 1); if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages);
   saveChat();
   renderChat();
   // Stream a fresh assistant reply for that user message. streamAssistant() appends the new
@@ -10228,11 +10231,11 @@ function switchBranch(rawId) {
     if (cur) cur.messages = clone(messages);        // currently viewing a branch; update its snapshot
   }
   if (id === null) {
-    messages = liveMessages; liveMessages = null; activeBranchId = null;
+    messages = liveMessages; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); liveMessages = null; activeBranchId = null;
   } else {
     const b = branches.find(x => x.id === id);
     if (!b) return;
-    messages = clone(b.messages); activeBranchId = id;
+    messages = clone(b.messages); if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); activeBranchId = id;
   }
   saveChat(); renderChat(); renderBranchBar();
 }
@@ -10310,11 +10313,11 @@ $("new-btn").onclick = () => {
   if (busy) { toast("warn", t("toast.busy.title"), t("toast.busy.msg")); return; }
   if (!messages.length) return;
   const backup = messages;
-  messages = [];
+  messages = []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages);
   saveChat();
   renderChat();
   syncCtxFromSession();
-  toast("info", t("toast.newchat.title"), t("toast.newchat.msg"), 6000, {label: t("toast.undo"), run: () => { messages = backup; saveChat(); renderChat(); }});
+  toast("info", t("toast.newchat.title"), t("toast.newchat.msg"), 6000, {label: t("toast.undo"), run: () => { messages = backup; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); saveChat(); renderChat(); }});
   $("input").focus();
 };
 $("export-btn").onclick = () => {
@@ -11406,7 +11409,7 @@ $("s-apply").onclick = async () => {
             // persona drag-height: persist textarea height (0 = use rows default)
             personaHeight: (parseInt($("s-persona").style.height, 10) || 0),
                personaPresets: personaPresets()};
-  if (window.AppState && window.AppState.set) window.AppState.set("settings", settings);  // seam 跟随新对象(收态试点)
+  if (typeof AppState !== "undefined" && AppState.set) AppState.set("settings", settings);  // seam 跟随新对象(收态试点)
   store.set("sampling", settings);
   reportSampling();   // 方案C: 保存即上报整套设置给后端快照
   // plan-B+: turning archiveOff on SAVE -> sweep existing cold archives to Recycle Bin.
