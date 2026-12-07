@@ -11,7 +11,8 @@ below. The old bundles (keeping the newest 14 each on the E/F drives) also conta
 cloning an old bundle can also restore them.
 
 ## Current rollback point (overview · this section is authoritative)
-> Current latest rollback point = `v-baseline-2026-12-07-d` (commit `4813b017bfe688b7ab2474984a1348cce7a56bc7` = `4813b01`, naming the ledger-registration commit itself as the rollback point (mirroring -b/-c): this Batch-3A work-line's final authoritative HEAD -- tag d points at ledger-backfill commit 4813b01, whose ancestor chain includes two independent chores (landing 3 RULES.md memory bullets already in effect but never committed / models.json selected switch + iq3-s entry reorder runtime drift) + the doc backfill 9f7eec1 + the Batch-3A code commit 160c327 (8 pure leaves + MD_EXT trio -> app_utils.js); the full run_tests --full incl. a real post-green checkout rollback re-verify: VERDICT: TAG IS A WORKING ROLLBACK POINT (ALL GREEN); tag d single-pushed to origin, origin/main synced 0/0, E/F dual-drive bundle freezes the final HEAD 31636b7).  
+> Current latest rollback point = `v-baseline-2026-12-07-e` (commit `c1b3e884ae00d7f9cbf9061aa097ee403482dc21` = `c1b3e88`, **naming the already-pushed final authoritative functional HEAD as the rollback point** (mirroring -a/-b: points at a functional commit, as opposed to -c/-d which name the ledger-registration commit itself). It freezes this round's three landed changes -- (1) the compression summary budget now derives from the kept-tail share (commit 2ab287e); (2) the Cremator stale-fold gains a Freshness-retention-window freshRounds, default 3 (commit 8d97884); (3) the kept-recent-verbatim share factory default 5%->3% (commit c1b3e88, the commit this tag points at). The full `run_tests --quick` suite is ALL GREEN (incl. new gates test_compact_link_fold 13/13 and test_fresh_rounds 14/14 plus two decoy reverse-differentials); --full/post-green NOT run (honestly noted). tag e already pushed to origin (deref->c1b3e88). This round's ledger-backfill chore commit sits above c1b3e88 and was not separately tagged.)  
+> Current latest rollback point (previous) = `v-baseline-2026-12-07-d` (commit `4813b017bfe688b7ab2474984a1348cce7a56bc7` = `4813b01`, naming the ledger-registration commit itself as the rollback point (mirroring -b/-c): this Batch-3A work-line's final authoritative HEAD -- tag d points at ledger-backfill commit 4813b01, whose ancestor chain includes two independent chores (landing 3 RULES.md memory bullets already in effect but never committed / models.json selected switch + iq3-s entry reorder runtime drift) + the doc backfill 9f7eec1 + the Batch-3A code commit 160c327 (8 pure leaves + MD_EXT trio -> app_utils.js); the full run_tests --full incl. a real post-green checkout rollback re-verify: VERDICT: TAG IS A WORKING ROLLBACK POINT (ALL GREEN); tag d single-pushed to origin, origin/main synced 0/0, E/F dual-drive bundle freezes the final HEAD 31636b7).  
 > Current latest rollback point (previous) = `v-baseline-2026-12-06-e` (commit `f0aa379491b9889afe114c8e0ccca2a9df0ab371` = `f0aa379`; freezes the toolRunOpen switch s-toolrunopen (default OFF, onTool call/progress expand gated by settings.toolRunOpen) + the folded tool-header param chips (timeout/cwd whitelist, i18n) + reverse-differential locks test_toolrun_open.mjs / test_toolarg_chips.mjs; remote main synced, E/F dual-drive bundle freezes this commit).  
 > Current latest rollback point (previous) = `v-baseline-2026-12-06-d` (commit `135945a3d3df5477e7ee84e50e20d2d298ec6b51` = `135945a`; freezes the full-chain fixes after the C-tier phase-3 completion: 8 consumer tests' boot order topped up with app_core (22b0e71) + 4 tests topped up with the app_calc leg fixing the A-tier split leftovers (018dc06) + the real-page e2e copy-list topped up with app_calc/app_data fixing the harness 404 (135945a); --full incl. post-green ALL GREEN, E/F dual-drive bundle freezes this commit).
 > Current latest rollback point (previous) = `v-baseline-2026-12-06-c` (commit `302bd2e1408713bc31a20fbfcde868cd71a09d57` = `302bd2e`; freezes the complete C-tier phase-3 result: 13 real leaves carried by app_core -- isCE / renderEditAttachments / makeDraggableCard / revealNode / scopeBadge / renderTotals / linkifyUrls / parseMemoryScope / sealFruitlessBody / parseAudit / ledgerKey / normalizeForReconcile / onTool -- APP_CORE_CONTRACT L1-L14 all green, full regression ALL GREEN, plan-doc C-tier progress and the L1-L14 acceptance section reconciled bilingually).
@@ -2293,6 +2294,25 @@ This work-line's rollback point, on the doc-backfill commit `9f7eec1`, whose anc
 **Rebuild command** (if needed):
 ```
 git tag -a v-baseline-2026-12-07-c 9f7eec141ea603db6ca772334b8ec70a7e396fb3 -F <msg-file>
+```
+
+## 2026-12-07 series (cont.): raised to -e (locking the already-pushed final authoritative functional HEAD c1b3e88)
+
+**tag**: `v-baseline-2026-12-07-e` -> `c1b3e884ae00d7f9cbf9061aa097ee403482dc21`
+
+This tag **names the already-pushed final authoritative functional HEAD as the rollback point** (mirroring -a/-b: it points at a functional commit, not at a ledger-registration commit). It freezes this round's three landed changes --
+(1) the compression summary budget now derives from the kept-tail share (`compactSummaryMaxTokens` clamp, byte-identical at default share) + giant tail `tool_calls[].result` folded into a recoverable ledger pointer (`foldToolResultsInTail`), commit `2ab287e`;
+(2) the Cremator stale-fold layer gains a Freshness-retention-window `freshRounds` (default 3, exempting the last N assistant turns' tool results so freshly-read output the model still needs is never folded), commit `8d97884`;
+(3) the kept-recent-verbatim share factory default 5%->3% (DEFAULTS.compactTarget + index.html fallback + the static lock test_precondense_loopcap, three sites in sync), commit `c1b3e88` (the commit this tag points at).
+This round's ledger-backfill chore commit sits above `c1b3e88` and was not separately tagged (distinct from -c/-d which name the registration commit itself as the rollback point).
+
+**Verified this round**: the full `run_tests --quick` suite is ALL GREEN (incl. new gates test_compact_link_fold.mjs 13/13 and test_fresh_rounds.mjs 14/14, with N=2/N=1 reverse-differential decoys proving load-bearing); `git diff --numstat == --ignore-cr-at-eol` zero eol pollution; only this round's files staged. **--full/post-green NOT run** (honestly noted, not claimed).
+
+**On remote?**: already on remote (`git ls-remote origin refs/tags/v-baseline-2026-12-07-e` = `fa08bb5`, deref->c1b3e88).
+
+**Rebuild command** (if needed):
+```
+git tag -a v-baseline-2026-12-07-e c1b3e884ae00d7f9cbf9061aa097ee403482dc21 -F <msg-file>
 ```
 
 ## 2026-12-07 series (cont.): raised to -d (final authoritative HEAD after ledger backfill + two chores)

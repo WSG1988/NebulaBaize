@@ -8,7 +8,8 @@
 按下方命令即可重建。旧 bundle（E/F 盘各保留最新 14 份）亦含这些 tag，clone 旧 bundle 同样可恢复。
 
 ## 当前回滚点（速览 · 以本节为准）
-> 当前最新回滚点 = `v-baseline-2026-12-07-d`（commit `4813b017bfe688b7ab2474984a1348cce7a56bc7` = `4813b01`，登记账本 commit 本身命名作回滚点（仿 -b/-c 惯例）：本条 Batch-3A 工作线最终权威 HEAD——tag d 指向账本补登 commit 4813b01，其祖先链含两笔独立 chore（RULES.md 3 条别线已生效未 commit 的有效记忆落账 / models.json 别线运行态漂移 selected 切换 + iq3-s 条目重排落账）+ 文档回填 9f7eec1 + Batch-3A 代码 commit 160c327（8 纯叶子 + MD_EXT 三常量迁 app_utils.js）；全套 run_tests --full 含 post-green 真 checkout 回退复验 VERDICT: TAG IS A WORKING ROLLBACK POINT (ALL GREEN)；tag d 已单推 origin、origin/main 同步 0/0、E/F 双盘 bundle 已固化最终 HEAD 31636b7）。  
+> 当前最新回滚点 = `v-baseline-2026-12-07-e`（commit `c1b3e884ae00d7f9cbf9061aa097ee403482dc21` = `c1b3e88`，把**已 push 的最终权威功能 HEAD 命名作回滚点**（仿 -a/-b 那种指向功能 commit 的模式，区别于 -c/-d 的「账本登记 commit 本身命名作回滚点」）：本轮固化三项已落地改动——① 压缩摘要预算随「压缩保留·近期原文占比」联动（commit 2ab287e）② 惜字炉省墨层加「新鲜度保留轮数」freshRounds（commit 8d97884）③ 压缩保留·近期原文占比出厂默认 5%→3%（commit c1b3e88 即本 tag 所指）；全套 `run_tests --quick` ALL GREEN（含新增门禁 test_compact_link_fold 13/13、test_fresh_rounds 14/14 及两个 decoy 反向差分）；未跑 --full/post-green（如实标注）。tag e 已单推 origin（deref→c1b3e88）。本轮账本补登 chore commit 在 c1b3e88 之上另立、未单独 tag。）  
+> 当前最新回滚点（上一） = `v-baseline-2026-12-07-d`（commit `4813b017bfe688b7ab2474984a1348cce7a56bc7` = `4813b01`，登记账本 commit 本身命名作回滚点（仿 -b/-c 惯例）：本条 Batch-3A 工作线最终权威 HEAD——tag d 指向账本补登 commit 4813b01，其祖先链含两笔独立 chore（RULES.md 3 条别线已生效未 commit 的有效记忆落账 / models.json 别线运行态漂移 selected 切换 + iq3-s 条目重排落账）+ 文档回填 9f7eec1 + Batch-3A 代码 commit 160c327（8 纯叶子 + MD_EXT 三常量迁 app_utils.js）；全套 run_tests --full 含 post-green 真 checkout 回退复验 VERDICT: TAG IS A WORKING ROLLBACK POINT (ALL GREEN)；tag d 已单推 origin、origin/main 同步 0/0、E/F 双盘 bundle 已固化最终 HEAD 31636b7）。  
 > 当前最新回滚点（上一） = `v-baseline-2026-12-06-e`（commit `f0aa379491b9889afe114c8e0ccca2a9df0ab371` = `f0aa379`，固化工具运行实时展开开关 s-toolrunopen（默认关，onTool call/progress 展开受 settings.toolRunOpen 门控）+ 折叠态工具头部参数 chip（timeout/cwd 白名单 i18n）+ 反向差分门禁 test_toolrun_open.mjs / test_toolarg_chips.mjs；远端 main 已同步、E/F 双盘 bundle 已固化本 commit）。  
 > 当前最新回滚点（上一） = `v-baseline-2026-12-06-d`（commit `135945a3d3df5477e7ee84e50e20d2d298ec6b51` = `135945a`，固化 C 档 phase-3 收官后的全链修复：8 个消费测试 boot 序补 app_core（22b0e71）+ 4 个测试补 app_calc 腿修 A 档拆分遗留红（018dc06）+ 真页 e2e 复制清单补 app_calc/app_data 修 harness 404（135945a）；--full 含 post-green ALL GREEN、E/F 双盘 bundle 已固化本 commit）。
 > 当前最新回滚点（上一） = `v-baseline-2026-12-06-c`（commit `302bd2e1408713bc31a20fbfcde868cd71a09d57` = `302bd2e`，固化 C 档 phase-3 完整成果：累计 13 枚真叶子承载于 app_core——isCE/renderEditAttachments/makeDraggableCard/revealNode/scopeBadge/renderTotals/linkifyUrls/parseMemoryScope/sealFruitlessBody/parseAudit/ledgerKey/normalizeForReconcile/onTool，APP_CORE_CONTRACT L1-L14 全绿、全套回归 ALL GREEN、计划文档 C 档进度与 L1-L14 验收节中英对账完成）。
@@ -2493,6 +2494,25 @@ git tag -a v-baseline-2026-12-07-b 04d2fc3985fd2aedd3836a87fd5fb12bb4b8b1bd -F <
 **重建命令**（如需精确复原）：
 ```
 git tag -a v-baseline-2026-12-07-c 9f7eec141ea603db6ca772334b8ec70a7e396fb3 -F <msg-file>
+```
+
+## 2026-12-07 系列（续）：当前最新回滚点升级 -e（固化已 push 的最终权威功能 HEAD c1b3e88）
+
+**tag**: `v-baseline-2026-12-07-e` -> `c1b3e884ae00d7f9cbf9061aa097ee403482dc21`
+
+本 tag 把**已 push 的最终权威功能 HEAD** 命名作回滚点（仿 -a/-b：指向功能 commit，非账本登记 commit 本身）。它固化本轮三项已落地改动——
+① 压缩摘要预算随「压缩保留·近期原文占比」联动（`compactSummaryMaxTokens` 按 tail 预算派生 clamp、默认占比档逐字节不变）+ tail 内巨型 `tool_calls[].result` 折成回春账本指针（`foldToolResultsInTail`），commit `2ab287e`；
+② 惜字炉省墨层加「新鲜度保留轮数」`freshRounds`（默认 3，豁免最近 N 轮 assistant 的 tool result，防误折本轮还要用的输出），commit `8d97884`；
+③ 压缩保留·近期原文占比出厂默认 5%→3%（真源 DEFAULTS.compactTarget + index.html 兜底 + 同族静态锁 test_precondense_loopcap 三处同步），commit `c1b3e88`（即本 tag 所指）。
+本轮账本补登 chore commit 在 `c1b3e88` 之上另立、未单独 tag（区别于 -c/-d 把登记 commit 本身命名作回滚点）。
+
+**本轮实测坐实**：全套 `run_tests --quick` ALL GREEN（含新增门禁 test_compact_link_fold.mjs 13/13、test_fresh_rounds.mjs 14/14 及 N=2/N=1 两个 decoy 反向差分证 load-bearing）；`git diff --numstat == --ignore-cr-at-eol` 零行尾污染；commit 前仅精确暂存本轮文件。**未跑 --full/post-green**（如实标注，不谎称）。
+
+**是否已在远端？**: 已在远端（`git ls-remote origin refs/tags/v-baseline-2026-12-07-e` = `fa08bb5`，deref→c1b3e88）。
+
+**重建命令**（如需精确复原）：
+```
+git tag -a v-baseline-2026-12-07-e c1b3e884ae00d7f9cbf9061aa097ee403482dc21 -F <msg-file>
 ```
 
 ## 2026-12-07 系列（续）：当前最新回滚点升级 -d（账本补登 + 两 chore 落账后的最终权威 HEAD）
