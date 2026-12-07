@@ -511,5 +511,37 @@ try {
   ok(m.tools.length === 2 && m.tools[1].result === "halfway" && m.tools[1].state === "running",
      "RUN onTool appends progress text to a new record");
 } catch (e) { ok(false, "RUN onTool probe threw: " + e.message); }
+
+// ---- L15 AppState 收 settings 渐进登记试点 (2026-12-08; roadmap step-1 pilot) ---------------------
+// settings is the LARGEST core let (150 read points, ~83 harnesses read the realm lexically), so the
+// pilot keeps `let settings` intact and only REGISTERS the object into the seam (truth-source handle)
+// plus SET-syncs the seam at every whole-object reassignment (store-resync + s-apply). This locks that
+// the pilot exists and stays wired -- never a col-0 AppState init (must not boot-reach before the ~90
+// test evals that omit app_core.js), and that both reassignment points carry the set-sync.
+const REG_SETTINGS = /AppState\.register\(\s*["']settings["']\s*,\s*settings\s*\)/;
+const SET_SETTINGS = /AppState\.set\(\s*["']settings["']\s*,\s*settings\s*\)/;
+ok(REG_SETTINGS.test(appjs), "L15a app.js registers settings into the seam (truth-source handle registered)");
+const setHits = appjs.split("\n").filter(l => SET_SETTINGS.test(l));
+ok(setHits.length === 2,
+   "L15b app.js set-syncs the seam at BOTH whole-object reassignment points (store-resync + s-apply); got " + setHits.length);
+ok(/let settings = \{/.test(appjs),
+   "L15c the `let settings` lexical binding is KEPT (progressive registration, not a read/write-site rewrite of 150 refs)");
+// L15d: the new AppState references must NEVER be a col-0 top-level init (would boot-reach; reuse L3's check)
+const settingsRefLines = appjs.split("\n").filter(l => REG_SETTINGS.test(l) || SET_SETTINGS.test(l));
+ok(settingsRefLines.length >= 1 && settingsRefLines.every(l => /^\s/.test(l)),
+   "L15d every settings register/set line is indented (runtime guard), never col-0 -> no boot-reach before omit-app_core evals");
+// decoy: drop the register line -> L15a trips
+const appjsNoReg = appjs.split("\n").filter(l => !REG_SETTINGS.test(l)).join("\n");
+ok(REG_SETTINGS.test(appjs) && !REG_SETTINGS.test(appjsNoReg),
+   "L15-DECOY drop AppState.register('settings', settings) trips the registration lock");
+// decoy: filter OUT the set-sync lines -> L15b count drops below 2 and trips
+const appjsNoSet = appjs.split("\n").filter(l => !SET_SETTINGS.test(l)).join("\n");
+ok(SET_SETTINGS.test(appjs) && appjsNoSet.split("\n").filter(l => SET_SETTINGS.test(l)).length < 2,
+   "L15-DECOY drop the set-sync lines trips the both-reassignment-points lock");
+// decoy: a careless col-0 hoist of the register trips L15d
+const appjsCol0 = appjs + "\nAppState.register(\"settings\", settings);\n";
+const col0Settings = appjsCol0.split("\n").filter(l => (REG_SETTINGS.test(l) || SET_SETTINGS.test(l)) && !/^\s/.test(l));
+ok(col0Settings.length >= 1,
+   "L15-DECOY a col-0 hoist of the settings register trips the no-boot-reach lock");
 console.log(fails === 0 ? "APP_CORE_CONTRACT: ALL GREEN" : "APP_CORE_CONTRACT: " + fails + " FAIL");
 process.exit(fails === 0 ? 0 : 1);

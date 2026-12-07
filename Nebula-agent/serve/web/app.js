@@ -349,6 +349,7 @@ function _uiReload() {
   // 重新同步读取权威 localStorage 回内存变量（这些都是顶层 let，闭包内可直接赋值）。
   try {
     settings = Object.assign({}, DEFAULTS, store.get("sampling", {}));
+    if (window.AppState && window.AppState.set) window.AppState.set("settings", settings);  // seam 跟随新对象(收态试点)
     settings.sidebarTabs = Array.isArray(store.get("sidebar.tabs", null)) ? store.get("sidebar.tabs") : DEFAULTS.sidebarTabs.slice();
     messages = store.get("chat", []);
     branches = store.get("branches", []);
@@ -6980,6 +6981,9 @@ function scopeName(scope, group) {
     window.AppState.registerHelper("esc", esc);
     window.AppState.registerHelper("scopeName", scopeName);
     window.AppState.registerHelper("fmt", fmt);
+    // AppState 收态试点(2026-12-08)：settings 对象登记为 seam 真相源引用。register 幂等 no-clobber；
+    // let settings 仍保留词法绑定(83 harness 不动)，仅 seam 另持同一引用；两处整体重新赋值处用 set 跟随新对象。
+    window.AppState.register("settings", settings);
   }
 })();
 // Direct human-authored entry into a scope (global / group) without going through a workspace promotion.
@@ -11402,6 +11406,7 @@ $("s-apply").onclick = async () => {
             // persona drag-height: persist textarea height (0 = use rows default)
             personaHeight: (parseInt($("s-persona").style.height, 10) || 0),
                personaPresets: personaPresets()};
+  if (window.AppState && window.AppState.set) window.AppState.set("settings", settings);  // seam 跟随新对象(收态试点)
   store.set("sampling", settings);
   reportSampling();   // 方案C: 保存即上报整套设置给后端快照
   // plan-B+: turning archiveOff on SAVE -> sweep existing cold archives to Recycle Bin.

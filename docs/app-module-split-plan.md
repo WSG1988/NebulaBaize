@@ -69,6 +69,12 @@ C 档前置闸门已建、真拆已开始，按「0 引用起步→逐个读研�
 
 ## AppState 收态大重构 · 日后路线图（2026-12-07 登记，主人已选定为「日后解耦视图层时启动」，本轮未开工）
 
+> **进度（2026-12-08，主人拍板：第一步已启动）**：按施工图第一步「先 `AppState.register` 收 `settings` 单个 let、跑全套回归」小步试点已落地。
+> 实测发现：`settings` 恰是核心 let 里**引用面最大**者（app.js 150 读点 + 3 处整体重新赋值，且 ~83 个 jsdom harness boot app.js 后词法读 `settings`），与原文「从小到大」相反——因主人点名 `settings` 优先，故先做它。
+> 落地采用**渐进登记双写**（非读写点全改）：保留 `let settings` 词法绑定（harness 与 150 读点零改动、行为逐字节不变），在既有 runtime-guard wiring 内 `AppState.register("settings", settings)` 建立 seam 真相源引用，并在 2 处整体重新赋值点（localStorage 重同步 + s-apply）以 runtime-guard 的 `AppState.set("settings", settings)` 让 seam 跟随新对象。全套回归 ALL GREEN。
+> 门禁：`tests/test_app_core_contract.mjs` 新增 L15a-d（锁 register + 两处 set-sync + 保留 let 绑定 + 非 col-0 不 boot-reach），含 3 条 decoy 证 load-bearing。下一步可按同法续收 `messages`/`maxCtx`/`lastPromptTokens`（引用面较小者），或先让 seam 消费 settings 后再逐步把读写点迁移过去。
+
+
 六轮扫描（ext / seam-clean / seam-friendly / runtime-only / zero-data-state / col-0 复核）已硬证：**app.js 单叶小拆已采尽**（ext=0=0 / ext=1=0 / 走接缝的 esc·fmt·scopeName 三 helper 批次 + 成对搬的 CREMATOR `toolResultText`+`renderMsgForCompact`+`splitForCompact`+`assistantMessages` 都已搬入）。`app.js` 剩余全是引用多个 `let` 闭包态（`settings`/`messages`/`maxCtx`/`lastPromptTokens`/流式态）多对多的重视图函数，单叶可搬候选 = 0。
 
 因此「继续拆」的实质已不再是搬叶子，而是 **AppState 收态大重构**（seam 的 `register/get/set/keys` 已在 `app_core.js` 铺好、`onTool` 搬入后能读 app.js 顶层 `let settings=settings.toolRunOpen` 已实证经典脚本同 realm 词法共享 runtime 可读）。日后真要解耦视图层时，按以下分阶段路线启动（每阶段独立 commit + 独立 baseline tag，可单点回滚）：
