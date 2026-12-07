@@ -8,7 +8,8 @@
 按下方命令即可重建。旧 bundle（E/F 盘各保留最新 14 份）亦含这些 tag，clone 旧 bundle 同样可恢复。
 
 ## 当前回滚点（速览 · 以本节为准）
-> 当前最新回滚点 = `v-baseline-2026-12-07-m`（commit `c706cdacda0a9ee7bad55db2210ba83acf6f0a35` = `c706cda`，AppState 收态第七步：sessions 渐进登记（数组法·收态试点七步收官）；全套回归 ALL GREEN、L21 含数组专属锁全绿、已 push origin/main 快进 c074da0..c706cda）
+> 当前最新回滚点 = `v-baseline-2026-12-07-n`（commit `6fc9d38ad5ec8bed196d5b016ae9cf379c173e0a` = `6fc9d38`，AppState 接管**阶段0**：lastCacheTokens 退役 let 双写、读写全走 AppState seam（命名槽首枚 -n，固化已落地的接管试水功能 HEAD）；全套回归 ALL GREEN、test_stream_intel 实测 12345/6789 读写经 seam 跑通、词法标识符非注释非字符串引用清零；已在远端 `875e0e2`）
+> 当前最新回滚点（上一） = `v-baseline-2026-12-07-m`（commit `c706cdacda0a9ee7bad55db2210ba83acf6f0a35` = `c706cda`，AppState 收态第七步：sessions 渐进登记（数组法·收态试点七步收官）；全套回归 ALL GREEN、L21 含数组专属锁全绿、已 push origin/main 快进 c074da0..c706cda）
 > 当前最新回滚点（上一） = `v-baseline-2026-12-07-l`（commit `1e179700c44441b6514be292c7ca3d283060e0f9` = `1e17970`，AppState 收态第六步：lastCacheTokens 渐进登记双写（标量·跨行三元）；全套回归 ALL GREEN、L18d 翻正+L20 门禁全绿、已 push origin/main 快进 fe4c776..1e17970）
 > 当前最新回滚点（上一） = `v-baseline-2026-12-07-k`（commit `116ba7eed91fbe82bc2da1a7ec2375bafc954671` = `116ba7e`，AppState 收态第五步：activeId 渐进登记双写（标量）；全套回归 ALL GREEN、L19 门禁全绿、已 push origin/main 快进 45d3739..116ba7e）
 > 当前最新回滚点（上一） = `v-baseline-2026-12-07-j`（commit `43c19262ebd26e47b1666b201feabc002358f29f` = `43c1926`，AppState 收态第四步：lastPromptTokens 渐进登记双写（标量）；全套回归 ALL GREEN、L18 门禁全绿、已 push origin/main 快进 4804055..43c1926）
