@@ -76,6 +76,15 @@ Running batch1 (`__SS()`, 70 sync read sites) through the full suite turns 14 ga
 
 > **Iron rule**: adaptation may only "lock the new fact", never delete an assertion or loosen a check just to go green. All three classes align with the messages doc §5 spirit "update the contract lock to the behavior, not the old shape".
 
+### Boundary — the two kinds of read sites batch 3 does NOT take over (kept as the locked `settings.` text)
+
+After batch 3 routes the read sites on the **regular execution path**, two kinds of read sites **must keep the `settings.` text and must not be taken over to `__SS()`** (otherwise a harness/gate false-reds or production crashes); they are orthogonal to the A/B/C adaptation classes:
+
+1. **Sandbox-extracted bodies**: pure bodies a gate lifts out and runs standalone in a settings-only sandbox via `new Function("settings", …)`. The sandbox injects only the `settings` parameter and has no `__SS`; taking over makes the probe throw `ReferenceError: __SS is not defined`. Known cases: `onTool` in `app_core.js` (`settings.toolRunOpen`, itself the seam assembler), and the migration-extracted body of `test_defaults_version_migrate`.
+2. **Static-locked verbatim**: assertions that lock production-source text directly via `src.includes("…settings.X…")` (≠ class C's "change the needle to `__SS()` and keep it load-bearing" — this kind's whole meaning is "this read site must be in `settings.` form", so taking over changes the very fact being locked). Known cases: `test_ledger_mgr_jsdom` (`settings.ledgerShowCards`) / `test_compact_summary_budget_jsdom` S6.3 (`JSON.stringify(settings)` s-setdefault) / `test_sampling_snapshot_wiring` (`JSON.stringify(settings)` reportSampling body + the `store.set("sampling", settings)` adjacent to `reportSampling()`).
+
+> **Decision rule (take over vs keep)**: first ask "is this read site evaluated standalone inside a settings-only sandbox without `__SS`, or locked by a static assertion as the fact 'must be `settings.` form'?" — if so keep the `settings.` text; otherwise (regular execution path, pure runtime read site) take it over to `__SS()`. After retiring the top-level `let settings`, it stays a **read-only fallback alias** used only when the seam is absent (single source of truth = AppState seam, not a dual-write read path), so the sandbox bodies / locked verbatim that reference `settings` go through the lexical alias in production and through the realm-local binding in harnesses — neither dangles.
+
 ---
 
 ## 4. Batched roll-out (per the call: sync pure-read → async read → mutate)

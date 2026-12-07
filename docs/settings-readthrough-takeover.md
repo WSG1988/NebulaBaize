@@ -76,6 +76,15 @@ function __SS() { return (typeof AppState !== "undefined" && AppState.get && App
 
 > **铁律**：适配只许「锁新事实」，不许为了让绿而删断言/放宽判定。三类动作都对齐 messages 文档 §5 的「契约锁更新锁行为不锁旧形态」精神。
 
+### 边界 — 批3 不接管的两类读点（按锁定的 `settings.` 原文保留）
+
+批3 接管「常规执行路径」上的读点后，有两类读点**必须保留 `settings.` 原文、不得接管为 `__SS()`**（否则 harness/门禁假红或生产崩），它们彼此与 A/B/C 三类适配面正交：
+
+1. **sandbox 提取体**：被门禁用 `new Function("settings", …)` 之类抽成 settings-only 沙箱独立运行的纯体——沙箱只注入 `settings` 形参、没有 `__SS`。接管会让探针 `ReferenceError: __SS is not defined`。已知样本：`app_core.js` 的 `onTool`（`settings.toolRunOpen`，是 seam 装配器本体）、`test_defaults_version_migrate` 的 migration 提取体。
+2. **static 锁原文**：门禁用 `src.includes("…settings.X…")` 直接锁生产源码原文串的断言（≠ C 类的「把 needle 改 `__SS()` 仍 load-bearing」——这类锁的语义本就是「该读点必须是 settings. 形态」，接管会改变被锁事实本身）。已知样本：`test_ledger_mgr_jsdom`（`settings.ledgerShowCards`）/ `test_compact_summary_budget_jsdom` S6.3（`JSON.stringify(settings)` s-setdefault）/ `test_sampling_snapshot_wiring`（`JSON.stringify(settings)` reportSampling body + 紧邻 `reportSampling()` 的 `store.set("sampling", settings)`）。
+
+> **判据（决定某读点接管/保留）**：先问「这处读点是否被抽到无 `__SS` 的 settings-only 沙箱里独立求值，或被 static 锁当作『必须是 settings. 形态』的事实锁住？」——是则保留 `settings.` 原文，否则（常规执行路径、纯运行期读点）接管为 `__SS()`。退役顶层 `let settings` 后它仍是 seam 缺席时的**只读降级别名**（真相源单一=AppState seam，非双写读路径），故 sandbox 体/锁原文引用 `settings` 在生产走词法别名、在 harness 走 realm-local 绑定，两边都不悬空。
+
 ---
 
 ## 4. 分批推进（按拍板：同步纯读 → async 读 → mutate）
