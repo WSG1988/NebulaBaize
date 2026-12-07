@@ -357,11 +357,11 @@ function _uiReload() {
     liveMessages = null;
     activeBranchId = store.get("activeBranch", null);
     sessions = store.get("sessions", []);
-    activeId = store.get("session.active", null);
+    activeId = store.get("session.active", null); if (typeof AppState !== "undefined" && AppState.set) AppState.set("activeId", activeId);
     workspaces = store.get("workspaces", []);
     looseCollapsed = store.get("side.loose.collapsed", false);
     inspectorOpen = store.get("inspector.open", true);
-    if (!findSession(activeId) && sessions.length) { activeId = sessions[0].id; messages = sessions[0].messages || []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); }
+    if (!findSession(activeId) && sessions.length) { activeId = sessions[0].id; if (typeof AppState !== "undefined" && AppState.set) AppState.set("activeId", activeId); messages = sessions[0].messages || []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); }
     const themeSaved = store.get("theme", null); if (themeSaved) setTheme(themeSaved, false);
     applyInspector();
     renderSessions(); renderChat(); syncPermSelect();
@@ -1958,7 +1958,7 @@ function selectSession(sid) {
     const owner = findSession(busy.sessionId);
     if (owner) { owner.messages = messages; busy.origin = owner; }
   }
-  activeId = s.id; messages = s.messages || []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages);
+  activeId = s.id; if (typeof AppState !== "undefined" && AppState.set) AppState.set("activeId", activeId); messages = s.messages || []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages);
   loadMemoryState(s.workspace);          // H2: switch the injected rules to this session's workspace
   saveSessions(); renderSessions(); renderChat(); syncPermSelect(); syncCtxFromSession(); fillCtxRefSelect(); $("input").focus();
 }
@@ -1977,7 +1977,7 @@ async function deleteTask(sid) {
   if (!(await askConfirm(t("side.deltask.confirm", {name: sessionTitle(s)})))) return;
   sessions = sessions.filter((x) => x.id !== sid);
   batchSel.delete(sid);
-  if (activeId === sid) { activeId = sessions[0].id; messages = sessions[0].messages || []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); renderChat(); syncCtxFromSession(); }
+  if (activeId === sid) { activeId = sessions[0].id; if (typeof AppState !== "undefined" && AppState.set) AppState.set("activeId", activeId); messages = sessions[0].messages || []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); renderChat(); syncCtxFromSession(); }
   saveSessions(); renderSessions(); syncPermSelect();
 }
 // The chat button on a workspace row: a fresh task that already lives inside that folder, no picker.
@@ -1995,7 +1995,7 @@ function newTaskInWorkspace(path) {
              permission: last ? sessionPerm(last) : "auto",          // safe default for a brand-new space
              persona: (last && last.persona) || ""};
   sessions.unshift(s);
-  activeId = s.id; messages = []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages);
+  activeId = s.id; if (typeof AppState !== "undefined" && AppState.set) AppState.set("activeId", activeId); messages = []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages);
   loadMemoryState(p);
   saveSessions(); renderSessions(); renderChat(); syncPermSelect(); syncCtxFromSession(); fillCtxRefSelect(); $("input").focus();
 }
@@ -2110,7 +2110,7 @@ async function removeWorkspace(path) {
   workspaces = workspaces.filter((w) => wsKey(w.path) !== wsKey(path));
   if (!sessions.length) sessions.push({id: newSessionId(), title: "", workspace: "", messages: [],
                                        permission: "auto", updatedAt: Date.now()});
-  if (!findSession(activeId)) { activeId = sessions[0].id; messages = sessions[0].messages || []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); renderChat(); syncCtxFromSession(); }
+  if (!findSession(activeId)) { activeId = sessions[0].id; if (typeof AppState !== "undefined" && AppState.set) AppState.set("activeId", activeId); messages = sessions[0].messages || []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); renderChat(); syncCtxFromSession(); }
   saveSessions(); saveWorkspaces(); renderSessions(); syncPermSelect();
 }
 function onTaskAction(sid, key) {
@@ -2171,10 +2171,10 @@ async function batchDelete() {
   sessions = sessions.filter((s) => !batchSel.has(s.id));
   if (!sessions.length) sessions.push({id: newSessionId(), title: "", workspace: "", messages: [],
                                        permission: "auto", updatedAt: Date.now()});
-  if (!findSession(activeId)) { activeId = sessions[0].id; messages = sessions[0].messages || []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); renderChat(); syncCtxFromSession(); }
+  if (!findSession(activeId)) { activeId = sessions[0].id; if (typeof AppState !== "undefined" && AppState.set) AppState.set("activeId", activeId); messages = sessions[0].messages || []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); renderChat(); syncCtxFromSession(); }
   batchSel.clear(); batchMode = false;
   saveSessions(); renderSessions(); syncPermSelect();
-  toast("info", t("side.batch.deleted", {n: ids.length}), "", 5000, {label: t("toast.undo"), run: () => { sessions = backup; if (!findSession(activeId)) activeId = sessions[0].id; messages = (findSession(activeId) || {}).messages || []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); saveSessions(); renderSessions(); renderChat(); syncCtxFromSession(); }});
+  toast("info", t("side.batch.deleted", {n: ids.length}), "", 5000, {label: t("toast.undo"), run: () => { sessions = backup; if (!findSession(activeId)) activeId = sessions[0].id; if (typeof AppState !== "undefined" && AppState.set) AppState.set("activeId", activeId); messages = (findSession(activeId) || {}).messages || []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); saveSessions(); renderSessions(); renderChat(); syncCtxFromSession(); }});
 }
 function batchMove(path) {
   const p = wsNorm(path);
@@ -2408,7 +2408,7 @@ $("ws-apply").onclick = async () => {
     const id = newSessionId();
     const s = {id, title: "", workspace: path, permission: wsPermSel, persona, messages: [], updatedAt: Date.now()};
     sessions.push(s);
-    activeId = id;
+    activeId = id; if (typeof AppState !== "undefined" && AppState.set) AppState.set("activeId", activeId);
     messages = []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages);
   } else {
     const s = activeSession();
@@ -6993,6 +6993,9 @@ function scopeName(scope, group) {
     // AppState 收态试点(2026-12-08 第四步)：lastPromptTokens 标量登记为 seam 真相源。number 值类型，register 登记的是此刻数值快照(非活引用)，
     // 故每处 lastPromptTokens=X 都必须 set-sync(5 处；seam 真相源完全靠 set 跟随)；register 仅登记 boot 初值 0 占位。保留 let 词法绑定(harness 不动)。
     window.AppState.register("lastPromptTokens", lastPromptTokens);
+    // AppState 收态试点(2026-12-08 第五步)：activeId 标量登记为 seam 真相源。string/null 也是值类型，register 登记的是此刻值快照(非活引用)，
+    // 故每处 activeId=X 都必须 set-sync(10 处；seam 真相源完全靠 set 跟随)；register 仅登记 boot 初值占位。保留 let 词法绑定(harness 不动)。
+    window.AppState.register("activeId", activeId);
   }
 })();
 // Direct human-authored entry into a scope (global / group) without going through a workspace promotion.
@@ -9137,7 +9140,7 @@ async function send(human = true, targetSession = null) {
   // deferred send() after the user switched to another task to look around. targetSession is the
   // SESSION SNAPSHOT captured at trigger time (still the originating task); bind it so this turn lands on
   // the task the interruption belongs to, not on whatever task is on screen when the timer fires.
-  if (targetSession) { activeId = targetSession.id; messages = targetSession.messages || (targetSession.messages = []); if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); loadMemoryState(targetSession.workspace); syncCtxFromSession(); }
+  if (targetSession) { activeId = targetSession.id; if (typeof AppState !== "undefined" && AppState.set) AppState.set("activeId", activeId); messages = targetSession.messages || (targetSession.messages = []); if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); loadMemoryState(targetSession.workspace); syncCtxFromSession(); }
   if (busy) { toast("warn", t("toast.busy.title"), t("toast.busy.msg")); return; }   // the composer guard now speaks up, like the other 6 guards
   if (chunkedCompacting) return;   // chunked pre-compaction owns the transcript while it folds (kept silent: the auto path must not spam)
   if (human) { autoDriveDepth = 0; autoDriveAbort = false; showAutoDrivePill(false); autoResumeChain = 0; emptyRoundChain = 0; }  // a human turn starts a fresh chain on every lane

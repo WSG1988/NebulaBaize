@@ -644,5 +644,37 @@ const appjsCol0Lpt = appjs + "\nAppState.register(\"lastPromptTokens\", lastProm
 const col0Lpt = appjsCol0Lpt.split("\n").filter(l => (REG_LPT.test(l) || SET_LPT.test(l)) && !/^\s/.test(l));
 ok(col0Lpt.length >= 1,
    "L18-DECOY a col-0 hoist of the lastPromptTokens register trips the no-boot-reach lock");
+
+// ---- L19 AppState collect activeId pilot (2026-12-08 step-5; 5th core let, a SCALAR string/null; same law as maxCtx/lastPromptTokens) --
+// activeId holds a session id (string) or null -- a VALUE type: AppState.register snapshots the value at registration
+// time, so later `activeId = X` does NOT update the seam -> EVERY assignment (10 real, all semi; L1676 `= store.get(...)`
+// is the let-declaration) must set-sync. activeId has its OWN single let line (no sibling on the same line, unlike the
+// lastPromptTokens/lastCacheTokens pair), so there is nothing to guard-out. The pilot keeps `let activeId` intact.
+const REG_AID = /AppState\.register\(\s*["']activeId["']\s*,\s*activeId\s*\)/;
+const SET_AID = /AppState\.set\(\s*["']activeId["']\s*,\s*activeId\s*\)/;
+ok(REG_AID.test(appjs), "L19a app.js registers activeId into the seam (scalar value-snapshot handle registered)");
+const aidSetHits = appjs.split("\n").filter(l => SET_AID.test(l));
+ok(aidSetHits.length === 10,
+   "L19b app.js set-syncs the seam at ALL activeId assignments (10 real; scalar values never auto-follow so every = must set); got " + aidSetHits.length);
+ok(/let activeId = store\.get\("session\.active"/.test(appjs),
+   "L19c the `let activeId` lexical binding is KEPT (progressive registration, not a read-site rewrite)");
+// L19d: the new AppState references must NEVER be a col-0 top-level init (would boot-reach before the ~90 harness
+// evals that omit app_core.js). Every register/set line must be indented (inside the guard / inside a function body).
+const aidRefLines = appjs.split("\n").filter(l => REG_AID.test(l) || SET_AID.test(l));
+ok(aidRefLines.length >= 1 && aidRefLines.every(l => /^\s/.test(l)),
+   "L19d every activeId register/set line is indented (runtime guard), never col-0 -> no boot-reach before omit-app_core evals");
+// decoy: drop the register line -> L19a trips
+const appjsNoRegAid = appjs.split("\n").filter(l => !REG_AID.test(l)).join("\n");
+ok(REG_AID.test(appjs) && !REG_AID.test(appjsNoRegAid),
+   "L19-DECOY drop AppState.register('activeId', activeId) trips the registration lock");
+// decoy: filter OUT the set-sync lines -> L19b count drops and trips
+const appjsNoSetAid = appjs.split("\n").filter(l => !SET_AID.test(l)).join("\n");
+ok(SET_AID.test(appjs) && appjsNoSetAid.split("\n").filter(l => SET_AID.test(l)).length < 10,
+   "L19-DECOY drop the activeId set-sync lines trips the every-assignment lock");
+// decoy: a col-0 hoist of the activeId register trips L19d
+const appjsCol0Aid = appjs + "\nAppState.register(\"activeId\", activeId);\n";
+const col0Aid = appjsCol0Aid.split("\n").filter(l => (REG_AID.test(l) || SET_AID.test(l)) && !/^\s/.test(l));
+ok(col0Aid.length >= 1,
+   "L19-DECOY a col-0 hoist of the activeId register trips the no-boot-reach lock");
 console.log(fails === 0 ? "APP_CORE_CONTRACT: ALL GREEN" : "APP_CORE_CONTRACT: " + fails + " FAIL");
 process.exit(fails === 0 ? 0 : 1);

@@ -82,7 +82,10 @@ C 档前置闸门已建、真拆已开始，按「0 引用起步→逐个读研�
 下一步可按同法续收 `lastPromptTokens`（token ~25，标量）。
 > **进度（2026-12-08，主人拍板：第四步 lastPromptTokens 已续收）**：续收第四个核心 let `lastPromptTokens`（token ~25，与 maxCtx 同为标量、风险最低）。
 > 沿用标量收态法：number 值类型，`AppState.register("lastPromptTokens", lastPromptTokens)` 登记数值快照占位（boot 初值 0）；实测真实赋值点 5 处（均 semi；L3750 的 `= 0` 是 let 声明非赋值），故**每处赋值都必须 set-sync**——按字节偏移定位结束分号后同行追加 `AppState.set("lastPromptTokens", lastPromptTokens)`（typeof 守卫）。保留 `let lastPromptTokens` 词法绑定（~11 harness + 读点零改动、行为逐字节不变）。**关键 scope 约束**：`lastCacheTokens` 与 `lastPromptTokens` 同一 let 行声明（L3750 `let lastPromptTokens = 0, lastCacheTokens = 0;`），但主人本轮只点名 lastPromptTokens，故**严格只收 lastPromptTokens、不碰姊妹 lastCacheTokens**（同行双赋值处只命中 lastPromptTokens 的结束分号，guard 插其后成独立语句、零误伤）。全套回归 REGRESSION: ALL GREEN。
-> 门禁：`tests/test_app_core_contract.mjs` 新增 L18a-e（锁 register + 5 处 set-sync + 保留 let 绑定 + **lastCacheTokens 本轮未被收** + 非 col-0 不 boot-reach），含 3 条 decoy 证 load-bearing。剩余标量/引用核心 let 待续：activeId（token 46）/sessions（token 68）/lastCacheTokens（本轮有意不收）。
+> 门禁：`tests/test_app_core_contract.mjs` 新增 L18a-e（锁 register + 5 处 set-sync + 保留 let 绑定 + **lastCacheTokens 本轮未被收** + 非 col-0 不 boot-reach），含 3 条 decoy 证 load-bearing。剩余核心 let 待续：sessions（token 68，数组）/lastCacheTokens（token ~25，本轮有意未收）。
+> **进度（2026-12-08，主人拍板：第五步 activeId 已续收）**：续收第五个核心 let `activeId`（token ~46，值 = session id 字符串或 null，同 maxCtx/lastPromptTokens 标量法）。
+> `activeId` 持 string/null——也是**值类型**，`AppState.register("activeId", activeId)` 登记值快照占位（boot 初值），实测真实赋值点 10 处（均 semi；L1676 的 `= store.get(...)` 是 let 声明非赋值），故**每处赋值都必须 set-sync**（字节偏移定位结束分号后同行追加 `AppState.set("activeId", activeId)`，typeof 守卫）。保留 `let activeId` 词法绑定（~28 harness + 读点零改动、行为逐字节不变）。`activeId` 独占一行声明（无同 let 行姊妹变量，不同于 lastPromptTokens/lastCacheTokens 配对），故无需负向锁的越界风险。全套回归 REGRESSION: ALL GREEN。
+> 门禁：`tests/test_app_core_contract.mjs` 新增 L19a-d（锁 register + 10 处 set-sync + 保留 let 绑定 + 非 col-0 不 boot-reach），含 3 条 decoy 证 load-bearing。
 
 
 
