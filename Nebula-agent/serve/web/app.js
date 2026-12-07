@@ -4269,7 +4269,14 @@ const COMPACT_SUMMARY_BUDGET_MAX = 16384;
 const TOKEN_CHARS_PER_TOKEN = 2;  // 可调上限（仍远小于 131072/262144 窗口）
 function compactSummaryMaxTokens() {
   const v = +settings.compactSummaryBudget;
-  return (Number.isFinite(v) && v >= COMPACT_SUMMARY_BUDGET_MIN && v <= COMPACT_SUMMARY_BUDGET_MAX) ? v : COMPACT_SUMMARY_BUDGET_DEF;
+  let cap = (Number.isFinite(v) && v >= COMPACT_SUMMARY_BUDGET_MIN && v <= COMPACT_SUMMARY_BUDGET_MAX) ? v : COMPACT_SUMMARY_BUDGET_DEF;
+  // 摘要随 1% 联动（方案① 2026-12）：「压缩保留·近期原文占比」(compactTarget) 越低，摘要也应收得越紧，
+  // 否则 pct=1 时 tail 压到极小、摘要却仍固定 8192 tok 独吞大头（用户报「压到 1% 仍 50K」的真因之一）。
+  // 派生预算 = tail 预算字符 / 字符系数，clamp 到 [MIN, cap]：派生>=cap 时取 cap（默认 pct=25 逐字节不变），
+  // 派生<cap 时随占比收紧；最终仍受 compactChunkMaxTokens 末尾 Math.min(userCap, safe) 双重封顶，绝不超窗。
+  const derived = Math.floor(computeTailBudgetChars() / TOKEN_CHARS_PER_TOKEN);
+  if (Number.isFinite(derived)) cap = Math.max(COMPACT_SUMMARY_BUDGET_MIN, Math.min(cap, derived));
+  return cap;
 }
 function compactChunkMaxTokens(requestChars) {
   const userCap = compactSummaryMaxTokens();   // 采样抽屉可调：settings.compactSummaryBudget，非法回落默认
@@ -4390,7 +4397,7 @@ async function precondenseAndCompact(auto) {
       const frozenBars = sparkFreezeSlice(original);
       if (frozenBars.length) { const _s = activeSession(); if (_s) _s.sparkHistory = ((_s.sparkHistory) || []).concat(frozenBars); sparkFrozenThisEpisode = true; }
     }
-    messages = [{role: "system", content: "【对话压缩摘要·分段预压缩】\n" + carry}, ...tail];
+    messages = [{role: "system", content: "【对话压缩摘要·分段预压缩】\n" + carry}, ...foldToolResultsInTail(tail)];
     saveChat(); renderChat();
   } catch (e) {
     pendingCompact = false; pendingCompactOwner = null;    // C2: this view's own pending turn is over
@@ -7540,6 +7547,38 @@ function foldStaleToolResults(out, sink) {
   return out;
 }
 
+// Tail-side giant tool-result folding (方案② 2026-12): the post-compact tail keeps the last
+// MIN_TAIL turns verbatim, so a single huge read/grep result parked there is the "50K of useless
+// tool output" the panel reports even at pct=1 (estMsgChars counts every tc.result.length). Fold any
+// tool_calls[].result above staleBarBytes() into a ledger pointer (same [stale]/ledger#id shape as
+// foldStaleToolResults, so the recoverable-archive ledger can still restore it). The newest message
+// in the tail is left verbatim (its result is not yet consumed). Reuses staleBarBytes/ledgerKey/
+// parkFoldLedger. Returns a NEW array (never mutates the shared message objects).
+function foldToolResultsInTail(tail) {
+  if (!Array.isArray(tail) || !tail.length || !dedupeEnabled()) return tail;
+  const bar = staleBarBytes();
+  const out = tail.map((m) => {
+    if (!m || !Array.isArray(m.tool_calls) || !m.tool_calls.length) return m;
+    let touched = false;
+    const calls = m.tool_calls.map((c) => {
+      if (!c || c.result == null) return c;
+      const body = typeof c.result === "string" ? c.result : JSON.stringify(c.result);
+      if (body.length < bar || body.startsWith("[stale]") || body.startsWith("[dedup]") || body.startsWith("[sealed]")) return c;
+      const lid = ledgerKey(body);
+      parkFoldLedger([{ id: lid, kind: "stale", tool: (c.name || c.function && c.function.name || ""), body }]);
+      touched = true;
+      const nc = Object.assign({}, c);
+      nc.result = "[stale] earlier tool result (" + body.length + " bytes) already read and acted on by a later turn; body elided to save context (ledger#" + lid + "). Re-run the call or consult the recall ledger to restore it.";
+      return nc;
+    });
+    if (!touched) return m;
+    const nm = Object.assign({}, m);
+    nm.tool_calls = calls;
+    return nm;
+  });
+  return out;
+}
+
 // assistantMessages migrated to app_core.js (2026-12-07): pure over toolResultText,
 // which already lives there; resolves via the shared classic-script realm global.
 
@@ -9858,7 +9897,7 @@ async function streamAssistant(targetSession = null) {
       const frozenBars = sparkFreezeSlice(messages);
       if (frozenBars.length) { const _s = activeSession(); if (_s) _s.sparkHistory = ((_s.sparkHistory) || []).concat(frozenBars); }
     }
-    messages = [{role: "system", content: `【对话压缩摘要】\n${summary}${archivePointer}${whitelistKeep ? ("\n\n[kept resident \u2014 recent decisions/task-state]\n" + whitelistKeep) : ""}`}, ...tail];
+    messages = [{role: "system", content: `【对话压缩摘要】\n${summary}${archivePointer}${whitelistKeep ? ("\n\n[kept resident \u2014 recent decisions/task-state]\n" + whitelistKeep) : ""}`}, ...foldToolResultsInTail(tail)];
     // the old occupancy described a conversation that no longer exists: show "–" until the next turn
     // reports the real prompt size again (the note under the bar explains why).
     lastPromptTokens = 0; lastCacheTokens = 0;

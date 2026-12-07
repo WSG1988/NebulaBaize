@@ -106,6 +106,7 @@ async function makeScope(seedMessages, opts = {}) {
     const activeSession = () => null;     // seed msgs carry no stats -> buildCtxArr empty -> this never runs
     const send = () => { calls.finalSend++; };
     const llmSummarize = async () => { calls.summarise.push(1); return "summary " + calls.summarise.length; };
+    const foldToolResultsInTail = (t) => t;   // 2026-12-10 方案② mirror: the grabbed compact fn now folds giant tail tool_calls[].result into a [stale] pointer. This scope's seed carries no tool_calls, so a pass-through is behaviour-identical here (the fold itself is locked by test_compact_link_fold.mjs B1-B7).
     const compactReqBudgetChars = ${GRABS.compactReqBudgetChars};
     const buildCtxArr = ${GRABS.buildCtxArr};
     const renderMsgForCompact = ${GRABS.renderMsgForCompact};
