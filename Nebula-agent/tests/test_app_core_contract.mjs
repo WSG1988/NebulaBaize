@@ -714,5 +714,49 @@ const appjsCol0Lct = appjs + "\nAppState.register(\"lastCacheTokens\", lastCache
 const col0Lct = appjsCol0Lct.split("\n").filter(l => (REG_LCT.test(l) || SET_LCT.test(l)) && !/^\s/.test(l));
 ok(col0Lct.length >= 1,
    "L20-DECOY a col-0 hoist of the lastCacheTokens register trips the no-boot-reach lock");
+
+// ---- L21 AppState collect sessions progressive-registration pilot (2026-12-08 step-7 / 7th core let; an ARRAY, mirrors L16 messages) --
+// sessions is an ARRAY. Like messages, in-place push/splice/unshift keep the SAME array reference, so the seam (holding
+// that same reference) sees them automatically -> NO set-sync needed. Only the 5 WHOLE-ARRAY reassignments (sessions =
+// store.get(...) / = sessions.filter(...) x3 / = backup in the batch-delete undo callback) drop the reference, so each
+// must set-sync. The pilot keeps `let sessions` intact (harnesses + all read/mutate sites untouched, byte-identical).
+// The ARRAY-specific load-bearing lock is L21d: mutate sites MUST NOT be set-synced (that would prove this was done as
+// the scalar law "set every =", which is WRONG for an in-place array).
+const REG_SESS = /AppState\.register\(\s*["']sessions["']\s*,\s*sessions\s*\)/;
+const SET_SESS = /AppState\.set\(\s*["']sessions["']\s*,\s*sessions\s*\)/;
+ok(REG_SESS.test(appjs), "L21a app.js registers sessions into the seam (array truth-source handle registered)");
+const sessSetHits = appjs.split("\n").filter(l => SET_SESS.test(l));
+ok(sessSetHits.length === 5,
+   "L21b app.js set-syncs the seam at ALL 5 whole-array reassignment points of sessions; got " + sessSetHits.length);
+ok(/let sessions = store\.get\("sessions"/.test(appjs),
+   "L21c the `let sessions` lexical binding is KEPT (progressive registration, not a read/mutate-site rewrite)");
+// L21d ARRAY LAW: every line that mutates sessions in place (push/unshift/splice) must NOT carry a sessions set-sync
+// (the seam shares the reference, so an in-place mutation is already visible -> a guard there is redundant and signals
+// the wrong (scalar) law was applied). This is the load-bearing difference between array-collapse and scalar-collapse.
+const sessMutLines = appjs.split("\n").filter(l => /\bsessions\s*\.(push|unshift|splice|sort)\s*\(/.test(l));
+ok(sessMutLines.length >= 1 && sessMutLines.every(l => !SET_SESS.test(l)),
+   "L21d sessions in-place mutate sites are NOT set-synced (array shares the reference; the 11+ push/unshift mutate sites need no guard)");
+// L21e: the new AppState references must NEVER be a col-0 top-level init (would boot-reach before omit-app_core evals).
+const sessRefLines = appjs.split("\n").filter(l => REG_SESS.test(l) || SET_SESS.test(l));
+ok(sessRefLines.length >= 1 && sessRefLines.every(l => /^\s/.test(l)),
+   "L21e every sessions register/set line is indented (runtime guard), never col-0 -> no boot-reach before omit-app_core evals");
+// decoy: drop the register line -> L21a trips
+const appjsNoRegSess = appjs.split("\n").filter(l => !REG_SESS.test(l)).join("\n");
+ok(REG_SESS.test(appjs) && !REG_SESS.test(appjsNoRegSess),
+   "L21-DECOY drop AppState.register('sessions', sessions) trips the registration lock");
+// decoy: filter OUT the set-sync lines -> L21b count drops and trips
+const appjsNoSetSess = appjs.split("\n").filter(l => !SET_SESS.test(l)).join("\n");
+ok(SET_SESS.test(appjs) && appjsNoSetSess.split("\n").filter(l => SET_SESS.test(l)).length < 5,
+   "L21-DECOY drop the sessions set-sync lines trips the all-reassignment-points lock");
+// decoy: a col-0 hoist of the sessions register trips L21e
+const appjsCol0Sess = appjs + "\nAppState.register(\"sessions\", sessions);\n";
+const col0Sess = appjsCol0Sess.split("\n").filter(l => (REG_SESS.test(l) || SET_SESS.test(l)) && !/^\s/.test(l));
+ok(col0Sess.length >= 1,
+   "L21-DECOY a col-0 hoist of the sessions register trips the no-boot-reach lock");
+// decoy (array-law): if a guard were WRONGLY appended to a push line, L21d trips -> proves L21d is load-bearing
+const appjsSessGuardMut = appjs.replace(/(\bsessions\.push\(s\);)/, "$1" + ' if (typeof AppState !== "undefined" && AppState.set) AppState.set("sessions", sessions);');
+const sessGuardMutLines = appjsSessGuardMut.split("\n").filter(l => /\bsessions\s*\.(push|unshift|splice|sort)\s*\(/.test(l));
+ok(sessGuardMutLines.some(l => SET_SESS.test(l)),
+   "L21-DECOY wrongly set-syncing a sessions in-place push line trips the array-law lock (the mutate-no-set lock is load-bearing)");
 console.log(fails === 0 ? "APP_CORE_CONTRACT: ALL GREEN" : "APP_CORE_CONTRACT: " + fails + " FAIL");
 process.exit(fails === 0 ? 0 : 1);

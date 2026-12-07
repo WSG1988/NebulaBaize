@@ -356,7 +356,7 @@ function _uiReload() {
     branchSeq = branches.reduce((m, b) => Math.max(m, b.id || 0), 0);
     liveMessages = null;
     activeBranchId = store.get("activeBranch", null);
-    sessions = store.get("sessions", []);
+    sessions = store.get("sessions", []); if (typeof AppState !== "undefined" && AppState.set) AppState.set("sessions", sessions);
     activeId = store.get("session.active", null); if (typeof AppState !== "undefined" && AppState.set) AppState.set("activeId", activeId);
     workspaces = store.get("workspaces", []);
     looseCollapsed = store.get("side.loose.collapsed", false);
@@ -1975,7 +1975,7 @@ async function deleteTask(sid) {
   if (sessions.length <= 1) { toast("warn", t("toast.lasttask.title"), t("toast.lasttask.msg")); return; }
   if (busy && sid === busy.sessionId) { toast("warn", t("toast.busy.title"), t("toast.busy.msg")); return; }
   if (!(await askConfirm(t("side.deltask.confirm", {name: sessionTitle(s)})))) return;
-  sessions = sessions.filter((x) => x.id !== sid);
+  sessions = sessions.filter((x) => x.id !== sid); if (typeof AppState !== "undefined" && AppState.set) AppState.set("sessions", sessions);
   batchSel.delete(sid);
   if (activeId === sid) { activeId = sessions[0].id; if (typeof AppState !== "undefined" && AppState.set) AppState.set("activeId", activeId); messages = sessions[0].messages || []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); renderChat(); syncCtxFromSession(); }
   saveSessions(); renderSessions(); syncPermSelect();
@@ -2106,7 +2106,7 @@ async function removeWorkspace(path) {
                            : t("side.removews.confirm0", {name});
   if (!(await askConfirm(msg))) return;
   if (busy && tasks.some((s) => s.id === activeId)) { toast("warn", t("toast.busy.title"), t("toast.busy.msg")); return; }
-  sessions = sessions.filter((s) => wsKey(s.workspace) !== wsKey(path));
+  sessions = sessions.filter((s) => wsKey(s.workspace) !== wsKey(path)); if (typeof AppState !== "undefined" && AppState.set) AppState.set("sessions", sessions);
   workspaces = workspaces.filter((w) => wsKey(w.path) !== wsKey(path));
   if (!sessions.length) sessions.push({id: newSessionId(), title: "", workspace: "", messages: [],
                                        permission: "auto", updatedAt: Date.now()});
@@ -2168,13 +2168,13 @@ async function batchDelete() {
   const ids = [...batchSel];
   if (!(await askConfirm(t("side.batch.delconfirm", {n: ids.length})))) return;
   const backup = sessions.slice();
-  sessions = sessions.filter((s) => !batchSel.has(s.id));
+  sessions = sessions.filter((s) => !batchSel.has(s.id)); if (typeof AppState !== "undefined" && AppState.set) AppState.set("sessions", sessions);
   if (!sessions.length) sessions.push({id: newSessionId(), title: "", workspace: "", messages: [],
                                        permission: "auto", updatedAt: Date.now()});
   if (!findSession(activeId)) { activeId = sessions[0].id; if (typeof AppState !== "undefined" && AppState.set) AppState.set("activeId", activeId); messages = sessions[0].messages || []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); renderChat(); syncCtxFromSession(); }
   batchSel.clear(); batchMode = false;
   saveSessions(); renderSessions(); syncPermSelect();
-  toast("info", t("side.batch.deleted", {n: ids.length}), "", 5000, {label: t("toast.undo"), run: () => { sessions = backup; if (!findSession(activeId)) activeId = sessions[0].id; if (typeof AppState !== "undefined" && AppState.set) AppState.set("activeId", activeId); messages = (findSession(activeId) || {}).messages || []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); saveSessions(); renderSessions(); renderChat(); syncCtxFromSession(); }});
+  toast("info", t("side.batch.deleted", {n: ids.length}), "", 5000, {label: t("toast.undo"), run: () => { sessions = backup; if (typeof AppState !== "undefined" && AppState.set) AppState.set("sessions", sessions); if (!findSession(activeId)) activeId = sessions[0].id; if (typeof AppState !== "undefined" && AppState.set) AppState.set("activeId", activeId); messages = (findSession(activeId) || {}).messages || []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); saveSessions(); renderSessions(); renderChat(); syncCtxFromSession(); }});
 }
 function batchMove(path) {
   const p = wsNorm(path);
@@ -6999,6 +6999,9 @@ function scopeName(scope, group) {
     // AppState 收态试点(2026-12-08 第六步)：lastCacheTokens 标量登记为 seam 真相源。number 值类型, register 登记值快照占位;
     // 每处 lastCacheTokens=X 必须 set-sync(4 处)；与 lastPromptTokens 同 let 行声明(姊妹), register 仅登记 boot 初值占位, 保留 let 绑定。
     window.AppState.register("lastCacheTokens", lastCacheTokens);
+    // AppState 收态试点(2026-12-08 第七步/镜像 messages 数组法)：sessions 数组登记为 seam 真相源。register 登记数组引用初值;
+    // 原地 push/splice/unshift 不改引用故 seam 自动可见(不需 set); 仅 5 处整体重新赋值(新引用)必须 set-sync。保留 let sessions 绑定。
+    window.AppState.register("sessions", sessions);
   }
 })();
 // Direct human-authored entry into a scope (global / group) without going through a workspace promotion.
