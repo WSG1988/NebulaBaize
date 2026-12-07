@@ -4144,7 +4144,7 @@ function syncCtxFromSession() {
       pt = mm.stats.ctxUsed; ct = mm.stats.cache || 0; break;
     }
   }
-  lastPromptTokens = pt; if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastPromptTokens", lastPromptTokens); lastCacheTokens = ct;
+  lastPromptTokens = pt; if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastPromptTokens", lastPromptTokens); lastCacheTokens = ct; if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastCacheTokens", lastCacheTokens);
   renderInspector();
 }
 // Estimate how many context characters a message actually costs (mirrors the backend
@@ -4465,7 +4465,7 @@ function compactLocalTrimFallback() {
     } catch (e) { /* spark freeze is cosmetic; never block the fallback trim */ }
   }
   messages = [{role: "system", content: placeholder}, ...tail]; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages);
-  lastPromptTokens = 0; if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastPromptTokens", lastPromptTokens); lastCacheTokens = 0;
+  lastPromptTokens = 0; if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastPromptTokens", lastPromptTokens); lastCacheTokens = 0; if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastCacheTokens", lastCacheTokens);
   try { saveChat(); renderChat(); } catch (e) { /* persistence/render blip: the in-memory trim already stands */ }
   toast("info", t("insp.compact.localtrim.title"), `${origLen} \u2192 ${messages.length} ${t("insp.compact.msgs")}`, 9000);
 }
@@ -6996,6 +6996,9 @@ function scopeName(scope, group) {
     // AppState 收态试点(2026-12-08 第五步)：activeId 标量登记为 seam 真相源。string/null 也是值类型，register 登记的是此刻值快照(非活引用)，
     // 故每处 activeId=X 都必须 set-sync(10 处；seam 真相源完全靠 set 跟随)；register 仅登记 boot 初值占位。保留 let 词法绑定(harness 不动)。
     window.AppState.register("activeId", activeId);
+    // AppState 收态试点(2026-12-08 第六步)：lastCacheTokens 标量登记为 seam 真相源。number 值类型, register 登记值快照占位;
+    // 每处 lastCacheTokens=X 必须 set-sync(4 处)；与 lastPromptTokens 同 let 行声明(姊妹), register 仅登记 boot 初值占位, 保留 let 绑定。
+    window.AppState.register("lastCacheTokens", lastCacheTokens);
   }
 })();
 // Direct human-authored entry into a scope (global / group) without going through a workspace promotion.
@@ -9648,7 +9651,7 @@ async function streamAssistant(targetSession = null) {
           lastPromptTokens = usage.prompt_tokens || lastPromptTokens; if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastPromptTokens", lastPromptTokens);     // R5: live context fill
           const det = usage.prompt_tokens_details || {};
           lastCacheTokens = det.cached_tokens != null ? det.cached_tokens
-            : (det.cache_read_input_tokens != null ? det.cache_read_input_tokens : lastCacheTokens);
+            : (det.cache_read_input_tokens != null ? det.cache_read_input_tokens : lastCacheTokens); if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastCacheTokens", lastCacheTokens);
           // D12: when the engine reports it, split reasoning tokens from content tokens so the
           // output-speed figure isn't inflated by reasoning tokens counted against generation time.
           const cd = usage.completion_tokens_details || {};
@@ -9926,7 +9929,7 @@ async function streamAssistant(targetSession = null) {
     messages = [{role: "system", content: `【对话压缩摘要】\n${summary}${archivePointer}${whitelistKeep ? ("\n\n[kept resident \u2014 recent decisions/task-state]\n" + whitelistKeep) : ""}`}, ...foldToolResultsInTail(tail)]; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages);
     // the old occupancy described a conversation that no longer exists: show "–" until the next turn
     // reports the real prompt size again (the note under the bar explains why).
-    lastPromptTokens = 0; if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastPromptTokens", lastPromptTokens); lastCacheTokens = 0;
+    lastPromptTokens = 0; if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastPromptTokens", lastPromptTokens); lastCacheTokens = 0; if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastCacheTokens", lastCacheTokens);
     saveChat(); renderChat();       // saveChat (NOT saveSessions): the rebuilt transcript must survive a reload renderInspector();
     toast("ok", auto ? t("insp.compact.autodone") : t("insp.compact.done"),
           `${origLen} → ${messages.length} ${t("insp.compact.msgs")}`, auto ? 8000 : undefined);
