@@ -609,44 +609,55 @@ const col0Max = appjsCol0Max.split("\n").filter(l => (REG_MAX.test(l) || SET_MAX
 ok(col0Max.length >= 1,
    "L17-DECOY a col-0 hoist of the maxCtx register trips the no-boot-reach lock");
 
-// ---- L18 AppState collect lastPromptTokens pilot (2026-12-08 step-4; 4th core let, a SCALAR; same as maxCtx) --
-// lastPromptTokens is a number (token ~25, smallest face). A scalar is a VALUE type: AppState.register snapshots
-// the value at registration time, so later `lastPromptTokens = X` does NOT update the seam -> EVERY assignment (5 real
-// ones, all semi-terminated; the L3750 `= 0` is the let-declaration, not an assignment) must set-sync. The pilot
-// keeps `let lastPromptTokens` intact. SCOPE GUARD: the sibling `lastCacheTokens` (declared on the SAME let line,
-// L3750) is OUT OF SCOPE this round and MUST NOT be collected -- the patch must never set it.
-const REG_LPT = /AppState\.register\(\s*["']lastPromptTokens["']\s*,\s*lastPromptTokens\s*\)/;
-const SET_LPT = /AppState\.set\(\s*["']lastPromptTokens["']\s*,\s*lastPromptTokens\s*\)/;
-ok(REG_LPT.test(appjs), "L18a app.js registers lastPromptTokens into the seam (scalar value-snapshot handle registered)");
-const lptSetHits = appjs.split("\n").filter(l => SET_LPT.test(l));
-ok(lptSetHits.length === 5,
-   "L18b app.js set-syncs the seam at ALL lastPromptTokens assignments (5 real; scalar values never auto-follow so every = must set); got " + lptSetHits.length);
-// L18c: SCOPE-LIFT 2026-12-08 (takeover pilot stage-0) -> `lastCacheTokens` let 已退役, 声明行只剩姊妹 lastPromptTokens.
-ok(/let lastPromptTokens = 0;/m.test(appjs) && !/,\s*lastCacheTokens\s*=/.test(appjs),
-   "L18c lastPromptTokens lexical binding is KEPT; lastCacheTokens let 已退役 (decl line has only the sibling)");
-// L18d: SCOPE GUARD lifted by owner decision 2026-12-08 (step-6) -> the sibling `lastCacheTokens` IS now collected.
-// It shares the SAME let line as lastPromptTokens; both are now seam truth-sources. The negative "not collected" lock
-// is replaced by a positive one (the full lastCacheTokens contract + count + decoys live in L20 below).
-ok(/AppState\.register\(\s*["']lastCacheTokens["']/.test(appjs),
-   "L18d lastCacheTokens still has a seam registration (value-typed snapshot now, post-takeover stage-0 2026-12-08)");
-// L18e: the new AppState references must NEVER be a col-0 top-level init (would boot-reach before the ~90 harness
-// evals that omit app_core.js). Every register/set line must be indented (inside the guard / inside a function body).
-const lptRefLines = appjs.split("\n").filter(l => REG_LPT.test(l) || SET_LPT.test(l));
-ok(lptRefLines.length >= 1 && lptRefLines.every(l => /^\s/.test(l)),
-   "L18e every lastPromptTokens register/set line is indented (runtime guard), never col-0 -> no boot-reach before omit-app_core evals");
-// decoy: drop the register line -> L18a trips
-const appjsNoRegLpt = appjs.split("\n").filter(l => !REG_LPT.test(l)).join("\n");
-ok(REG_LPT.test(appjs) && !REG_LPT.test(appjsNoRegLpt),
-   "L18-DECOY drop AppState.register('lastPromptTokens', lastPromptTokens) trips the registration lock");
-// decoy: filter OUT the set-sync lines -> L18b count drops and trips
-const appjsNoSetLpt = appjs.split("\n").filter(l => !SET_LPT.test(l)).join("\n");
-ok(SET_LPT.test(appjs) && appjsNoSetLpt.split("\n").filter(l => SET_LPT.test(l)).length < 5,
-   "L18-DECOY drop the lastPromptTokens set-sync lines trips the every-assignment lock");
-// decoy: a col-0 hoist of the lastPromptTokens register trips L18e
-const appjsCol0Lpt = appjs + "\nAppState.register(\"lastPromptTokens\", lastPromptTokens);\n";
-const col0Lpt = appjsCol0Lpt.split("\n").filter(l => (REG_LPT.test(l) || SET_LPT.test(l)) && !/^\s/.test(l));
-ok(col0Lpt.length >= 1,
-   "L18-DECOY a col-0 hoist of the lastPromptTokens register trips the no-boot-reach lock");
+// ---- L18 AppState TAKEOVER lastPromptTokens (2026-12-08 stage-3 sister; scope-lift: 姊妹 let 退役, 读写全走 seam) --
+// TAKEOVER 2026-12-08 stage-3: lastPromptTokens 是 lastCacheTokens(见 L20)的同 let 行姊妹, 本轮一并退役。
+// 声明 L3750 整行注释化; register 登记初值 0; 5 写点直接 set(...,<新值>) pt/0/_lp/__nxtPrompt; 读点全走 AppState.get。
+// 锁「register 0 + 写 seam 新值 + 读 seam + 词法标识符退役」。含接管专属 decoy 证 load-bearing。
+const REG_LPT_TKO = /AppState\.register\(\s*["']lastPromptTokens["']\s*,\s*0\s*\)/;
+const SET_LPT_TKO = /AppState\.set\(\s*["']lastPromptTokens["']\s*,\s*(pt|0|_lp|__nxtPrompt)\s*\)/;
+const GET_LPT_TKO = /AppState\.get\(\s*["']lastPromptTokens["']\s*\)/;
+ok(REG_LPT_TKO.test(appjs), "L18a app.js register(\"lastPromptTokens\", 0) 登记初值(post-takeover, 词法绑定已退役)");
+const lptSetTKO = appjs.split("\n").filter(l => SET_LPT_TKO.test(l));
+ok(lptSetTKO.length === 5,
+   "L18b app.js 5 处写点都直接 AppState.set(\"lastPromptTokens\", <新值>)（不再 set(…,lastPromptTokens)）；got " + lptSetTKO.length);
+const lptGetTKO = appjs.split("\n").filter(l => GET_LPT_TKO.test(l));
+ok(lptGetTKO.length === 12,
+   "L18c app.js 12 处读点都走 AppState.get(\"lastPromptTokens\")（面板/inspector/measured/maybeAutoCompact）；got " + lptGetTKO.length);
+// L18d 词法绑定彻底退役: 除注释 + AppState 字符串 key 外, 不应再有裸 lastPromptTokens 标识符被引用。
+const lexLptTKO = appjs.split("\n").filter(l => {
+   if (l.trim().startsWith("//")) return false;
+   const cut = l.replace(/\/\/.*$/, "");
+   const cut2 = cut.replace(/"(?:[^"\\]|\\.)*"/g, function(m){return m.indexOf("lastPromptTokens") !== -1 ? "X".repeat(m.length) : m;});
+   return /\blastPromptTokens\b/.test(cut2);
+});
+ok(lexLptTKO.length === 0,
+   "L18d 词法 lastPromptTokens 标识符已从非注释非字符串上下文退役；lexRefs=" + lexLptTKO.length + (lexLptTKO.length ? " first="+lexLptTKO[0].trim().slice(0,140) : ""));
+// L18e 接管后这些 register/set/get 行仍不得是 col-0 顶层 init(会在省略 app_core 的 harness eval 前 boot-reach)。
+const lptRefLinesTKO = appjs.split("\n").filter(l => REG_LPT_TKO.test(l) || SET_LPT_TKO.test(l) || GET_LPT_TKO.test(l));
+ok(lptRefLinesTKO.length >= 1 && lptRefLinesTKO.every(l => /^\s/.test(l)),
+   "L18e 所有 lastPromptTokens register/set/get 行都缩进(非 col-0) -> 不在省略 app_core 的 eval 前 boot-reach");
+// decoy: drop register 行 -> L18a trips
+const appjsNoRegLptTKO = appjs.split("\n").filter(l => !REG_LPT_TKO.test(l)).join("\n");
+ok(REG_LPT_TKO.test(appjs) && !REG_LPT_TKO.test(appjsNoRegLptTKO),
+   "L18-DECOY drop AppState.register(\"lastPromptTokens\", 0) trips the registration lock");
+// decoy: drop set 新值行 -> L18b 归零
+const appjsNoSetLptTKO = appjs.split("\n").filter(l => !SET_LPT_TKO.test(l)).join("\n");
+ok(SET_LPT_TKO.test(appjs) && appjsNoSetLptTKO.split("\n").filter(l => SET_LPT_TKO.test(l)).length < 5,
+   "L18-DECOY drop the set-新值 lines trips the write-side lock");
+// decoy: drop get 读 seam 行 -> L18c 归零
+const appjsNoGetLptTKO = appjs.split("\n").filter(l => !GET_LPT_TKO.test(l)).join("\n");
+ok(GET_LPT_TKO.test(appjs) && appjsNoGetLptTKO.split("\n").filter(l => GET_LPT_TKO.test(l)).length < 12,
+   "L18-DECOY drop the AppState.get(\"lastPromptTokens\") read lines trips the read-side lock");
+// decoy(接管专属): 把一处写回退旧双写形态 `lastPromptTokens = pt; ...set(…,lastPromptTokens)`, L18d 词法锁应翻红
+const appjsBackLptTKO = appjs.replace('AppState.set("lastPromptTokens", pt);', 'lastPromptTokens = pt; if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastPromptTokens", lastPromptTokens);');
+const lexBackLptTKO = appjsBackLptTKO.split("\n").filter(l => {
+   if (l.trim().startsWith("//")) return false;
+   const cut = l.replace(/\/\/.*$/, "");
+   const cut2 = cut.replace(/"(?:[^"\\]|\\.)*"/g, function(m){return m.indexOf("lastPromptTokens") !== -1 ? "X".repeat(m.length) : m;});
+   return /\blastPromptTokens\b/.test(cut2);
+});
+ok(lexBackLptTKO.length > 0,
+   "L18-DECOY 把一处写回退试点旧形态, 词法锁 L18d 应翻红(证 L18d 非装饰)");
 
 // ---- L19 AppState collect activeId pilot (2026-12-08 step-5; 5th core let, a SCALAR string/null; same law as maxCtx/lastPromptTokens) --
 // activeId holds a session id (string) or null -- a VALUE type: AppState.register snapshots the value at registration

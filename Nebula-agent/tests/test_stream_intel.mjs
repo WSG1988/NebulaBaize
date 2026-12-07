@@ -72,7 +72,7 @@ appCode += `
   getSessions: () => sessions, setSessions: (s) => { sessions = s; },
   setActiveId: (id) => { activeId = id; },
   setLastRag: (v) => { lastRag = v; }, getLastRag: () => lastRag,
-  setMaxCtx: (v) => { maxCtx = v; }, setLastPromptTokens: (v) => { lastPromptTokens = v; },
+  setMaxCtx: (v) => { maxCtx = v; }, setLastPromptTokens: (v) => { AppState.set("lastPromptTokens", v); },  // 接管: 词法绑定退役, 写 seam
   setMcpTools: (n) => { mcpInfo.tools = n; },
   setPendingCompact: (v) => { pendingCompact = v; }, getPendingCompact: () => pendingCompact,
   resetResume: () => { resumeSnapshot = null; resumeBadge = null; if (pendingResume) { clearTimeout(pendingResume.timer); pendingResume = null; } },
@@ -83,7 +83,7 @@ appCode += `
   renderInspector, render, syncCtxFromSession,
   openImageView, closeImageView, renderAttachments, msgEl, insertPlaceholder, attachNextPid, ceText,
   getAttachments: () => attachments, setAttachments: (v) => { attachments = v; },
-  getCompactCount: () => compactCount, getLastPromptTokens: () => lastPromptTokens,
+  getCompactCount: () => compactCount, getLastPromptTokens: () => AppState.get("lastPromptTokens"),  // 接管: 读 seam
   getLastCacheTokens: () => (typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastCacheTokens") : 0,  // 接管试水(阶段0): 词法绑定退役, 走 seam
   PROJECT_MEMORY, fsRead, fsWrite,
   extractDesign, detectLang, designLangOf, designFileName,

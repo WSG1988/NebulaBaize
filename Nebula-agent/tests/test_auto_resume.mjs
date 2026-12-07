@@ -51,7 +51,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));   // undo window is
 const EXPORT = `
 ;window.__api = {
   maybeAutoCompact, compactConversation, taskResumeSnapshot, lastTurnUnanswered,
-  fire: (mp) => { maxCtx = 1000; lastPromptTokens = mp; autoCompactCooldown = 0; },
+  fire: (mp) => { maxCtx = 1000; AppState.set("lastPromptTokens", mp); autoCompactCooldown = 0; },  // 接管: 词法绑定退役, 写 seam
   getResume: () => resumeSnapshot, getBadge: () => resumeBadge,
   setMessages: (m) => { messages = m; }, getMessages: () => messages,
 };

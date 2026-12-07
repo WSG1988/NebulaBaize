@@ -32,7 +32,10 @@ const fs0 = SRC.indexOf(FS_ANCHOR);
 if (fs0 < 0) throw new Error("measuredInjectTokens function anchor not found");
 const fsEnd = SRC.indexOf("\n}", fs0);
 if (fsEnd < 0) throw new Error("measuredInjectTokens closing brace not found");
-const FUNC = SRC.slice(fs0, fsEnd + 2);          // "function measuredInjectTokens() {...\n}"
+let FUNC = SRC.slice(fs0, fsEnd + 2);          // "function measuredInjectTokens() {...\n}"
+// 接管适配(阶段1): 假作用域无 AppState; 把 grab 出的 body 里的 seam GET 反接管回形参 lastPromptTokens,
+// 让原 M1b/L90/L112 锚点与 runInject 形参注入继续生效(词法形参即该假作用域的 seam)。
+FUNC = FUNC.split(`((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0)`).join("lastPromptTokens");   // 全局反接管(body 含两处 GET: guard 行 + Math.min return 行)
 ok("M1 grabbed the real function source and it declares the effective-window guard (_win)",
    FUNC.includes("function measuredInjectTokens()") && /const\s+_win\s*=/.test(FUNC));
 // the forward body really calls the fold-pipeline reuse + the wire twin (proof the positive rewrite

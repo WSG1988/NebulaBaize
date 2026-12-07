@@ -848,7 +848,7 @@ function render(m) {
   // an even bigger prompt after every tool round). Reading it here makes the fill bar climb during the task
   // instead of jumping once, at the end, when the turn's final `usage` chunk arrives.
   const _lp = live.prompt_tokens;
-  if (busy && _lp) lastPromptTokens = _lp; if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastPromptTokens", lastPromptTokens);
+  if (busy && _lp && typeof AppState !== "undefined" && AppState.set) AppState.set("lastPromptTokens", _lp);   // 接管: 条件写走 seam(无词法绑定); 原无条件 set-sync 因 let==seam 恒等可省
   if (tab === "chat" || tab === "spark") renderInspector();
 }
 
@@ -3747,7 +3747,7 @@ let maxCtx = 0;                                  // model context window (from t
 let crematorSavedBytes = 0;                      // [CREMATOR badge 2026-12-02] cumulative net bytes saved, shown in the context panel (0 when nothing folded yet)
 let crematorSavedSessionBytes = 0;               // [dual-basis 2026-12] net bytes saved FOR THE CURRENT CONVERSATION only (a new conversation is naturally 0); shown as the main figure.
 let _lastCompactFailure = null;                  // [compact-fallback 2026-12] last failed-compaction diagnostic {reason, note, ts}; surfaced in the debug drawer so a user can tell "not compacted" from "compacted but still large"
-let lastPromptTokens = 0;                          // latest request usage (per turn; lastCacheTokens 已退役 let 双写走 seam)
+// lastPromptTokens/lastCacheTokens 均已退役 let 双写(接管完成, 读写全走 AppState seam) — 见 docs/appstate-takeover-plan.md
 let lastRag = "";                                 // F3: knowledge recalled for the current turn (empty if none)
 let pendingCompact = false;
 let pendingCompactOwner = null;   // C2 (2026-11-08): the session that armed the pending compact. A
@@ -3782,8 +3782,8 @@ function nativeWindow() {
 function autoCompactBlockReason() {
   if (!settings.autocompact) return null;
   if (pendingCompact || autoCompactRetryTimer) return null;              // already acting on it
-  if (!maxCtx || !lastPromptTokens) return null;
-  if (Math.max(lastPromptTokens || 0, engineRealTokensOf()) < (autoCompactThreshold() / 100) * maxCtx) return null;   // neither this session nor the engine crossed: nothing to explain
+  if (!maxCtx || !((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0)) return null;
+  if (Math.max(((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0) || 0, engineRealTokensOf()) < (autoCompactThreshold() / 100) * maxCtx) return null;   // neither this session nor the engine crossed: nothing to explain
   if (autoCompactCooldown > Date.now())
     return t("insp.compact.block.cooldown", { s: Math.ceil((autoCompactCooldown - Date.now()) / 1000) });
   if (messages.length <= 6) return t("insp.compact.block.shortchat");
@@ -3940,7 +3940,7 @@ function renderInspector() {
   if (!ins) return;
   // --- context fill ---
   const escNum = (s, tone) => s.replace(/(\d[\d,]*)/g, '<span class="ins-note__val"' + (tone ? ' data-tone="' + tone + '"' : '') + '>$1</span>');
-  const ctx = maxCtx || (currentModel() && (+currentModel().context_window || +currentModel().native_ctx || 0)) || 0, used = lastPromptTokens || 0;
+  const ctx = maxCtx || (currentModel() && (+currentModel().context_window || +currentModel().native_ctx || 0)) || 0, used = ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0) || 0;
   const frac = ctx ? Math.min(1, used / ctx) : 0, pct = Math.round(frac * 100);
   const cachePct = used ? Math.round(100 * ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastCacheTokens") : 0 || 0) / used) : 0;
   const tone = pct >= 90 ? "danger" : pct >= 75 ? "warning" : "success";
@@ -3949,7 +3949,7 @@ function renderInspector() {
   const su = $("ins-ctx-sub"); if (su) su.textContent = ctx ? `${kfmt(used)} / ${kfmt(ctx)} tokens` : t("insp.ctx.empty");
   const sp = $("ins-ctx-split");
   if (sp) {
-    const inject = (ctx && lastPromptTokens) ? measuredInjectTokens() : 0;   // C: 实测固定开销(压缩压不到的地板)
+    const inject = (ctx && ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0)) ? measuredInjectTokens() : 0;   // C: 实测固定开销(压缩压不到的地板)
     // 2026-12(修订): 主人明确"这行要一直显示"。改为只要已加载模型(ctx 即声明的 context window)
     // 就一直显示构成行;0%/无 usage 时各段诚实显示 ~0k(固定开销只能从引擎真实上报反推, 无
     // lastPromptTokens 必返 0; 历史同理)——这是主人知情后的取舍, 优先满足"一直可见"。恒等式
@@ -4144,7 +4144,7 @@ function syncCtxFromSession() {
       pt = mm.stats.ctxUsed; ct = mm.stats.cache || 0; break;
     }
   }
-  lastPromptTokens = pt; if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastPromptTokens", lastPromptTokens); if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastCacheTokens", ct);
+  if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastPromptTokens", pt); if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastCacheTokens", ct);
   renderInspector();
 }
 // Estimate how many context characters a message actually costs (mirrors the backend
@@ -4194,7 +4194,7 @@ function measuredInjectTokens() {
   // window, so only the bail/no-bail decision changes -- the computed number is unchanged when
   // maxCtx IS already set.)
   const _win = maxCtx > 0 ? maxCtx : ((currentModel() && (+currentModel().context_window || +currentModel().native_ctx || 0)) || 0);
-  if (!(_win > 0) || !lastPromptTokens) return 0;
+  if (!(_win > 0) || !((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0)) return 0;
   // 固定开销 = the injected SYSTEM PREAMBLE the engine actually receives, measured FORWARD (positive
   // accumulation), NOT a backward lastPromptTokens-minus-history diff (which ranged system-preamble +
   // backend tool-schemas + history -- far bigger than the owner's definition -- and clamped to 0 in
@@ -4218,7 +4218,7 @@ function measuredInjectTokens() {
     }
   }
   const fixedTok = Math.floor(injectChars / 1.8);
-  return Math.max(0, Math.min(fixedTok, lastPromptTokens));
+  return Math.max(0, Math.min(fixedTok, ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0)));
 }
 
 function compactReqBudgetChars() {
@@ -4465,7 +4465,7 @@ function compactLocalTrimFallback() {
     } catch (e) { /* spark freeze is cosmetic; never block the fallback trim */ }
   }
   messages = [{role: "system", content: placeholder}, ...tail]; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages);
-  lastPromptTokens = 0; if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastPromptTokens", lastPromptTokens); if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastCacheTokens", 0);
+  if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastPromptTokens", 0); if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastCacheTokens", 0);
   try { saveChat(); renderChat(); } catch (e) { /* persistence/render blip: the in-memory trim already stands */ }
   toast("info", t("insp.compact.localtrim.title"), `${origLen} \u2192 ${messages.length} ${t("insp.compact.msgs")}`, 9000);
 }
@@ -4547,20 +4547,20 @@ function maybeAutoCompact() {
   // Trigger on the HIGHER of THIS session's prompt vs the engine's true cross-session occupancy
   // (方案A). lastPromptTokens is still required so a brand-new session with no usage of its own
   // never self-compacts just because OTHER sessions filled the engine pool (that is contention).
-  const triggerTok = Math.max(lastPromptTokens || 0, engineRealTokensOf());
-  const pastThreshold = maxCtx && lastPromptTokens && triggerTok >= (autoCompactThreshold() / 100) * maxCtx;
+  const triggerTok = Math.max(((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0) || 0, engineRealTokensOf());
+  const pastThreshold = maxCtx && ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0) && triggerTok >= (autoCompactThreshold() / 100) * maxCtx;
   if (autoCompactCooldown > Date.now()) {
     if (pastThreshold && !autoCompactRetryTimer)
       autoCompactRetryTimer = setTimeout(() => { autoCompactRetryTimer = null; maybeAutoCompact(); }, autoCompactCooldown - Date.now());
     return;
   }
-  if (!maxCtx || !lastPromptTokens) return;
-  if (messages.length <= 6 && !(pastThreshold && (settings.compactPct > 0 || lastPromptTokens >= maxCtx * 0.95))) return;      // tiny chats stay whole -- unless the window is genuinely full
+  if (!maxCtx || !((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0)) return;
+  if (messages.length <= 6 && !(pastThreshold && (settings.compactPct > 0 || ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0) >= maxCtx * 0.95))) return;      // tiny chats stay whole -- unless the window is genuinely full
   // rule 1: window rule (unchanged) - fires at threshold% of the physical window
   let fire = triggerTok >= (autoCompactThreshold() / 100) * maxCtx;
   // rule 2: speed rule - measured decode speed fell below 85% of the low-occupancy
   // baseline while we are past half the window. Whichever rule fires first wins.
-  if (!fire && !settings.compactPct && speedBaseline != null && lastPromptTokens >= maxCtx * 0.5) {
+  if (!fire && !settings.compactPct && speedBaseline != null && ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0) >= maxCtx * 0.5) {
     const st = lastTurnSpeed();
     const drop = +settings.speedDropPct || 50;   // slider: how far below baseline = fire (default 50%)
     if (st && st.tokS < speedBaseline * (1 - drop / 100)) fire = true;
@@ -6992,7 +6992,7 @@ function scopeName(scope, group) {
     window.AppState.register("maxCtx", maxCtx);
     // AppState 收态试点(2026-12-08 第四步)：lastPromptTokens 标量登记为 seam 真相源。number 值类型，register 登记的是此刻数值快照(非活引用)，
     // 故每处 lastPromptTokens=X 都必须 set-sync(5 处；seam 真相源完全靠 set 跟随)；register 仅登记 boot 初值 0 占位。保留 let 词法绑定(harness 不动)。
-    window.AppState.register("lastPromptTokens", lastPromptTokens);
+    window.AppState.register("lastPromptTokens", 0);   // 接管: 退役 let 绑定, seam 登记初值 0; 读写全走 AppState
     // AppState 收态试点(2026-12-08 第五步)：activeId 标量登记为 seam 真相源。string/null 也是值类型，register 登记的是此刻值快照(非活引用)，
     // 故每处 activeId=X 都必须 set-sync(10 处；seam 真相源完全靠 set 跟随)；register 仅登记 boot 初值占位。保留 let 词法绑定(harness 不动)。
     window.AppState.register("activeId", activeId);
@@ -9651,7 +9651,7 @@ async function streamAssistant(targetSession = null) {
           usage = j.usage;
           sawUsage = true;
           if (usage.completion_tokens != null) sumCompletion += usage.completion_tokens;   // turn total
-          lastPromptTokens = usage.prompt_tokens || lastPromptTokens; if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastPromptTokens", lastPromptTokens);     // R5: live context fill
+          { const __nxtPrompt = usage.prompt_tokens || ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0); if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastPromptTokens", __nxtPrompt); }     // R5: live context fill
           const det = usage.prompt_tokens_details || {};
           { const __nxtCache = det.cached_tokens != null ? det.cached_tokens
             : (det.cache_read_input_tokens != null ? det.cache_read_input_tokens : (typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastCacheTokens") : 0); if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastCacheTokens", __nxtCache); }
@@ -9932,7 +9932,7 @@ async function streamAssistant(targetSession = null) {
     messages = [{role: "system", content: `【对话压缩摘要】\n${summary}${archivePointer}${whitelistKeep ? ("\n\n[kept resident \u2014 recent decisions/task-state]\n" + whitelistKeep) : ""}`}, ...foldToolResultsInTail(tail)]; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages);
     // the old occupancy described a conversation that no longer exists: show "–" until the next turn
     // reports the real prompt size again (the note under the bar explains why).
-    lastPromptTokens = 0; if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastPromptTokens", lastPromptTokens); if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastCacheTokens", 0);
+    if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastPromptTokens", 0); if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastCacheTokens", 0);
     saveChat(); renderChat();       // saveChat (NOT saveSessions): the rebuilt transcript must survive a reload renderInspector();
     toast("ok", auto ? t("insp.compact.autodone") : t("insp.compact.done"),
           `${origLen} → ${messages.length} ${t("insp.compact.msgs")}`, auto ? 8000 : undefined);

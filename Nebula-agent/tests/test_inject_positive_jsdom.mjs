@@ -50,7 +50,7 @@ code += `
   setActiveId: (v) => { activeId = v; },
   getMessages: () => messages,
   setMessages: (v) => { messages = v; },
-  setLastPromptTokens: (v) => { lastPromptTokens = v; },
+  setLastPromptTokens: (v) => { AppState.set("lastPromptTokens", v); },  // 接管: 词法绑定退役, 写 seam
   setMaxCtx: (v) => { maxCtx = v; },
   setDedupeOn: (v) => { settings.dedupeOn = v; },
   setWkRules: (v) => { workspaceRules = v; },

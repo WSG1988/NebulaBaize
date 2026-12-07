@@ -117,8 +117,8 @@ ok("C4 decoy load-bearing: re-introducing a wrapper DOES produce a span (so C1b/
     const sp = { hidden: true, innerHTML: "", dataset: {} };
     const t = (k, vars) => (k === "insp.ctx.split")
         ? splitV[0].replace("{inject}", vars && vars.inject).replace("{hist}", vars && vars.hist) : k;
-    const fn = new Function("sp","ctx","used","lastPromptTokens","measuredInjectTokens","esc","t","kfmt", block);
-    fn(sp, env.ctx, env.used, env.lpt, () => env.inject, escFn, t, kfmt);
+    const fn = new Function("sp","ctx","used","lastPromptTokens","measuredInjectTokens","esc","t","kfmt","AppState", block);
+    fn(sp, env.ctx, env.used, env.lpt, () => env.inject, escFn, t, kfmt, { get: (k) => (k === "lastPromptTokens" ? env.lpt : 0), set: () => {} });  // 接管: AppState seam mock 桥接 env.lpt
     return sp;
   }
   // 0% / no usage but a model IS loaded (ctx>0): ALWAYS-SHOW => visible, each段 honest 0.0k.

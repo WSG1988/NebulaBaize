@@ -38,7 +38,8 @@ const html = fs.readFileSync(path.join(WEB, "index.html"), "utf8");
 const i18n = fs.readFileSync(path.join(WEB, "i18n.js"), "utf8");
 // Batch-3A: app_utils.js must load before app.js (moved helpers)
 const __utilsSrc = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "");
-const app = __utilsSrc + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
+const __coreSrc = fs.readFileSync(path.join(WEB, "app_core.js"), "utf8");
+const app = __utilsSrc + "\n" + __coreSrc + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");  // 接管: 补 app_core.js 链让 realm 内有 AppState seam
 
 // static locks
 check("static: index.html has #ins-engine", html.includes('id="ins-engine"'));
@@ -65,7 +66,7 @@ win.eval(app + `
   renderInspector,
   setEngine: (v) => { engineMonitor = v; },
   setMaxCtx: (v) => { maxCtx = v; },
-  setUsed: (v) => { lastPromptTokens = v; },
+  setUsed: (v) => { AppState.set("lastPromptTokens", v); },  // 接管: 词法绑定退役, 写 seam
   setTab: (v) => { tab = v; },
   setBusy: (v) => { busy = v; },
 };`);

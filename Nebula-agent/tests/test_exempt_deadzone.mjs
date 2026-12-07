@@ -43,10 +43,11 @@ function run(label, st, expect) {
   let fired = 0, armed = 0;
   const scope = new Function("settings", "maxCtx", "lastPromptTokens", "messages", "busy",
     "autoCompactCooldown", "autoCompactRetryTimer", "speedBaseline",
-    "setTimeout", "clearTimeout", "nativeWindow", "lastTurnSpeed", "compactConversation",
+    "setTimeout", "clearTimeout", "nativeWindow", "lastTurnSpeed", "compactConversation", "AppState",
     fnThresh + "\n" + fnCompact + "\nmaybeAutoCompact();");
   scope(st.settings, st.maxCtx, st.lpt, st.messages, null, st.cooldown || 0, null, st.baseline || null,
-    (fn, ms) => { armed++; return 1; }, () => {}, nativeWindow, () => null, () => { fired++; });
+    (fn, ms) => { armed++; return 1; }, () => {}, nativeWindow, () => null, () => { fired++; },
+    { get: (k) => (k === "lastPromptTokens" ? st.lpt : 0), set: () => {} });  // 接管: AppState seam mock 桥接 st.lpt
   const got = fired > 0 ? "FIRE" : (armed > 0 ? "ARMED" : "silent");
   check(label, got === expect, `${got} (expect ${expect})`);
 }

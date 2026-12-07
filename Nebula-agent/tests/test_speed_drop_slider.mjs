@@ -43,12 +43,13 @@ function run(label, dropPct, tokS, expect) {
   let fired = 0, armed = 0;
   const scope = new Function("settings", "maxCtx", "lastPromptTokens", "messages", "busy",
     "autoCompactCooldown", "autoCompactRetryTimer", "speedBaseline",
-    "setTimeout", "clearTimeout", "nativeWindow", "lastTurnSpeed", "compactConversation",
+    "setTimeout", "clearTimeout", "nativeWindow", "lastTurnSpeed", "compactConversation", "AppState",
     fnThresh + "\n" + fnCompact + "\nmaybeAutoCompact();");
   scope({ autocompact: true, compactPct: 0, speedDropPct: dropPct }, nativeWindow(), OCCUPY, LONG,
     null, 0, null, BASELINE,
     (fn, ms) => { armed++; return 1; }, () => {}, nativeWindow,
-    () => ({ tokS, completion: 200 }), () => { fired++; });
+    () => ({ tokS, completion: 200 }), () => { fired++; },
+    { get: (k) => (k === "lastPromptTokens" ? OCCUPY : 0), set: () => {} });  // 接管: AppState seam mock 桥接 OCCUPY
   const got = fired > 0 ? "FIRE" : (armed > 0 ? "ARMED" : "silent");
   check(label, got === expect, `${got} (expect ${expect})`);
 }

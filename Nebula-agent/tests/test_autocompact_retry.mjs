@@ -30,7 +30,8 @@ const t = (k, a) => k.replace(/\{\w+\}/g, () => (a && Object.values(a)[0] != nul
 // One shared scope so cross-call state (cooldown, timer, compacted) persists like in app.js.
 const S = new Function("t", `
   let settings = { autocompact: true, compactPct: 0 };
-  let maxCtx = 0, lastPromptTokens = 0, messages = [], busy = null, pendingCompact = false;
+  let maxCtx = 0, lastPromptTokens = 0, _lptBridge = 0, messages = [], busy = null, pendingCompact = false;
+  const AppState = { get: (k) => (k === "lastPromptTokens" ? _lptBridge : 0), set: (k, v) => { if (k === "lastPromptTokens") _lptBridge = v; } };   // 接管: 假作用域 AppState seam mock 桥接 _lptBridge(grab 的真函数读 AppState.get)
   let autoCompactCooldown = 0, autoCompactRetryTimer = null;
   let compacted = 0;
   let engineMonitor = null;   // 方案A: feeds the REAL engineRealTokensOf() grabbed below
@@ -42,7 +43,7 @@ const S = new Function("t", `
   ${grab("autoCompactBlockReason")}
   ${grab("maybeAutoCompact")}
   return { setSettings:(o)=>{settings=Object.assign({},settings,o)}, setMaxCtx:(v)=>{maxCtx=v},
-    setLPT:(v)=>{lastPromptTokens=v}, setMessages:(v)=>{messages=v}, setBusy:(v)=>{busy=v},
+    setLPT:(v)=>{_lptBridge=v}, setMessages:(v)=>{messages=v}, setBusy:(v)=>{busy=v},  // 接管: 写 _lptBridge(seam 真源)
     setPending:(v)=>{pendingCompact=v}, setCooldown:(v)=>{autoCompactCooldown=v},
     getTimer:()=>autoCompactRetryTimer, clearTimer:()=>{clearTimeout(autoCompactRetryTimer); autoCompactRetryTimer=null;},
     threshold:()=>autoCompactThreshold(), blockReason:()=>autoCompactBlockReason(),

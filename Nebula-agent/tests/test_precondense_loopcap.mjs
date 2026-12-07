@@ -92,6 +92,7 @@ async function makeScope(seedMessages, opts = {}) {
   const S = new AsyncFunction("env", `
     const settings = env.settings;
     let maxCtx = env.maxCtx, activeId = env.activeId, lastPromptTokens = env.lastPromptTokens;
+    const AppState = { get: (k) => (k === "lastPromptTokens" ? lastPromptTokens : 0), set: (k, v) => { if (k === "lastPromptTokens") lastPromptTokens = v; } };  // 接管: seam mock 桥接局部 let(grab 的真 measuredInjectTokens 读 AppState.get)
     let messages = env.messages, busy = env.busy, chunkedCompacting = env.chunkedCompacting;
     let pendingCompact = env.pendingCompact, resumeSnapshot = env.resumeSnapshot, autoDriveDepth = env.autoDriveDepth;
     let continueRequested = false;
