@@ -67,6 +67,19 @@ C 档前置闸门已建、真拆已开始，按「0 引用起步→逐个读研�
 - **C 档转入「可选深拆期」**：剩余每叶都要走 `AppState.resolveHelper` 接缝逐叶研判（DOM / 流式 / 状态读写多对多），工时与风险陡增、减行收益边际递减，故不再主动拆；是否继续深拆按需另拍板。日后想深拆时一键重扫 ext 三档分布：`python tools/scan_app_leaves.py`（粗筛非终审，每个 ext=0 候选仍须逐个读 body 核验对象默认值 / 模板 / property-key 启发式误差后再搬）。
 - 本轮两项产出：① 本「阶段性收尾」标注（中英双版）；② 固化扫描器 `tools/scan_app_leaves.py`（py_compile + 真跑坐实 ext=0=0 后入库）。`app.js` 实测仍 13810 行，但已稳定、契约全绿、可单点回滚。
 
+## AppState 收态大重构 · 日后路线图（2026-12-07 登记，主人已选定为「日后解耦视图层时启动」，本轮未开工）
+
+六轮扫描（ext / seam-clean / seam-friendly / runtime-only / zero-data-state / col-0 复核）已硬证：**app.js 单叶小拆已采尽**（ext=0=0 / ext=1=0 / 走接缝的 esc·fmt·scopeName 三 helper 批次 + 成对搬的 CREMATOR `toolResultText`+`renderMsgForCompact`+`splitForCompact`+`assistantMessages` 都已搬入）。`app.js` 剩余全是引用多个 `let` 闭包态（`settings`/`messages`/`maxCtx`/`lastPromptTokens`/流式态）多对多的重视图函数，单叶可搬候选 = 0。
+
+因此「继续拆」的实质已不再是搬叶子，而是 **AppState 收态大重构**（seam 的 `register/get/set/keys` 已在 `app_core.js` 铺好、`onTool` 搬入后能读 app.js 顶层 `let settings=settings.toolRunOpen` 已实证经典脚本同 realm 词法共享 runtime 可读）。日后真要解耦视图层时，按以下分阶段路线启动（每阶段独立 commit + 独立 baseline tag，可单点回滚）：
+
+1. **第一步＝收态不改行为（短期不减行，是必要铺垫）**：把 app.js 顶层核心 `let`（先 `settings`/`messages`/`maxCtx`/`lastPromptTokens` 等，按引用面从小到大）逐个 `AppState.register` 承载，app.js 全部读写点改走 `AppState.get/set`，**逐字节保持运行时行为不变**。这一步只立「单一状态真相源」，不减行。
+2. **跑全套回归 + 改 jsdom harness**：现有 jsdom 门禁靠 boot app.js 后读 realm 顶层 `let`（如 `settings`/`m`/`messages`）做断言，收态后这些态不再住在 realm 顶层词法里，harness 要改读 `AppState.get(...)`。第一步收态一轮就要把受影响的 harness 同步改完并全套 GREEN。
+3. **第二步起＝视图函数按接缝批量搬出**：状态真相源收进 AppState 后，视图/流式函数搬入 `app_core.js` 时不再依赖 app.js 的 realm 顶层 `let`，改走 `AppState.get/set` + 必要时 `resolveHelper` 取纯 helper，逐个 byte-identical（行为不变）搬、每搬一个跑全套回归。
+4. **每阶段独立 commit + 打 baseline tag**：沿用既有纪律，收态阶段与搬迁阶段各自成可回滚点（baseline tag 命名 `v-baseline-<业务日>-<字母>`、annotated、message 只写实际验证过的事实）。
+
+**风险点（启动前须知）**：① boot 链 TDZ——app_core 先于 app.js 执行，任何在 app.js col-0 顶层初始化器里调用的函数搬入 app_core 会撞未初始化的 let/const；② strict 加载序；③ 全套 jsdom harness 改动量大；④ 第一步短期不减行（易被误判「没进展」），它是搬迁的前置而非搬迁本身。本轮**仅登记此路线图，未收任何 app.js 态、未拆新叶子、未打 baseline tag**（回滚点仍是 `v-baseline-2026-12-07-f`）。
+
 ## 每阶段统一纪律（沿用既有铁律）
 
 1. 改 app.js 前先备份 `app.js.bak-<主题>`。
