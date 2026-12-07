@@ -1,5 +1,5 @@
 {
-  "selected": "qwen3.8-flash-next-iq3_s",
+  "selected": "iq3-s",
   "models": [
     {
       "id": "qwen3.8-flash-next-iq3_s",
@@ -16,24 +16,6 @@
         "high"
       ],
       "think_default": "auto",
-      "ctx_in": 172032,
-      "context_window": 172032
-    },
-    {
-      "id": "iq3-s",
-      "name": "qwen3.8-flash-next-iq3_xxs",
-      "kind": "local",
-      "base_url": "",
-      "model": "qwen3.8-flash-next-iq3_xxs",
-      "tools": true,
-      "vision": true,
-      "think_modes": [
-        "off",
-        "low",
-        "medium",
-        "high"
-      ],
-      "think_default": "low",
       "ctx_in": 172032,
       "context_window": 172032
     },
@@ -89,6 +71,24 @@
         "high"
       ],
       "think_default": "auto",
+      "ctx_in": 172032,
+      "context_window": 172032
+    },
+    {
+      "id": "iq3-s",
+      "name": "qwen3.8-flash-next-unsloth-ud-iq3_xxs",
+      "kind": "local",
+      "base_url": "",
+      "model": "qwen3.8-flash-next-unsloth-ud-iq3_xxs",
+      "tools": true,
+      "vision": true,
+      "think_modes": [
+        "off",
+        "low",
+        "medium",
+        "high"
+      ],
+      "think_default": "low",
       "ctx_in": 172032,
       "context_window": 172032
     }
