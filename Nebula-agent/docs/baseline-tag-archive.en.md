@@ -11,7 +11,8 @@ below. The old bundles (keeping the newest 14 each on the E/F drives) also conta
 cloning an old bundle can also restore them.
 
 ## Current rollback point (overview · this section is authoritative)
-> Current latest rollback point = `v-baseline-2026-12-07-k` (commit `116ba7eed91fbe82bc2da1a7ec2375bafc954671` = `116ba7e`, AppState state-collapse step-5: activeId progressive registration dual-write (scalar); full regression ALL GREEN, L19 gates all green, pushed origin/main fast-forward 45d3739..116ba7e)
+> Current latest rollback point = `v-baseline-2026-12-07-l` (commit `1e179700c44441b6514be292c7ca3d283060e0f9` = `1e17970`, AppState state-collapse step-6: lastCacheTokens progressive registration dual-write (scalar, cross-line ternary); full regression ALL GREEN, L18d flipped + L20 gates all green, pushed origin/main fast-forward fe4c776..1e17970)
+> Current latest rollback point (previous) = `v-baseline-2026-12-07-k` (commit `116ba7eed91fbe82bc2da1a7ec2375bafc954671` = `116ba7e`, AppState state-collapse step-5: activeId progressive registration dual-write (scalar); full regression ALL GREEN, L19 gates all green, pushed origin/main fast-forward 45d3739..116ba7e)
 > Current latest rollback point (previous) = `v-baseline-2026-12-07-j` (commit `43c19262ebd26e47b1666b201feabc002358f29f` = `43c1926`, AppState state-collapse step-4: lastPromptTokens progressive registration dual-write (scalar); full regression ALL GREEN, L18 gates all green, pushed origin/main fast-forward 4804055..43c1926)
 > Current latest rollback point (previous) = `v-baseline-2026-12-07-i` (commit `4b033284a05dde813f4e7b82233066756c0b29e0` = `4b03328`, AppState state-collapse step-3: maxCtx progressive registration dual-write (scalar); full regression ALL GREEN, L17 gates all green, pushed origin/main fast-forward 331a558..4b03328)
 > Current latest rollback point (previous) = `v-baseline-2026-12-07-h` (commit `744273080fbf6da19a1d5544639dee601bfccc44` = `7442730`, AppState state-collapse step-2: messages progressive registration dual-write + set-guard hardening; full regression ALL GREEN, L16 gates all green, pushed origin/main fast-forward c36867f..7442730)
@@ -2442,4 +2443,23 @@ This tag names the already-pushed authoritative HEAD of this round as the rollba
 **Rebuild command** (if needed):
 ```
 git tag -a v-baseline-2026-12-07-k 116ba7eed91fbe82bc2da1a7ec2375bafc954671 -F <msg-file>
+```
+
+## 2026-12-07 series (cont.): raised to -l (AppState state-collapse step-6: lastCacheTokens progressive registration dual-write, scalar, cross-line ternary)
+
+**tag**: `v-baseline-2026-12-07-l` -> `1e179700c44441b6514be292c7ca3d283060e0f9`
+
+This tag names the already-pushed authoritative HEAD of this round as the rollback point for step-6 (collecting the sixth core let `lastCacheTokens`, token ~25, a scalar number). It freezes the landed changes:
+(1) `serve/web/app.js`: the `lastCacheTokens` that shares the SAME let line as lastPromptTokens (a sibling, `let lastPromptTokens = 0, lastCacheTokens = 0;`) is registered as a seam truth-source handle (a number value type -> value-snapshot placeholder) via `AppState.register("lastCacheTokens", lastCacheTokens)`. Since assignments are not live references, ALL 4 real assignment points (L4147 `= ct`, the **cross-line TERNARY at L9650->L9651**, two `= 0` sites; the L3750 declaration is not an assignment) get `AppState.set` (exact unique anchors to the WHOLE statement's terminating semicolon, same line, typeof guard). The shared let-declaration line is kept intact (harness + read sites untouched, behaviour byte-identical).
+(2) Round-specific structure: the first core let with a **cross-line ternary assignment** -- a generic end-token scan would wrongly stop at the ternary's mid-expression line break and split the statement, so this used exact-unique-anchor per-site replace + hit assertions (the `=0` sites use a with-prefix anchor `AppState.set(...lastPromptTokens...); lastCacheTokens = 0;` to avoid the declaration's comma prefix).
+(3) `tests/test_app_core_contract.mjs`: the original L18d "lastCacheTokens not collected this round" negative lock was legitimately overridden by the owner (collecting the sibling) and flipped to positive; L20a-e added (register + 4 set-syncs + shared let-decl kept and NOT set-synced + never-col-0/no-boot-reach), 3 decoys load-bearing.
+(4) `docs/app-module-split-plan.md/.en.md` (zh+en) gain a lastCacheTokens-pilot-STARTED progress section (only `sessions`, an array, remains pending).
+
+**Verified this round**: `git diff --numstat == --ignore-cr-at-eol` is 7/4/41/3/4/1, zero eol pollution (the test file index=i/lf normalised to pure LF); full `tools/run_tests.py` via subprocess rc=0 `REGRESSION: ALL GREEN`; `node --check app.js` + stream harness RC=0 no ReferenceError; commit `1e17970` pushed to origin/main (fast-forward fe4c776..1e17970, refetch confirms ahead/behind=0 0).
+
+**On remote?**: local tag, not pushed per the baseline convention (ls-remote origin refs/tags/v-baseline-2026-12-07-l measured empty).
+
+**Rebuild command** (if needed):
+```
+git tag -a v-baseline-2026-12-07-l 1e179700c44441b6514be292c7ca3d283060e0f9 -F <msg-file>
 ```

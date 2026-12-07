@@ -8,7 +8,8 @@
 按下方命令即可重建。旧 bundle（E/F 盘各保留最新 14 份）亦含这些 tag，clone 旧 bundle 同样可恢复。
 
 ## 当前回滚点（速览 · 以本节为准）
-> 当前最新回滚点 = `v-baseline-2026-12-07-k`（commit `116ba7eed91fbe82bc2da1a7ec2375bafc954671` = `116ba7e`，AppState 收态第五步：activeId 渐进登记双写（标量）；全套回归 ALL GREEN、L19 门禁全绿、已 push origin/main 快进 45d3739..116ba7e）
+> 当前最新回滚点 = `v-baseline-2026-12-07-l`（commit `1e179700c44441b6514be292c7ca3d283060e0f9` = `1e17970`，AppState 收态第六步：lastCacheTokens 渐进登记双写（标量·跨行三元）；全套回归 ALL GREEN、L18d 翻正+L20 门禁全绿、已 push origin/main 快进 fe4c776..1e17970）
+> 当前最新回滚点（上一） = `v-baseline-2026-12-07-k`（commit `116ba7eed91fbe82bc2da1a7ec2375bafc954671` = `116ba7e`，AppState 收态第五步：activeId 渐进登记双写（标量）；全套回归 ALL GREEN、L19 门禁全绿、已 push origin/main 快进 45d3739..116ba7e）
 > 当前最新回滚点（上一） = `v-baseline-2026-12-07-j`（commit `43c19262ebd26e47b1666b201feabc002358f29f` = `43c1926`，AppState 收态第四步：lastPromptTokens 渐进登记双写（标量）；全套回归 ALL GREEN、L18 门禁全绿、已 push origin/main 快进 4804055..43c1926）
 > 当前最新回滚点（上一） = `v-baseline-2026-12-07-i`（commit `4b033284a05dde813f4e7b82233066756c0b29e0` = `4b03328`，AppState 收态第三步：maxCtx 渐进登记双写（标量）；全套回归 ALL GREEN、L17 门禁全绿、已 push origin/main 快进 331a558..4b03328）
 > 当前最新回滚点（上一） = `v-baseline-2026-12-07-h`（commit `744273080fbf6da19a1d5544639dee601bfccc44` = `7442730`，AppState 收态第二步：messages 渐进登记双写 + set guard 加固；全套回归 ALL GREEN、L16 门禁全绿、已 push origin/main 快进 c36867f..7442730）
@@ -2667,4 +2668,30 @@ refetch 坐实 ahead/behind=0 0）。
 **重建命令**（如需精确复原）：
 ```
 git tag -a v-baseline-2026-12-07-k 116ba7eed91fbe82bc2da1a7ec2375bafc954671 -F <msg-file>
+```
+
+## 2026-12-07 系列（续）：当前最新回滚点升级 -l（AppState 收态第六步：lastCacheTokens 渐进登记双写·标量·跨行三元）
+
+**tag**: `v-baseline-2026-12-07-l` -> `1e179700c44441b6514be292c7ca3d283060e0f9`
+
+本 tag 把本轮**已 push 的权威 HEAD** 命名作收态大重构第六步（续收第六个核心 let `lastCacheTokens`，token ~25 标量 number）的回滚点。它固化已落地改动：
+① `serve/web/app.js`：把与 lastPromptTokens **同 let 行声明**（姊妹，`let lastPromptTokens = 0, lastCacheTokens = 0;`）的 `lastCacheTokens` 经
+   `AppState.register("lastCacheTokens", lastCacheTokens)` 登记为 seam 真相源（number 值类型登记值快照占位）。每处赋值非活引用故实测真实赋值点 **4 处**
+   （L4147 `= ct`、**跨行三元 L9650->L9651**、两处 `= 0`，L3750 声明行非赋值）各 `AppState.set` 同步（精确唯一锚点定位整条语句真正结束分号后同行追加，
+   typeof 守卫）。保留共享 let 声明行不动（harness + 读点零改动、行为逐字节不变）。
+② 本轮特殊结构：首个带「跨行三元赋值」的核心 let——通用结束符扫描会在三元中途换行处误停拆断语句，故改用精确唯一锚点逐点 replace + 断言命中
+   （`=0` 处用带前文锚 `AppState.set(...lastPromptTokens...); lastCacheTokens = 0;` 避开声明行逗号前缀）。
+③ `tests/test_app_core_contract.mjs`：原 L18d「lastCacheTokens 本轮不收」负向锁被本轮主人正当拍板推翻（收姊妹）翻正；新增 L20a-e（锁 register + 4 处
+   set-sync + 共享 let 声明行保留且未被 set-sync + 非 col-0 不 boot-reach），含 3 decoy 证 load-bearing。
+④ `docs/app-module-split-plan.md/.en.md` 中英双版回填「lastCacheTokens 试点已启动」进度节（待续列表仅剩 sessions 数组）。
+
+**本轮实测坐实**：`git diff --numstat == --ignore-cr-at-eol` 各 7/4/41/3/4/1 零行尾污染（test 文件 index=i/lf 已归一纯 LF）；全套 `tools/run_tests.py`
+经 subprocess rc=0 实测 `REGRESSION: ALL GREEN`；`node --check app.js` + stream harness RC=0 无 ReferenceError；commit `1e17970` 已 push origin/main（快进 fe4c776..1e17970，
+refetch 坐实 ahead/behind=0 0）。
+
+**是否已在远端？**: 本地 tag、按 baseline 惯例未推（ls-remote origin refs/tags/v-baseline-2026-12-07-l 实测为空）。
+
+**重建命令**（如需精确复原）：
+```
+git tag -a v-baseline-2026-12-07-l 1e179700c44441b6514be292c7ca3d283060e0f9 -F <msg-file>
 ```
