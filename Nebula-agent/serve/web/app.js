@@ -7898,6 +7898,7 @@ function sparkCardHtml(s) {
       </div>
       <div class="spark-item__actions">
         ${(s.status === "pending" || s.status === "error" || s.status === "done") ? `<button type="button" class="st-btn st-btn--small st-btn--primary ${s.status === "done" ? "spark-rerun" : "spark-exec"}" data-id="${s.id}" data-i18n="${s.status === "error" ? "spark.retry.btn" : (s.status === "done" ? "spark.rerun.btn" : "spark.item.exec")}">${s.status === "error" ? "Retry" : (s.status === "done" ? "Re-run" : "Run")}</button>` : ""}
+        ${s.status === "queued" ? `<button type="button" class="st-btn st-btn--small st-btn--secondary spark-unqueue" data-id="${s.id}" data-i18n="spark.unqueue.btn">Unqueue</button>` : ""}
         <button type="button" class="st-btn st-btn--small st-btn--secondary spark-edit" data-id="${s.id}" data-i18n="spark.item.edit">Edit</button>
         <button type="button" class="st-btn st-btn--small st-btn--ghost spark-del" data-id="${s.id}" data-i18n="spark.item.del">Delete</button>
         <button type="button" class="st-btn st-btn--small st-btn--ghost spark-promote" data-id="${s.id}" data-i18n="spark.promote.btn">Promote</button>
@@ -7944,7 +7945,10 @@ function renderSpark() {
     return;
   }
   if (empty) empty.hidden = true;
-  list.innerHTML = sparkListViewHtml(view);
+  const _queuedN = view.filter((x) => x.status === "queued").length;
+  list.innerHTML = (_queuedN > 0
+    ? `<div class="spark-queue-bar"><button type="button" class="st-btn st-btn--small st-btn--ghost spark-unqueue-all" data-i18n="spark.unqueueAll.btn">${esc(t("spark.unqueueAll.btn"))}</button><span class="muted small">${esc(t("spark.queue.pending.count", { n: _queuedN }))}</span></div>`
+    : "") + sparkListViewHtml(view);
   // Render note body. `html` is sanitized at save time, so innerHTML is safe here;
   // if a spark has no html we fall back to textContent (never innerHTML for raw text).
   for (const el of list.querySelectorAll(".spark-item")) {
@@ -8073,6 +8077,29 @@ async function drainSparkQueue() {
   renderSpark();
   for (const s of queued) { const _push = sparkToPush(s); await sendUserMessage(_push.text, s.id, _push.images); }
   toast("success", t("spark.sent.toast"));
+}
+
+// 撤销排队：把一条 queued 撤回 pending，退出队列、AI 空闲时不再被 drain 发送。
+// 还没 sent → 零副作用（不发消息、不留聊天记录），可再次点执行。同步读写最新数组，
+// 与 drainSparkQueue（开头 filter 最新 queued）单线程互斥，撤销即被排除出 drain 集合。
+function unqueueSpark(id) {
+  const arr = getSparks();
+  const s = arr.find((x) => x.id === id);
+  if (!s || s.status !== "queued") return;
+  s.status = "pending";
+  setSparks(arr);
+  renderSpark();
+  toast("info", t("spark.unqueue.toast"));
+}
+// 全部取消排队：把所有 queued 撤回 pending。
+function unqueueAllSparks() {
+  const arr = getSparks();
+  const qs = arr.filter((x) => x.status === "queued");
+  if (!qs.length) return;
+  for (const s of qs) s.status = "pending";
+  setSparks(arr);
+  renderSpark();
+  toast("info", t("spark.unqueue.toast"));
 }
 
 async function deleteSpark(id) {
@@ -8536,10 +8563,12 @@ function bindSparks() {
         }
         return;
       }
+      if (e.target.closest(".spark-unqueue-all")) { unqueueAllSparks(); return; }
       const btn = e.target.closest("button[data-id]");
       if (!btn) return;
       const id = btn.dataset.id;
       if (btn.classList.contains("spark-exec") || btn.classList.contains("spark-rerun")) executeSpark(id);
+      else if (btn.classList.contains("spark-unqueue")) unqueueSpark(id);
       else if (btn.classList.contains("spark-edit")) editSpark(id);
       else if (btn.classList.contains("spark-del")) deleteSpark(id);
       else if (btn.classList.contains("spark-promote")) promoteSpark(id);
