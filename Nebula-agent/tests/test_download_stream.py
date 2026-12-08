@@ -6,7 +6,10 @@ bearing contracts:
   D2  a server that drops the first connection mid-stream is RESUMED via Range
       and the final bytes are complete (resume is load-bearing: with the
       resume removed the partial would be reported and the test flips red);
-  D3  a 206 reply carries the right total via Content-Range.
+  D3  a 206 reply carries the right total via Content-Range;
+  D4  the optional stats out-param records channel/resume counts for the operator
+      summary (direct-clean -> resumes=0; a dropped-conn resume -> resumes>=1),
+      and _call_download still assembles that "channel=..,resumes=.." line.
 Pure stdlib; prints ASCII only.
 """
 import os, sys, io, threading, socket, importlib.util
@@ -124,6 +127,57 @@ if tot is not None and tot != len(PAYLOAD):
     fails.append('D3 total=%s want=%d' % (tot, len(PAYLOAD)))
 else:
     print('D3 OK _dl_total(Content-Range)=%s' % tot)
+
+# D4: observability stats out-param (channel + resume count), load-bearing.
+# D4a: a clean direct download finishes on the first channel with zero resumes.
+s4a = {}
+d4a = ws._fetch_bytes(base + '/full', stats=s4a)
+if d4a != PAYLOAD:
+    fails.append('D4a data len=%d want=%d' % (len(d4a), len(PAYLOAD)))
+elif s4a.get('channel') != 'direct' or s4a.get('resumes') != 0 or s4a.get('switched') != 0:
+    fails.append('D4a stats=%r want channel=direct resumes=0 switched=0' % (s4a,))
+else:
+    print('D4a OK stats clean-direct -> channel=direct resumes=0 switched=0')
+
+# D4b: a dropped connection forces a real Range resume -> resumes recorded >=1.
+Handler.drop_first['/flaky2'] = 1            # start fresh on a distinct path
+Handler.conn_log.clear()
+s4b = {}
+d4b = ws._fetch_bytes(base + '/flaky2', stats=s4b)
+if d4b != PAYLOAD:
+    fails.append('D4b data len=%d want=%d' % (len(d4b), len(PAYLOAD)))
+elif s4b.get('resumes', 0) < 1:
+    fails.append('D4b stats=%r want resumes>=1 after a dropped connection' % (s4b,))
+else:
+    print('D4b OK stats after-drop -> channel=%s resumes=%d (load-bearing)' % (
+        s4b.get('channel'), s4b.get('resumes')))
+
+# D4c: static anti-drift lock -- _call_download still assembles the channel/resume
+# summary. Re-read the real source (not the booted module) so removing the summary
+# line flips this red. Decoy below proves the lock is load-bearing, not decorative.
+import re as _re
+_src = io.open(os.path.join(SERVERS, 'websearch_server.py'), 'rb').read().decode(
+    'utf-8', 'replace')
+_dc = _src.replace('resumes=%d', 'REDACTED')            # DECOY: strip the summary token
+def _src_hit(text):
+    m = _re.search(r'channel=%s, resumes=%d', text)
+    return bool(m)
+if not _src_hit(_src):
+    fails.append('D4c _call_download summary line missing (channel/resumes gone)')
+else:
+    print('D4c OK _call_download summary line present (channel/resumes)')
+if _src_hit(_dc):
+    fails.append('D4c decoy still matches (lock not load-bearing)')
+else:
+    print('D4c-decoy OK stripping resumes token flips the static lock red')
+
+# D4d: _fetch_bytes without stats still returns bytes (back-compat; the naming gate
+# monkeypatches it and must keep working). D1 already exercises the no-stats path;
+# here we only assert the arity accepts both forms via the real source.
+if 'def _fetch_bytes(url, stats=None):' not in _src:
+    fails.append('D4d _fetch_bytes signature lost its optional stats param')
+else:
+    print('D4d OK _fetch_bytes(url, stats=None) back-compat signature intact')
 
 srv.shutdown()
 if fails:

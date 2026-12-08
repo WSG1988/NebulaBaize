@@ -62,7 +62,7 @@ def a(s):
 
 def _saved_name(args, data=b"X" * 64):
     """Call the real _call_download with network+GC stubbed; return the saved basename."""
-    W._fetch_bytes = lambda url: data               # no network; default junk bytes
+    W._fetch_bytes = lambda url, stats=None: data    # no network; default junk bytes (accepts stats)
     W._gc = lambda d: None                          # no recycle side-effect
     W._cache_dir = lambda: _TMP                     # redirect out of the real cache
     msg = W._call_download(args)

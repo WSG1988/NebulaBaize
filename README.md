@@ -264,6 +264,24 @@ post-green 钩子：它 `git checkout` 最新 tag、复跑核心套件，全绿�
 现已把这层竞态做进调度：`run_tests.py` 内对已知 flaky 套件加了一条“首次红→隔离重试一次”
 软闸（`FLAKY_RETRY` 白名单，重试结果判定，真回归两次都红仍判红绝不掩盖），由
 `tests/test_flaky_retry_gate.py` 差分门禁锁死，故全套不再被这类瞬时假红挡下。
+### 改动生效顺序：websearch 下载器 / 网关路由 / 前端
+
+排障或部署时，不同类型的改动要按各自进程重启方式生效，搞混会白改或误判"改动没生效"：
+
+- **改 servers/*.py（如 websearch 下载器的通道/续传/可观测摘要）** → 该 server 是网关 spawn 的
+  **常驻 MCP 子进程**，源码改动需重 spawn 才对实时工具生效。无需重启整个 8099：在前端 MCP 面板
+  点「重载子进程」（POST /api/servers/reload = 重读 mcp_servers.json 后 new.start_all 重新 spawn 全部
+  子进程、stop_all 杀旧）。代价：它是全局换血，会顺带杀掉正驱动当前 agent 回合的 shell/filesystem 等
+  句柄，本会话后续 MCP 工具会报 "server process not alive"，需会话/网关重启才自愈——尽量在非会话中途点。
+- **改后端网关进程代码（runtime/*.py、serve/*.py 的新路由/新逻辑）** → 这些代码在网关进程启动时
+  已 import 进内存，**必须重启 8099** 才生效，reload 子进程救不了它。重启 = 自杀型动作（agent 寄生在
+  监听 worker 进程树下），走 tools/_restart_8099.ps1 经 Start-Process 分离发射真杀，完成后读
+  C:\Users\sk\strata_snapshots\_restart_8099_report.txt 的 killed-listener + 新监听 PID 换血坐实。
+- **改前端 serve/web/*（app.js/index.html/app.css/i18n.js）** → 静态文件每次请求读盘，**浏览器硬刷新
+  （Ctrl+Shift+R）即生效**，不必重启 8099；但浏览器旧缓存是第一嫌疑，刷新无效就清缓存再看。
+
+一句话查表：易变业务逻辑优先做成 servers/ 下的 MCP 工具（reload 即热生效、不碰网关）；不得不进网关进程的核心才接受重启 8099。
+
 
 ## 迁移到新机器
 

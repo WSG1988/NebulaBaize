@@ -304,6 +304,32 @@ This contention is now handled in the scheduler itself: `run_tests.py` adds a "f
 isolation retry" soft-gate for known-flaky suites (a `FLAKY_RETRY` allowlist; the retry verdict
 counts, a genuine regression still red twice stays red and is never masked), locked by the
 `tests/test_flaky_retry_gate.py` differential gate, so the full run is no longer blocked by this kind of transient noise.
+### Change-activation order: websearch downloader / gateway routes / frontend
+
+When debugging or deploying, different kinds of changes take effect through different
+process-restart paths; mixing them up wastes the edit or leads to a false "it did not take".
+
+- **Editing servers/*.py (e.g. the websearch downloader channels/resume/observability
+  summary)** — that server is a long-lived MCP child process spawned by the gateway, so a
+  source change needs a re-spawn to affect the live tool. No need to restart all of 8099: hit
+  "Reload subprocesses" in the frontend MCP panel (POST /api/servers/reload = re-read
+  mcp_servers.json, new.start_all re-spawns every child, stop_all kills the old). Cost: it is a
+  global swap, so it also kills the shell/filesystem handles driving the *current* agent turn;
+  later MCP tools in this session report "server process not alive" until the session/gateway
+  restarts — avoid firing it mid-turn.
+- **Editing gateway-process code (runtime/*.py, serve/*.py new routes/logic)** — that code is
+  imported into the gateway process at startup, so it **requires restarting 8099**; reloading
+  subprocesses does not help. Restarting 8099 is a self-suicide action (the agent lives under
+  the listening worker tree): fire tools/_restart_8099.ps1 via a detached Start-Process, then
+  confirm from C:\Users\sk\strata_snapshots\_restart_8099_report.txt that the killed-listener
+  PID is gone and a new listener PID took over.
+- **Editing frontend serve/web/* (app.js/index.html/app.css/i18n.js)** — static files are read
+  from disk on every request, so a **hard browser refresh (Ctrl+Shift+R) is enough**; no 8099
+  restart. But stale browser cache is the prime suspect — clear it if the refresh seems to do nothing.
+
+One-line rule: prefer volatile business logic as a servers/ MCP tool (reload = hot, never touches
+the gateway); only accept an 8099 restart for core code that must run in the gateway process.
+
 
 ## Migrating to a new machine
 

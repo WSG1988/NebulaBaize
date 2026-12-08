@@ -581,13 +581,18 @@ def _fetch_bytes_via(url, headers, proxy):
         return r.read()
 
 
-def _fetch_bytes(url):
+def _fetch_bytes(url, stats=None):
     """流式下载二进制 bytes：直连优先 -> 卡住自动切代理，全程 Range 断点续传，下完为止。
 
     通道顺序 = [直连, 代理(若配)]（直连优先，矠正旧的代理优先方向）。每个通道内：
     socket 无活动就用 Range 从已下字节续传（相同通道）；一次完全没拿到新字节就切下一
     个通道（仍从已下字节续）。总预算耗尽仍未下完才报错。日志不静默吞。
     补 Referer + Accept：很多图床 CDN 检查 Referer 防盗链，裸 UA 直连会被 403。
+
+    stats 可选 out-param（dict，默认 None）：完成时写入本次通道/续传观测性，供调用方
+    拼可读摘要排障。keys："channel"(完成所在直连/代理)、"resumes"(真正 Range
+    续传次数)、"switched"(路径索引 0=直连 1=已切代理)。stats 为 None 时行为/返回
+    与旧签名逐字节一致（门禁直接断言返回 bytes 不破）。
     """
     host = urllib.parse.urlparse(url).scheme + "://" + urllib.parse.urlparse(url).netloc
     headers = {
@@ -599,6 +604,7 @@ def _fetch_bytes(url):
         channels.append(proxy)                          # 卡了再切代理
     budget_end = time.monotonic() + _dl_budget()
     data = bytearray()
+    resumes = 0                                         # 真正 Range 续传（eff_start>0）次数
     for ci, proxy_ch in enumerate(channels):
         opener = _build_opener(proxy_ch)
         if opener is None:                              # socks 但 PySocks 缺失等
@@ -614,8 +620,17 @@ def _fetch_bytes(url):
                 data = bytearray(chunk)                 # 从 0 重下（首下或服务器不支持 Range）
             else:
                 data += chunk                           # 真正 Range 续传，拼在已有后面
+                resumes += 1
             if complete:
+                if stats is not None:
+                    stats["channel"] = "proxy" if proxy_ch else "direct"
+                    stats["resumes"] = resumes
+                    stats["switched"] = ci              # 0=首通道(直连) 1=已切代理
                 return bytes(data)
+    if stats is not None:
+        stats["channel"] = "proxy" if proxy_ch else "direct"
+        stats["resumes"] = resumes
+        stats["switched"] = ci
     if data:
         raise Exception("download incomplete: got %d bytes before budget exhausted"
                         % len(data))
@@ -685,8 +700,9 @@ def _call_download(args):
         name += _ext_from_url(url) or ".bin"
     d = _cache_dir()
     os.makedirs(d, exist_ok=True)
+    stats = {}
     try:
-        data = _fetch_bytes(url)
+        data = _fetch_bytes(url, stats=stats)
     except Exception as e:
         raise Exception("fetch failed: %s: %s" % (type(e).__name__, e))
     if not data:
@@ -696,7 +712,15 @@ def _call_download(args):
     with open(path, "wb") as fh:
         fh.write(data)
     _gc(d)                              # 写完即查上限，超了清最旧
-    return ("saved %s (%d bytes)" % (path, len(data)) +
+    _chan = stats.get("channel", "?")
+    _res = stats.get("resumes", 0)
+    _sw = stats.get("switched", 0)
+    # one-line observability: which channel finished this download + how many
+    # Range resumes it took. Proxies the operator a quick "was it resumed / did
+    # it fall back to proxy" signal without grepping stderr.
+    summary = "channel=%s, resumes=%d%s" % (
+        _chan, _res, ", switched-to-proxy" if _sw else "")
+    return ("saved %s (%d bytes)  [%s]" % (path, len(data), summary) +
             "\n(inlined for the chat; reference this path to display it inline)")
 
 
