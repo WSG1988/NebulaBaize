@@ -35,6 +35,18 @@ into its architecture — this is its most essential difference from the field:
 > In one line: **it is not just a window that answers questions — it is a local assistant that
 understands you better over time and belongs entirely to you.**
 
+## Self-drive: hand it a long task and let it keep going
+
+It need not wait for a click at every step. The settings drawer exposes 5 switches that you can mix freely — they **relay to one another and never fight**:
+
+- **Auto-resume after an interruption** (on by default): when a turn is cut off mid-thinking or mid-tool (drop / watchdog / round cap), it auto-carries all the way until the task naturally finishes — no manual Continue click. Only at a hard stop (default 24, editable) does it fuse and hand back, guarding against a true token-burning loop.
+- **Auto-resume after compaction** (on by default): once a long chat nears its limit and is auto-summarised, it picks up and finishes the interrupted unfinished task (a 3 s undo window).
+- **AI auto-drive suggestions** (off by default): after each answer it auto-picks from its own "next steps" and keeps going — green = recommended and yellow = normal auto-run; blue = your call and red = not advised never auto-run.
+- **Auto-resume decision cards** (off by default): when it lays out a multi-option decision card, it auto-adopts the recommended option and proceeds; while off it stops on the card and waits for you.
+- **Full-auto mode** (off by default): in the **true idle** after the self-drive chain extinguishes, it auto-assesses the workspace, designs a plan and keeps executing until it judges there is nothing left to do. It is a **standalone master switch** — you do NOT need the others on; if all are on, the suggestion chain runs first and full-auto only takes over once that chain goes idle (relay, no conflict). Two fuses (turn cap / time cap, default 500 turns, 48 h) back it off, and you can turn it off or press Stop at any time.
+
+> The default mix is already "safe": cut off or compacted, it reconnects on its own; switch on the last three only if you want it more proactive.
+
 ## Architecture
 
 A one-line picture of "what this repo ships" vs "what it runs on top of":

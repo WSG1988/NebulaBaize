@@ -12,6 +12,10 @@ All notable changes to this project are documented in this file.
 ### Added / 新增
 
 
+- **README 新增「自主推进」一节**（2026-12，文档，零风险）：在差异化与架构之间，用中文界面名讲清 5 项自主推进能力——全自动模式 / AI 自动续跑建议 / 自动续跑决策卡 / 压缩后自动续跑 / 中断后自动续跑，含各自默认值、触发时机与"互相接力不打架"的关系（全自动为独立总开关）。中英对称、未触碰被 test_tool_count_lock 锁的工具数(43)。
+  *README: new "Self-drive" section* (2026-12, docs, zero risk) — between the differentiation and architecture sections, explains the 5 self-drive capabilities by their in-app UI names (Full-auto mode / AI auto-drive suggestions / Auto-resume decision cards / Auto-resume after compaction / Auto-resume after an interruption), each with its default, when it fires, and how they relay without conflicting (full-auto is a standalone master switch). zh/en symmetric; does not touch the tool-count(43) figure locked by test_tool_count_lock.
+
+
 - **全自动模式：手动输入排队融合（方案A）**（2026-12，前端，低风险）：自驱轮正流式（`busy`）时你手动敲的任务不再被吞——`send()` 检测人类输入后排队 `pendingHumanSend=true`，元提示 `autoFullIgnite` 不再覆盖输入框，`autoFullDrive` 让路短路，下一发 finalize 优先 `send(true)` 处理你排队的任务（人类输入最高优先级，当前自动步骤原子结束后插队，不丢字也不破坏副作用原子性）。配套静态门禁 `tests/test_autofull_queue_lock.mjs`（A2 排队不吞 / A3 不覆盖输入框 / A4 短路让路 / A5 finalize 优先 / DECOY 剥守卫翻红证 load-bearing），已登记 `run_tests` SUITES。
   *Full-auto mode: human-input queue fusion (Plan A)* (2026-12, frontend, low risk): a manual task you type while an auto-drive turn is streaming (`busy`) is no longer swallowed — `send()` detects human input and parks it (`pendingHumanSend=true`), `autoFullIgnite` stops clobbering the composer, `autoFullDrive` short-circuits to yield, and the next finalize fires `send(true)` for your queued task first (human input is top priority; it cuts in once the current auto step finishes atomically, so nothing is lost and side-effect atomicity is preserved). Ships with the static gate `tests/test_autofull_queue_lock.mjs` (A2 queues-instead-of-swallow / A3 no composer clobber / A4 short-circuit yield / A5 finalize-fires-first / DECOY strips the guard to flip it red, load-bearing), registered in `run_tests` SUITES.
 
