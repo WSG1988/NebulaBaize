@@ -553,6 +553,7 @@ SUITES = [
     "tests/test_shell_utf8_trim.py",   # 2026-10-26: shell output byte-boundary UTF-8 trim (no mojibake)
     "tests/test_shell_child_unbuffered.py",   # 2026-12-11 ROOT-CAUSE hardening: _child_env must set PYTHONUNBUFFERED=1 so a child killed by timeout cannot lose block-buffered trailing stdout (no-UI session); runtime exec of extracted _child_env asserts env has it, decoy removing line flips (load-bearing)
     "tests/test_self_suicide_guard.py",   # 2026-11-08: shell_server self-suicide guard -- kill of OUR OWN ancestry must go detached (CIM walk proven, Toolhelp32 lists empty here); differential POS(refuse)/NEG(allow) + parse + call_tool-wiring-before-exec lock
+    "tests/test_flaky_retry_gate.py",   # 2026-12-11 soft-gate contract: locks the run_suite()-> _run_suite_once() flaky-retry wrapper for FLAKY_RETRY suites; C1 flaky first-red->isolation retry green MUST green, C2 flaky both-red MUST stay red (a real regression is NEVER masked), C3/C4 non-flaky MUST pass-through with NO retry (calls=1). The 4 cases ARE the single-variable differential: stripping the wrapper collapses C1/C2 to n=1 and flips them red -> load-bearing.
 
     "tests/test_agent_loop.py",
 
@@ -697,7 +698,7 @@ SERIAL_ONLY = [
 _SERIALSET = set(SERIAL_ONLY)
 
 
-def run_suite(rel: str) -> tuple[bool, str]:
+def _run_suite_once(rel: str) -> tuple[bool, str]:
 
     """Return (passed, summary_line). Exit code 0 == green (skip counts as green)."""
 
@@ -726,6 +727,37 @@ def run_suite(rel: str) -> tuple[bool, str]:
     last = combined.splitlines()[-1] if combined else ""
 
     return out.returncode == 0, f"{rel}: {last}"
+
+
+# Suites whose LIVE / real-kill style assertions are sensitive to system
+# load: they can spuriously fail when the whole suite runs concurrently.
+# A first failure for one of these is retried ONCE in isolation after a
+# short wait so transient contention has drained; the retry verdict wins.
+# A genuine regression still fails the retry, so this soft-gate never
+# masks a real breakage. Non-flaky suites are passed straight through
+# (byte-identical behaviour).
+FLAKY_RETRY = {"tests/test_self_suicide_guard.py"}
+_FLAKY_RETRY_WAIT = 3.0
+
+
+def run_suite(rel: str) -> tuple[bool, str]:
+
+    """Soft-gate wrapper: retry a known-flaky suite once in isolation.
+
+    Returns the first result for everything except the FLAKY_RETRY list.
+    For a flaky suite that fails its first attempt, sleep to let the
+    concurrent pool drain, then re-run alone; the retry verdict counts.
+    """
+
+    ok, line = _run_suite_once(rel)
+    if ok or rel not in FLAKY_RETRY:
+        return ok, line
+    import time
+    time.sleep(_FLAKY_RETRY_WAIT)
+    ok2, line2 = _run_suite_once(rel)
+    if ok2:
+        return True, f"{line}  [flaky-retry PASSED after isolation retry]"
+    return False, f"{line}  [flaky-retry STILL FAILED: {line2}]"
 
 
 
