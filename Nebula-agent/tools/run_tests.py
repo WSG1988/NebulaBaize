@@ -551,6 +551,7 @@ SUITES = [
     "tests/test_shell_timeout.py",
 
     "tests/test_shell_utf8_trim.py",   # 2026-10-26: shell output byte-boundary UTF-8 trim (no mojibake)
+    "tests/test_shell_child_unbuffered.py",   # 2026-12-11 ROOT-CAUSE hardening: _child_env must set PYTHONUNBUFFERED=1 so a child killed by timeout cannot lose block-buffered trailing stdout (no-UI session); runtime exec of extracted _child_env asserts env has it, decoy removing line flips (load-bearing)
     "tests/test_self_suicide_guard.py",   # 2026-11-08: shell_server self-suicide guard -- kill of OUR OWN ancestry must go detached (CIM walk proven, Toolhelp32 lists empty here); differential POS(refuse)/NEG(allow) + parse + call_tool-wiring-before-exec lock
 
     "tests/test_agent_loop.py",

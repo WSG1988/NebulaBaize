@@ -272,6 +272,7 @@ def _child_env() -> dict:
     env = os.environ.copy()
     env["PYTHONUTF8"] = "1"
     env["PYTHONIOENCODING"] = "utf-8"
+    env["PYTHONUNBUFFERED"] = "1"  # 防被 timeout 杀死的子进程块缓冲末段 stdout 丢失（无 UI 会话下尤其要紧）
     if _GIT_CMD_DIR:
         p = env.get("PATH", "")
         parts = p.split(os.pathsep) if p else []
