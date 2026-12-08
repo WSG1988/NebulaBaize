@@ -87,6 +87,10 @@ After batch 3 routes the read sites on the **regular execution path**, two kinds
 
 ---
 
+### seam write anti-drift (the regression net after takeover)
+
+After takeover the seam is the source of truth, but a *wholesale lexical write* (`X = new value`) only rebinds the lexical name and does NOT update the seam's snapshot/reference -- it must be followed by a co-located `AppState.set("X", X)` to stay in sync. Method: for every `AppState.register`-ed key (activeId / sessions / maxCtx / lastPromptTokens / lastCacheTokens / messages / settings), scan its wholesale lexical writes and check each one is adjacent to a matching `AppState.set`; an array-type key's *in-place mutation* (push/splice/pop/shift/length=[i]=) keeps the same reference so the seam sees it automatically -- **no set required** (forcing one is redundant dual-write), drift happens only on "wholesale reassignment to a new reference". A `let X = init` declaration line is the pre-register placeholder, not drift. This method is locked by a static gate: `tests/test_seam_writeset_drift.py` (registered in run_tests SUITES) -- S0 locks register-present, S1 locks wholesale-write set-sync, S2 reports array in-place mutations, and a decoy renames one set-sync key to flip the gate red (load-bearing).
+
 ## 4. Batched roll-out (per the call: sync pure-read → async read → mutate)
 
 - **Batch 1 (synchronous pure-read function sites)**: app.js worktree 70 `settings.`→`__SS().` done, node --check green. Adaptation = the A/B/C classes above; turned green then commit (`8b35dca`) + baseline tag `-p` (now in the ledger overview). [DONE]; turn them green then commit + baseline tag (name slot in §6).

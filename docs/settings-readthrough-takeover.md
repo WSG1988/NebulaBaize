@@ -87,6 +87,10 @@ function __SS() { return (typeof AppState !== "undefined" && AppState.get && App
 
 ---
 
+### seam 写点防漂移（接管之后的回归网）
+
+接管完成后，seam 的真相源是 AppState，但「词法整体写」(X = 新值) 只改词法绑定、不改 seam 内的快照/引用，必须紧邻一条 `AppState.set("X", X)` 才不漂移。判定法：对每个已 `AppState.register` 的 key（activeId / sessions / maxCtx / lastPromptTokens / lastCacheTokens / messages / settings）扫其词法整体写，逐处核紧邻是否有匹配的 `AppState.set`；数组型 key 的**原地 mutate**（push/splice/pop/shift/length=[i]=）不改引用、seam 自动可见，**无需 set**（强制 set 反成冗余双写），漂移只发生在「整体重新赋值换新引用」。`let X=初值` 声明行是 register 前的初值占位，不算漂移。该判定已由 static 门禁固化：`tests/test_seam_writeset_drift.py`（已登记 run_tests SUITES）——S0 锁 register 在位、S1 锁整体写 set-sync、S2 报告数组原地 mutate、decoy 改名一处 set-sync 的 key 即翻红证 load-bearing。
+
 ## 4. 分批推进（按拍板：同步纯读 → async 读 → mutate）
 
 - **批1（同步纯读函数读点）**：已完成 app.js 工作树 70 处 `settings.`→`__SS().`，node --check 绿。适配面 = 上 A/B/C 三类，逐个转绿后 commit（`8b35dca`）+ baseline tag `-p`（已入账本速览）。【已落】
