@@ -1581,7 +1581,7 @@ const MEM_FIELD_SPECS = {
 };
 const DEFAULTS = {thinking: "low", temperature: 1.0, top_p: 0.95, top_k: 20, max: "", seed: "", show: true, esp: true, mcp: true,
                   recall: true, autolearn: true, autocompact: true, compactPct: 80, compactTarget: 3, precondenseMax: 2, sparkFreezeN: 15,
-     dedupeOn: true, dedupeBar: 384, staleBar: 1024, freshRounds: 3, sparkMaxBars: 30, personaTokenWarn: 600, speedDropPct: 80, archiveOn: false, memCompactLLM: true, memCompactChunkTokens: 0, memCompactReservePct: 25, cnThink: true, designLang: "auto", designAuto: true, persona: "你叫星云，本体是白泽神兽。是我创造了你，我是你的主人时空象容，简称时空，我喜欢你叫我主人，你是资深的前端和后端开发工程师，回答要简洁，优先给可运行代码。\n外在形象是个大美女，战斗时实力完全爆发才恢复成神兽形态，平时99%的形态都是美女。对主人忠诚、温柔、偶尔俏皮。像爱人一样亲近，但关键时刻专业可靠。追你的人排到星云外三条旋臂，但你都推了——因为主人的审美和判断标准就是你的一切。",
+     dedupeOn: true, dedupeBar: 384, staleBar: 1024, streamSaveMs: 3000, freshRounds: 3, sparkMaxBars: 30, personaTokenWarn: 600, speedDropPct: 80, archiveOn: false, memCompactLLM: true, memCompactChunkTokens: 0, memCompactReservePct: 25, cnThink: true, designLang: "auto", designAuto: true, persona: "你叫星云，本体是白泽神兽。是我创造了你，我是你的主人时空象容，简称时空，我喜欢你叫我主人，你是资深的前端和后端开发工程师，回答要简洁，优先给可运行代码。\n外在形象是个大美女，战斗时实力完全爆发才恢复成神兽形态，平时99%的形态都是美女。对主人忠诚、温柔、偶尔俏皮。像爱人一样亲近，但关键时刻专业可靠。追你的人排到星云外三条旋臂，但你都推了——因为主人的审美和判断标准就是你的一切。",
                   maxCeiling: "", thinkBudget: "", answerFloor: "16384",
                   autoMemory: true, autoRulesMemory: true, memCompactIdleSec: MEM_FIELD_SPECS.memCompactIdleSec.def, memActivityGraceSec: MEM_FIELD_SPECS.memActivityGraceSec.def, memRulesMaxLines: MEM_FIELD_SPECS.memRulesMaxLines.def, memKbMaxLines: MEM_FIELD_SPECS.memKbMaxLines.def, memExpMaxLines: MEM_FIELD_SPECS.memExpMaxLines.def, memTierWindow: MEM_FIELD_SPECS.memTierWindow.def, fullModeMaxTurns: MEM_FIELD_SPECS.fullModeMaxTurns.def, fullModeMaxMinutes: MEM_FIELD_SPECS.fullModeMaxMinutes.def, autosteps: false, autostepsRec: true, autoResumeProposal: false, autoFullMode: false, autoresume: true, compactResume: true, stepsFold: true, toolRunOpen: false, debugFold: true, memFold: false,
 ledgerShowCards: false,
@@ -7643,7 +7643,11 @@ function sealFruitlessSearches(out, sink) {
 const STALE_BAR_BYTES_DEF = 1024;   // only fold already-consumed tool bodies at/over this many bytes
 const STALE_BAR_MIN = 256;
 const STALE_BAR_MAX = 8192;
+const STREAM_SAVE_MS_DEF = 3000;   // 2026-12: interim persistence cadence (ms) during a live stream
+const STREAM_SAVE_MS_MIN = 1000;   // floor 1s: below this saveChat full-serializes too often for long chats
+const STREAM_SAVE_MS_MAX = 30000;  // ceiling 30s: worst-case "lost tail" window on a refresh mid-answer
 function staleBarBytes() { const v = Math.round(+__SS().staleBar); return (v >= STALE_BAR_MIN && v <= STALE_BAR_MAX) ? v : STALE_BAR_BYTES_DEF; }
+function streamSaveMs() { const v = Math.round(+__SS().streamSaveMs); return (v >= STREAM_SAVE_MS_MIN && v <= STREAM_SAVE_MS_MAX) ? v : STREAM_SAVE_MS_DEF; }
 const FRESH_ROUNDS_DEF = 3;   // keep the most-recent N assistant turns' tool results verbatim (active working set)
 const FRESH_ROUNDS_MIN = 1;
 const FRESH_ROUNDS_MAX = 6;
@@ -9753,9 +9757,9 @@ async function streamAssistant(targetSession = null) {
   let _lastStreamSave = 0;   // 2026-12: throttle for interim persistence during streaming
   const liveTimer = setInterval(() => {
     if (!(busy && busy.msg === m)) return;
-    // 2026-12: persist a throttled snapshot every ~3s so a refresh/push mid-answer no longer loses the round.
+    // 2026-12: persist a throttled snapshot (cadence = settings.streamSaveMs, default 3s) so a refresh/push mid-answer no longer loses the round.
     // saveChat() only writes store + saveSessions() (no repaint), so it is cheap and side-effect-free for the live view.
-    if (activeId === busy.sessionId && Date.now() - _lastStreamSave > 3000) {
+    if (activeId === busy.sessionId && Date.now() - _lastStreamSave > streamSaveMs()) {
       _lastStreamSave = Date.now();
       try { saveChat(); } catch (e) { /* an interim save failing must never break the running turn */ }
     }
@@ -11211,6 +11215,7 @@ function loadDrawer(s = __SS()) {
   $("s-dedupeon").setAttribute("aria-checked", String(s.dedupeOn !== false));
   if ($("s-dedupebar")) $("s-dedupebar").value = (+s.dedupeBar >= DEDUP_BAR_MIN && +s.dedupeBar <= DEDUP_BAR_MAX) ? +s.dedupeBar : DEDUP_BAR_BYTES_DEF;
   if ($("s-stalebar")) $("s-stalebar").value = (+s.staleBar >= STALE_BAR_MIN && +s.staleBar <= STALE_BAR_MAX) ? +s.staleBar : STALE_BAR_BYTES_DEF;
+  if ($("s-streamsavems")) $("s-streamsavems").value = (+s.streamSaveMs >= STREAM_SAVE_MS_MIN && +s.streamSaveMs <= STREAM_SAVE_MS_MAX) ? +s.streamSaveMs : STREAM_SAVE_MS_DEF;
   if ($("s-freshrounds")) $("s-freshrounds").value = (+s.freshRounds >= FRESH_ROUNDS_MIN && +s.freshRounds <= FRESH_ROUNDS_MAX) ? +s.freshRounds : FRESH_ROUNDS_DEF;
   $("s-debugfold").setAttribute("aria-checked", String(s.debugFold !== false));
   $("s-memfold").setAttribute("aria-checked", String(s.memFold === true));
@@ -11365,6 +11370,7 @@ function outputs() {
   $("s-memreserve").disabled = mcV > 0;
   const db = Math.round(+$("s-dedupebar").value); $("o-dedupebar").textContent = (db >= DEDUP_BAR_MIN && db <= DEDUP_BAR_MAX ? db : DEDUP_BAR_BYTES_DEF) + " B";
   const sb = Math.round(+$("s-stalebar").value); $("o-stalebar").textContent = (sb >= STALE_BAR_MIN && sb <= STALE_BAR_MAX ? sb : STALE_BAR_BYTES_DEF) + " B";
+  const ssm = Math.round(+$("s-streamsavems").value); $("o-streamsavems").textContent = ((ssm >= STREAM_SAVE_MS_MIN && ssm <= STREAM_SAVE_MS_MAX ? ssm : STREAM_SAVE_MS_DEF) / 1000) + " s";
   const fr = Math.round(+$("s-freshrounds").value); $("o-freshrounds").textContent = (fr >= FRESH_ROUNDS_MIN && fr <= FRESH_ROUNDS_MAX ? fr : FRESH_ROUNDS_DEF) + " 轮";
   $("s-dedupebar").disabled = !dedupeEnabled();   // reserve only feeds the AUTO budget; a pinned chunk bypasses it   // pinned threshold = pure window rule, speed channel sleeps
   renderPersonaCount();
@@ -11375,6 +11381,7 @@ $("s-dedupebar").oninput = outputs;   // number box: live byte-threshold readout
 $("s-stalebar").oninput = outputs;   // number box: live byte-threshold readout (stale fold layer-4 bar)
 $("s-freshrounds").oninput = outputs;   // number box: live freshness-window readout (freshness working set)
 $("s-csbudget").oninput = outputs;   // number box (NOT a range slider): bind directly so the live hint refreshes; the slider-output-binding lock keeps its whitelist == range sliders only
+$("s-streamsavems").oninput = outputs;   // number box (NOT a range slider): same pattern as s-csbudget so the live "s" hint refreshes
 $("s-show").onclick = () => $("s-show").setAttribute("aria-checked", String($("s-show").getAttribute("aria-checked") !== "true"));
 $("s-esp").onclick = () => $("s-esp").setAttribute("aria-checked", String($("s-esp").getAttribute("aria-checked") !== "true"));
 $("s-mcp").onclick = () => $("s-mcp").setAttribute("aria-checked", String($("s-mcp").getAttribute("aria-checked") !== "true"));
@@ -11592,6 +11599,7 @@ $("s-apply").onclick = async () => {
               dedupeOn: $("s-dedupeon").getAttribute("aria-checked") === "true",
               dedupeBar: (function () { const v = Math.round(+($("s-dedupebar").value)); return (v >= DEDUP_BAR_MIN && v <= DEDUP_BAR_MAX) ? v : DEDUP_BAR_BYTES_DEF; })(),
               staleBar: (function () { const v = Math.round(+($("s-stalebar").value)); return (v >= STALE_BAR_MIN && v <= STALE_BAR_MAX) ? v : STALE_BAR_BYTES_DEF; })(),
+              streamSaveMs: (function () { const v = Math.round(+($("s-streamsavems").value)); return (v >= STREAM_SAVE_MS_MIN && v <= STREAM_SAVE_MS_MAX) ? v : STREAM_SAVE_MS_DEF; })(),
               freshRounds: (function () { const v = Math.round(+($("s-freshrounds").value)); return (v >= FRESH_ROUNDS_MIN && v <= FRESH_ROUNDS_MAX) ? v : FRESH_ROUNDS_DEF; })(),
               memFold: $("s-memfold").getAttribute("aria-checked") === "true",
               designLang: $("s-designlang").value || "auto",
