@@ -1,8 +1,12 @@
 # 星云白泽 · Nebula Baize
 [![License: AGPL-3.0-only](https://img.shields.io/badge/License-AGPL--3.0--only-blue.svg)](LICENSE) [![Sponsor](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-pink.svg)](https://github.com/sponsors/WSG1988)
 
-> An original **application-layer** agent — gateway, runtime, skills, memory, and web UI —
-> **powered by Strata** inference engine.
+> A local agent that **actually remembers you** — it carries your preferences and conventions
+> across sessions, learns from its own tasks, resumes when interrupted, runs entirely on your
+> own machine, and reasons in your native language.
+>
+> The application layer (gateway / runtime / skills / memory / web UI) is original work by
+> **时空象容**, **powered by Strata** inference engine underneath.
 
 **Author:** 时空象容
 
@@ -11,6 +15,25 @@
 > ℹ️ GitHub renders only the bare-name `README.md` for every visitor and does **not** auto-switch by browser language. This file is the English counterpart reached via the link above; the Chinese default is the linked `README.md`.
 
 ---
+
+## Why it is different
+
+Most agents get **amnesia** the moment you open a new window. Nebula Baize bakes "remembering you"
+into its architecture — this is its most essential difference from the field:
+
+- **Cross-session memory that you own.** Your preferences, file layout, build commands and past
+  pitfalls settle into three independent, auditable, one-click-undoable stores, auto-injected into
+  the next conversation — not in a cloud black box, but on your own disk.
+- **It learns on its own.** After each task it distills reusable rules/knowledge/experience, proposes
+  them for review, and once confirmed they take effect long-term.
+- **Resumes when interrupted.** Long tasks carry a visualized plan; after a break it detects the real
+  remaining work and picks it up, instead of starting over.
+- **Local-first, native-language reasoning.** Files, commands and conversations stay on your machine,
+  you pick any model, and its chain-of-thought is in Chinese — a real differentiator for you and for
+  Chinese-speaking users.
+
+> In one line: **it is not just a window that answers questions — it is a local assistant that
+understands you better over time and belongs entirely to you.**
 
 ## Architecture
 
