@@ -2728,3 +2728,12 @@ subprocess rc=0 实测 `REGRESSION: ALL GREEN`；batch/sidebar/session-stream/st
 ```
 git tag -a v-baseline-2026-12-07-m c706cdacda0a9ee7bad55db2210ba83acf6f0a35 -F <msg-file>
 ```
+
+## 2026-12-08 系列（续）：补登 a + 升级到 b（登记日为 git 运行时系统真实日，与其余「2026-12-08 系列」节标题所指业务记账日 2026-12-01 不同）
+
+| tag | sha | 性质 |
+|---|---|---|
+| v-baseline-2026-12-08-a | `752b18e9da0d01477af28e65af4503b245a5ee9b` | 自主推进「自动续跑决策卡」开关 s-autoresprop / settings.autoResumeProposal（默认关=卡内停等人工拍板，开=自动采纳推荐项续跑，独立于 autosteps）；feat 752b18e，门禁 test_autores_proposal_jsdom.mjs，本地 tag、按惯例未推 |
+| v-baseline-2026-12-08-b | `99971c72759caedb2f890ffb24d9c20f37b3db61` | 自主推进「全自动模式」开关 s-autofull / settings.autoFullMode（默认关）：真空闲时注入评估元任务重新点火复用 maybeAutoDrive 驱动/Stop/人类复位/AUTO_DRIVE_MAX；双保险丝 fullModeMaxTurns(500)/fullModeMaxMinutes(2880,48h) 登记 MEM_FIELD_SPECS 真源；feat 0f5ef10 + 99971c7（默认升 2880 + CHANGELOG），门禁 test_fullauto_mode_jsdom.mjs，全套 REGRESSION ALL GREEN，本地 tag、按惯例未推 |
+
+> 说明：这两枚 tag 名按 git 运行时系统真实日期 2026-12-08 命名（仓库 baseline 命名铁律=取系统真实日，不按业务记账日续字母），与上方多条「## 2026-12-08 系列」节标题登记的实际 tag（`v-baseline-2026-12-01-*`，业务记账日）并存、互不冲突。

@@ -2488,3 +2488,12 @@ This tag names the already-pushed authoritative HEAD of this round as the rollba
 ```
 git tag -a v-baseline-2026-12-07-m c706cdacda0a9ee7bad55db2210ba83acf6f0a35 -F <msg-file>
 ```
+
+## 2026-12-08 series (cont.): back-register a + upgrade to b (registered on the git-runtime system date; distinct from the business bookkeeping date 2026-12-01 that the other "2026-12-08 series" headers actually register)
+
+| tag | sha | 性质 |
+|---|---|---|
+| v-baseline-2026-12-08-a | `752b18e9da0d01477af28e65af4503b245a5ee9b` | self-drive "auto-resume decision-card" switch s-autoresprop / settings.autoResumeProposal (default OFF = pause on the card for a human; ON = auto-adopt the recommended option, independent of autosteps); feat 752b18e, gate test_autores_proposal_jsdom.mjs, local tag, unpushed by convention |
+| v-baseline-2026-12-08-b | `99971c72759caedb2f890ffb24d9c20f37b3db61` | self-drive "full-auto mode" switch s-autofull / settings.autoFullMode (default OFF): in true vacuum it injects an assess meta-task and re-ignites the loop, reusing the maybeAutoDrive chain / Stop / human-reset / AUTO_DRIVE_MAX; two fuses fullModeMaxTurns(500)/fullModeMaxMinutes(2880,48h) in the MEM_FIELD_SPECS single source of truth; feat 0f5ef10 + 99971c7 (default raised to 2880 + CHANGELOG), gate test_fullauto_mode_jsdom.mjs, full REGRESSION ALL GREEN, local tag, unpushed by convention |
+
+> Note: these two tag names use the git-runtime system date 2026-12-08 (repo baseline naming rule = real system date, not the bookkeeping date letter). They coexist with the `v-baseline-2026-12-01-*` tags that the other "2026-12-08 series" headers actually register, with no conflict.
