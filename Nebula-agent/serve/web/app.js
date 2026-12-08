@@ -9322,6 +9322,7 @@ async function send(human = true, targetSession = null) {
                  files: attachments.filter((a) => a.kind === "file"), time: Date.now()});
   attachments = [];
   renderAttachments();
+  saveChat();   // 2026-12: land the just-sent user turn to disk BEFORE streaming so a refresh/push mid-answer still shows it (was only saved at finalize -> a reload during the answer dropped the whole round)
   ceSetText($("input"), "");
   await streamAssistant(targetSession);
 }
@@ -9749,8 +9750,15 @@ async function streamAssistant(targetSession = null) {
   // Live duration ticker: updates the footer clock every 500ms while this turn streams. The task panel is
   // repainted here too — its checklist is derived from the streaming text, so it must not wait for the
   // 1 Hz /metrics poll (and it used to wait for the end of the turn, which made it look frozen).
+  let _lastStreamSave = 0;   // 2026-12: throttle for interim persistence during streaming
   const liveTimer = setInterval(() => {
     if (!(busy && busy.msg === m)) return;
+    // 2026-12: persist a throttled snapshot every ~3s so a refresh/push mid-answer no longer loses the round.
+    // saveChat() only writes store + saveSessions() (no repaint), so it is cheap and side-effect-free for the live view.
+    if (activeId === busy.sessionId && Date.now() - _lastStreamSave > 3000) {
+      _lastStreamSave = Date.now();
+      try { saveChat(); } catch (e) { /* an interim save failing must never break the running turn */ }
+    }
     const el = liveMsgEl(m);          // null while viewing another session: DOM rows have no home
     if (el) renderStats(el, m, true);
     renderInspector();
@@ -9873,6 +9881,9 @@ async function streamAssistant(targetSession = null) {
     }
   } finally {
     clearInterval(liveTimer);
+    // 2026-12: even if the stream aborted / transport died, land the partial answer now (throttle flag reset so the
+    // finalize path still does its own authoritative saveChat). Guarded to the owning session to avoid mis-writing another view.
+    if (activeId === busy.sessionId) { try { saveChat(); } catch (e) { /* partial save is best-effort; finalize re-saves authoritatively */ } }
   }
   // Step1-F: a client-side crash was captured this turn (it may have surfaced as a
   // thrown error in a rAF paint / live-timer that the try never saw). Never let it

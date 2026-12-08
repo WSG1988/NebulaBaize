@@ -474,6 +474,7 @@ SUITES = [
     "tests/test_image_persist_logic.py",   # 2026-10-28: server-side image persistence (Plan A) byte round-trip data/uploads + reject non-base64/bad-mime (logic gate; live server.py not importable here)
 
     "tests/test_image_persist_serialize.mjs",   # 2026-10-28: real saveChat keeps base64 url when ref is empty (root cause of image loss on reload); differential A1(->ref)/B1(->url) + mixedSegments ref||url
+    "tests/test_streamsave_midanswer.mjs",   # 2026-12 refresh-loss fix: persist the IN-FLIGHT round so a reload/push mid-answer keeps the user turn + a throttled partial. R1 send() saves the just-sent user turn before streamAssistant; R2 liveTimer throttled saveChat (~3s, only for the active session) with a decoy proving the session guard is load-bearing; R3 finally{} persists a partial answer even on abort/transport-cut.
 
     "tests/test_viewer_card_fit_content.mjs",   # 2026-11-03: image-viewer CARD must HUG content (width:fit-content), NOT a fixed near-full-width box -- root cause of the "extra useless empty margin around a small original" visual bug; UPPER BOUND max-width retained to cap LARGE images, object-fit:contain kept so the picture never deforms, no !important override
     "tests/test_spark_image_sanitize.mjs",   # 2026-10-28: real sanitizeHtml lets pasted spark IMAGES survive (IMG+scheme allow-list) + XSS net intact (javascript:/blob:/onerror stripped) + contenteditable paste bound; differential pair

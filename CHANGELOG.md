@@ -12,6 +12,10 @@ All notable changes to this project are documented in this file.
 ### Added / 新增
 
 
+- **修复：刷新/推送会丢失正在执行的那轮内容**（2026-12）：此前 saveChat 只在回合"收尾"后落盘一次，流式过程中内存里的本轮 user 消息与正在生成的回复从未写盘，刷新/推送回来只剩上一轮。现三处补落盘——① send() 发出 user 消息后、起流前立即落盘一次；② liveTimer 每约 3 秒节流落盘一次已生成的半截回答（仅当前正在看的流式会话，切走不误写别的视图）；③ finally 兜底，连 abort/连接中断也把半截回答先存下。复用现成 saveChat，不碰存储层。配套门禁 test_streamsave_midanswer.mjs（含会话守卫反向差分证 load-bearing）。
+  *Fix: a refresh/push no longer drops the round that was streaming* (2026-12) — saveChat only wrote once at finalize, so the in-flight user message and the answer mid-generation never hit disk; a reload during the answer left only the previous round. Now persisted at three points: (1) send() saves the just-sent user turn before streaming starts; (2) liveTimer saves a throttled (~3 s) snapshot of the partial answer for the active streaming session only (switching away never writes the wrong view); (3) a finally{} fallback lands a partial answer even on abort / transport cut. Reuses the existing saveChat; storage layer untouched. Locked by test_streamsave_midanswer.mjs (with a decoy proving the session guard is load-bearing).
+
+
 - **README 新增「自主推进」一节**（2026-12，文档，零风险）：在差异化与架构之间，用中文界面名讲清 5 项自主推进能力——全自动模式 / AI 自动续跑建议 / 自动续跑决策卡 / 压缩后自动续跑 / 中断后自动续跑，含各自默认值、触发时机与"互相接力不打架"的关系（全自动为独立总开关）。中英对称、未触碰被 test_tool_count_lock 锁的工具数(43)。
   *README: new "Self-drive" section* (2026-12, docs, zero risk) — between the differentiation and architecture sections, explains the 5 self-drive capabilities by their in-app UI names (Full-auto mode / AI auto-drive suggestions / Auto-resume decision cards / Auto-resume after compaction / Auto-resume after an interruption), each with its default, when it fires, and how they relay without conflicting (full-auto is a standalone master switch). zh/en symmetric; does not touch the tool-count(43) figure locked by test_tool_count_lock.
 
