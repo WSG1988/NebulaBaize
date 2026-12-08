@@ -127,6 +127,25 @@ ok("S3g streamsavems-row OWNS its own hint and both its divs close (the 2026-12 
 // DECOY: if streamsavems-row borrowed the PREVIOUS row's hint (the original bug), S3g flips red.
 const decoyHtml = html.replace(/(id="s-streamsavems-row"[\s\S]{0,400}?data-i18n=")drawer\.streamsavems\.hint/, "$1drawer.stalebar.hint");
 ok("S3g-decoy borrowing stalebar hint would fail (load-bearing)", !/id="s-streamsavems-row"[\s\S]{0,400}?data-i18n="drawer\.streamsavems\.hint"[\s\S]{0,120}?<\/div><\/div>/.test(decoyHtml));
+// ---- S4: streamSaveMs participates in the two-tier default baseline (方案A 双层基线) ----
+// s-setdefault persists the WHOLE settings object (JSON.parse(JSON.stringify(settings)))
+// into store key sampling.default, so streamSaveMs is covered automatically as long as its
+// field NAME stays consistent across the reset-baseline DEFAULTS, loadDrawer read-back,
+// collectSettings write, and the live settings object. These locks stop a rename of any
+// one leg from silently dropping the field from the reset/snapshot path.
+ok("S4a DEFAULTS carries the streamSaveMs default (reset baseline includes it)", /\bstreamSaveMs:\s*3000\b/.test(src));
+ok("S4b s-setdefault snapshots the ENTIRE settings object into sampling.default", /s-setdefault"[\s\S]{0,300}?store\.set\("sampling\.default",\s*JSON\.parse\(JSON\.stringify\(settings\)\)\)/.test(src));
+// the SAME field name must appear on all legs; a rename on any one breaks the reset/snapshot chain.
+ok("S4c streamSaveMs field name consistent across DEFAULTS + loadDrawer + collectSettings",
+   /\bstreamSaveMs:\s*3000\b/.test(src) &&
+   /\$\("s-streamsavems"\)\.value = \(\+s\.streamSaveMs/.test(src) &&
+   /streamSaveMs: \(function \(\) \{ const v = Math\.round\(\+\(\$\("s-streamsavems"\)\.value\)\)/.test(src));
+// DECOY: if s-setdefault were changed to a per-field whitelist that OMITS streamSaveMs,
+// S4b flips red -> proves the snapshot really is the whole settings object (load-bearing),
+// i.e. streamSaveMs rides the snapshot only because it is a settings member.
+const decoyWhitelist = src.replace(/store\.set\("sampling\.default",\s*JSON\.parse\(JSON\.stringify\(settings\)\)\)/, 'store.set("sampling.default", { temp: 1, topp: 1 })');
+ok("S4-decoy whitelist snapshot (no whole-object) fails S4b (load-bearing)",
+   decoyWhitelist !== src && !/s-setdefault"[\s\S]{0,300}?store\.set\("sampling\.default",\s*JSON\.parse\(JSON\.stringify\(settings\)\)\)/.test(decoyWhitelist));
 
 console.log(fails === 0 ? "STREAMSAVE: ALL GREEN" : "STREAMSAVE: " + fails + " FAILS");
 process.exit(fails === 0 ? 0 : 1);
