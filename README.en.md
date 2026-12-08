@@ -47,6 +47,8 @@ It need not wait for a click at every step. The settings drawer exposes 5 switch
 
 > The default mix is already "safe": cut off or compacted, it reconnects on its own; switch on the last three only if you want it more proactive.
 
+> 📖 For each switch’s UI name, default, when it fires and its fuses, see the detailed guide at [docs/self-drive.en.md](docs/self-drive.en.md).
+
 ## Architecture
 
 A one-line picture of "what this repo ships" vs "what it runs on top of":
