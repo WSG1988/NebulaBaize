@@ -247,6 +247,24 @@ git -C restore_dir checkout v-baseline-2026-11-21-j
 git -C restore_dir rev-parse HEAD   :: 应得 48c7338935399a3bd4d7eef13a2524706d45802b
 ```
 
+### 容灾复验：全套回归偶红时如何坐实回滚点
+
+把打了 tag 的回滚点确认为“真能 checkout 复验”，靠的是 `run_tests.py --full` 跑完后自动触发的
+post-green 钩子：它 `git checkout` 最新 tag、复跑核心套件，全绿才打印
+`TAG IS A WORKING ROLLBACK POINT`。但个别带 LIVE 真进程操作的套件（如
+`test_self_suicide_guard` 的 kill-祖先链探针）在整套高并发跑时会因 CPU 争用偶发假红——它单跑稳定 RC=0。
+
+因此首轮 `--full` 偶红时不要立刻判回归，按下列三步坐实：
+
+1. **单跑坐实 flaky**：单独重跑那个失败测试读真实退出码；单跑 RC=0 即证它是负载竞态假红、非本轮
+   回归（cmd 下读退出码要用 Python `subprocess.run(...).returncode`，勿用 `%errorlevel%`/管道串联，会被吞或错位）。
+2. **排争用复跑**：等机器空闲后复跑一次 `--full`；干净绿即证首轮红是瞬时争用。
+3. **以复验为准落账**：复跑 RC=0、post-green 打印回退点 WORKING 才可宣布该 tag 是真回滚点。
+
+现已把这层竞态做进调度：`run_tests.py` 内对已知 flaky 套件加了一条“首次红→隔离重试一次”
+软闸（`FLAKY_RETRY` 白名单，重试结果判定，真回归两次都红仍判红绝不掩盖），由
+`tests/test_flaky_retry_gate.py` 差分门禁锁死，故全套不再被这类瞬时假红挡下。
+
 ## 迁移到新机器
 
 把这套安装整体搬到另一台机器：双击 `记忆迁移.bat`（Windows）/ 运行 `记忆迁移.sh`（Linux/macOS），

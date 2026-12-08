@@ -282,6 +282,29 @@ git -C restore_dir checkout v-baseline-2026-11-21-j
 git -C restore_dir rev-parse HEAD   :: should print 48c7338935399a3bd4d7eef13a2524706d45802b
 ```
 
+### Recovery drill: how to confirm a rollback point when the full suite goes red sporadically
+
+Confirming a tagged rollback point is "truly checkout-verifiable" relies on the post-green
+hook that `run_tests.py --full` auto-triggers when done: it `git checkout`s the newest tag and
+re-runs the core suites, printing `TAG IS A WORKING ROLLBACK POINT` only when all green. But a
+few suites with LIVE real-process actions (e.g. `test_self_suicide_guard`’s kill-ancestor-chain
+probe) can spuriously go red under whole-suite CPU contention even though they run RC=0 alone.
+
+So when the first `--full` run is sporadically red, do not call it a regression yet — confirm in three steps:
+
+1. **Isolate to prove flaky**: re-run just the failing suite and read its real exit code; a solo
+   RC=0 proves it is load-contention noise, not this round’s regression (under cmd, read the exit
+   code via Python `subprocess.run(...).returncode`, never `%errorlevel%`/pipelines, which get swallowed or misordered).
+2. **Re-run with contention drained**: once the machine is idle, re-run `--full`; a clean green
+   proves the first red was transient contention.
+3. **Land on the re-verification**: only when the re-run is RC=0 and post-green prints the
+   rollback point WORKING may you declare the tag a real rollback point.
+
+This contention is now handled in the scheduler itself: `run_tests.py` adds a "first red → one
+isolation retry" soft-gate for known-flaky suites (a `FLAKY_RETRY` allowlist; the retry verdict
+counts, a genuine regression still red twice stays red and is never masked), locked by the
+`tests/test_flaky_retry_gate.py` differential gate, so the full run is no longer blocked by this kind of transient noise.
+
 ## Migrating to a new machine
 
 To move this install to another machine: double-click `记忆迁移.bat` (Windows) / run `记忆迁移.sh`
