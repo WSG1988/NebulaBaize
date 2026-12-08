@@ -1650,6 +1650,7 @@ let busy = null;                      // {controller, msg}
 // always yield back to the human on demand.
 let autoDriveDepth = 0;               // how many AI-initiated steps in the current chain (capped)
 let autoDriveAbort = false;           // user stopped the chain; swallow the next queued run
+let autoFullAbort = false;            // STICKY "user pressed Stop": suppresses autoFullDrive re-ignition until the next HUMAN turn clears it (autoDriveAbort gets consumed/cleared by maybeAutoDrive before autoFullDrive runs, so it cannot gate full-auto)
 let autoDriveTimer = null;            // pending auto-drive fire (so the pill's Stop can cancel it)
 const AUTO_DRIVE_MAX = 5;             // chain depth cap: hand back to the human after this many auto steps
 
@@ -3294,7 +3295,7 @@ function renderNextSteps(el, m) {
 // -level caps as the safety-net fallback (same two-layer model as memTierWindow).
 const FULL_TURNS_CAP = 9999;          // module safety-net for settings.fullModeMaxTurns
 const FULL_MIN_CAP = 99999;           // module safety-net for settings.fullModeMaxMinutes
-const FULL_MODE_PROMPT = "【全自动模式】当前处于全自动模式。请评估当前工作区：阅读关键文件与状态，找出可改进点与尚未完成的任务，制定最佳计划，然后挑优先级最高的一项立即执行。执行完在末尾用 next-steps 围栏给出下一步；若你评估后认为工作区已无任何值得做的事，请明确说明「无待办事项」并停止提议新任务（不要为忙碌而制造伪任务）。";
+const FULL_MODE_PROMPT = "【全自动模式】当前处于全自动模式。请评估当前工作区：阅读关键文件与状态，找出可改进点与尚未完成的任务，制定最佳计划，然后挑优先级最高的一项立即执行。执行完在末尾用 next-steps 围栏给出下一步；若你评估后认为工作区已无任何值得做的事，请【单独输出一个空的 ```no-tasks``` 代码围栏】（一行三个反引号紧跟 no-tasks、内容留空、再一行三个反引号）作为「无待办」的唯一机器信号，并可附一句「无待办事项」说明——只要输出了该围栏，系统即判定本轮为收尾、自动停止再评估（不要为忙碌而制造伪任务）。";
 let fullTurnChain = 0;                 // autoFullMode ignition counter for the current chain (reset on human turn / Stop)
 let fullChainStartTs = 0;              // wall-clock ms when this autoFullMode chain started (0 = not running)
 function autoFullReset() { fullTurnChain = 0; fullChainStartTs = 0; }   // clear the full-auto chain counters (human turn / Stop)
@@ -3309,10 +3310,19 @@ function autoFullIgnite(m, targetSession = null) {   // pill + brief beat, then 
   }, 900);
 }
 function autoFullDrive(m, targetSession = null) {
-  if (busy || autoDriveAbort) return;
+  if (busy || autoDriveAbort || autoFullAbort) return;   // autoFullAbort is STICKY (survives maybeAutoDrive clearing autoDriveAbort)
+
   if (!__SS().autoFullMode) return;                // master switch off (default) -> never self-ignite
   if ((m.proposals || []).some((p) => !p.dismissed)) return;   // a live decision card pauses (handled by autoResumeProposal path)
   if (m.error || m.notice || m.limit) return;      // ambiguity / needs-approval / round-limit -> stop the chain
+  // FIX A: the agent declares "no work left" by emitting an empty ```no-tasks``` fence (machine signal, set
+  // by FULL_MODE_PROMPT). That turn carries no next-steps, so hasEligible is false and the old logic would
+  // re-ignite forever; here we treat it as terminal -> reset the chain and hand back instead of igniting.
+  if (/```[ \t]*no-tasks\b/i.test(m.text || "")) {
+    autoFullReset();
+    toast("info", t("autofull.noTasks"));
+    return;
+  }
   // re-ignite ONLY when the suggestion-chain has extinguished this turn: re-run the exact same eligible-
   // step filter maybeAutoDrive uses; if it would have picked one, that chain owns this turn (no double send).
   const hasEligible = __SS().autosteps && (m.steps || []).some((s) => !s.avoid && !s.hold && (!__SS().autostepsRec || s.recommended));
@@ -3410,6 +3420,7 @@ function stopAutoDrive() {
   autoFullReset();                                       // full-auto chain counters go with the chain the user just stopped
   if (autoDriveTimer) { clearTimeout(autoDriveTimer); autoDriveTimer = null; }
   autoDriveAbort = true;                              // also swallow the next queued auto-run
+  autoFullAbort = true;                               // STICKY: kill full-auto re-ignition even though maybeAutoDrive will clear autoDriveAbort first
   showAutoDrivePill(false);
   abortStream();                                      // halt whatever is currently inferring
 }
@@ -9244,7 +9255,7 @@ async function send(human = true, targetSession = null) {
   if (targetSession) { activeId = targetSession.id; if (typeof AppState !== "undefined" && AppState.set) AppState.set("activeId", activeId); messages = targetSession.messages || (targetSession.messages = []); if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); loadMemoryState(targetSession.workspace); syncCtxFromSession(); }
   if (busy) { toast("warn", t("toast.busy.title"), t("toast.busy.msg")); return; }   // the composer guard now speaks up, like the other 6 guards
   if (chunkedCompacting) return;   // chunked pre-compaction owns the transcript while it folds (kept silent: the auto path must not spam)
-  if (human) { autoDriveDepth = 0; autoDriveAbort = false; showAutoDrivePill(false); autoResumeChain = 0; emptyRoundChain = 0; autoFullReset(); }  // a human turn starts a fresh chain on every lane
+  if (human) { autoDriveDepth = 0; autoDriveAbort = false; showAutoDrivePill(false); autoResumeChain = 0; emptyRoundChain = 0; autoFullReset(); autoFullAbort = false; }  // a human turn starts a fresh chain on every lane (and re-arms full-auto after a prior Stop)
   if (pendingPastes.size) await Promise.allSettled(pendingPastes);   // 2026-11: a paste still landing (DOM+array) must not read as empty here
   let text = ceText($("input"));
   reconcileArray($("input"));   // 方案1: the array is the source of truth for sending -- drop any chip the DOM no longer shows (browser-native Backspace bypasses our handler)

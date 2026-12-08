@@ -61,6 +61,10 @@ check("finalize wires autoFullDrive after the suggestion/resume drive",
 // autoFullReset is invoked on BOTH the human-turn reset and StopAutoDrive (so the user can force-stop)
 check("human-turn reset clears the full-auto counters (autoFullReset)", /autoResumeChain = 0; emptyRoundChain = 0; autoFullReset\(\);/.test(appSrc));
 check("stopAutoDrive clears the full-auto counters (autoFullReset)", /function stopAutoDrive\(\) \{\r?\n\s*autoFullReset\(\)/.test(appSrc));
+check("stopAutoDrive raises the STICKY autoFullAbort=true (fix B)", /autoFullAbort\s*=\s*true/.test(appSrc));
+check("autoFullDrive early-returns on sticky autoFullAbort (fix B)", /if \(busy \|\| autoDriveAbort \|\| autoFullAbort\) return;/.test(appSrc));
+check("human-turn reset clears the sticky autoFullAbort (fix B)", /autoFullReset\(\); autoFullAbort = false; \}/.test(appSrc));
+check("autoFullDrive detects the ```no-tasks``` fence (fix A)", /no-tasks\\b/.test(appSrc) && /autofull\.noTasks/.test(appSrc));
 
 // ---- behaviour harness: run the REAL autoFullDrive with injected stubs ----
 // window carries the mutable counters + a fake clock we can seed; setTimeout is synchronous.
@@ -68,23 +72,24 @@ function makeHarness() {
   const src = `
 "use strict";
 const FULL_TURNS_CAP=9999, FULL_MIN_CAP=99999;
-let busy=false, autoDriveAbort=false, autoDriveDepth=0, AUTO_DRIVE_MAX=5;
+let busy=false, autoDriveAbort=false, autoFullAbort=false, autoDriveDepth=0, AUTO_DRIVE_MAX=5;
 let fullTurnChain, fullChainStartTs, NOW;
 let settings={}; function __SS(){return settings;}
 let ignited=0, toasts=[]; let igniteText=null;
-function t(k){ if(k==="autofull.stoppedTurns") return "stoppedTurns:"+fullTurnChain; if(k==="autofull.stoppedMinutes") return "stoppedMinutes"; return k; }
+function t(k){ if(k==="autofull.stoppedTurns") return "stoppedTurns:"+fullTurnChain; if(k==="autofull.stoppedMinutes") return "stoppedMinutes"; if(k==="autofull.noTasks") return "noTasks"; return k; }
 function toast(kind,key){ toasts.push(key); }
 function activeSession(){ return null; }
 function autoFullIgnite(){ ignited++; }
+function autoFullReset(){ fullTurnChain=0; fullChainStartTs=0; }
 ${DRIVE}
 return {
   run:function(s,m,opts){ opts=opts||{};
-    busy=false; autoDriveAbort=false; autoDriveDepth=opts.depth||0;
+    busy=false; autoDriveAbort=false; autoFullAbort=!!opts.fullAbort; autoDriveDepth=opts.depth||0;
     fullTurnChain=opts.chain||0; fullChainStartTs=opts.ts||0; NOW=opts.now||1000000;
     settings=s; ignited=0; toasts=[];
     Date.now=function(){ return NOW; };
     autoFullDrive(m);
-    return {ignited, fullTurnChain, fullChainStartTs, toasts};
+    return {ignited, fullTurnChain, fullChainStartTs, toasts, autoFullAbort};
   }
 };`;
   return new Function("Date", src)({ now: () => 0 });
@@ -149,6 +154,36 @@ console.log("\n=== minutes fuse: past cap -> stops + resets + toasts (load-beari
 }
 
 console.log("");
+console.log("\n=== fix B: sticky autoFullAbort suppresses re-ignition (the Stop button must actually stop full-auto) ===");
+{
+  const h = makeHarness();
+  const vacuum = { steps: [], proposals: [] };
+  const S = { autoFullMode: true, autosteps: true, fullModeMaxTurns: 500, fullModeMaxMinutes: 2880 };
+  // Control: sticky flag clear -> a genuine vacuum DOES ignite.
+  const clear = h.run(S, vacuum, { fullAbort: false });
+  check("control: autoFullAbort=false + vacuum -> ignites", clear.ignited === 1, "ign=" + clear.ignited);
+  // FIX B: user pressed Stop -> sticky flag set -> the SAME vacuum must NOT ignite, even though
+  // maybeAutoDrive would have already cleared autoDriveAbort before autoFullDrive runs.
+  const stopped = h.run(S, vacuum, { fullAbort: true });
+  check("STICKY autoFullAbort=true + vacuum -> NOT ignited [fix B load-bearing]", stopped.ignited === 0, "ign=" + stopped.ignited);
+}
+
+console.log("\n=== fix A: a ```no-tasks``` fence declares terminal -> hand back, do NOT re-ignite (the infinite-reassess killer) ===");
+{
+  const h = makeHarness();
+  const S = { autoFullMode: true, autosteps: true, fullModeMaxTurns: 500, fullModeMaxMinutes: 2880 };
+  // A terminal turn: no steps emitted (hasEligible false), and the text carries the empty ```no-tasks``` fence.
+  const term = { steps: [], proposals: [], text: "评估完毕。\n```no-tasks```\n" };
+  const r = h.run(S, term, { chain: 3, ts: 1000000, now: 1000000 });
+  check("no-tasks fence -> NOT ignited + chain reset + noTasks toast [fix A load-bearing]",
+    r.ignited === 0 && r.fullTurnChain === 0 && r.fullChainStartTs === 0 && r.toasts.some(x => x === "noTasks"),
+    "ign=" + r.ignited + " chain=" + r.fullTurnChain + " toasts=" + JSON.stringify(r.toasts));
+  // Control: same vacuum but WITHOUT the fence -> it WOULD still re-ignite (so the fence is what stops it).
+  const noFence = { steps: [], proposals: [], text: "评估完毕。" };
+  const c = h.run(S, noFence, { chain: 1, ts: 1000000, now: 1000000 });
+  check("vacuum WITHOUT a no-tasks fence -> still ignites [no-tasks fence load-bearing]", c.ignited === 1, "ign=" + c.ignited);
+}
+
 if (FAILURES.length) { console.log(`FAILED (${FAILURES.length}): ` + FAILURES.join(" | ")); process.exit(1); }
 console.log("FULLAUTO-MODE: ALL GREEN");
 process.exit(0);
