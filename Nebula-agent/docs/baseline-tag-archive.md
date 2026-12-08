@@ -2743,3 +2743,14 @@ git tag -a v-baseline-2026-12-07-m c706cdacda0a9ee7bad55db2210ba83acf6f0a35 -F <
 | v-baseline-2026-12-08-b | `99971c72759caedb2f890ffb24d9c20f37b3db61` | 自主推进「全自动模式」开关 s-autofull / settings.autoFullMode（默认关）：真空闲时注入评估元任务重新点火复用 maybeAutoDrive 驱动/Stop/人类复位/AUTO_DRIVE_MAX；双保险丝 fullModeMaxTurns(500)/fullModeMaxMinutes(2880,48h) 登记 MEM_FIELD_SPECS 真源；feat 0f5ef10 + 99971c7（默认升 2880 + CHANGELOG），门禁 test_fullauto_mode_jsdom.mjs，全套 REGRESSION ALL GREEN，本地 tag、按惯例未推 |
 
 > 说明：这两枚 tag 名按 git 运行时系统真实日期 2026-12-08 命名（仓库 baseline 命名铁律=取系统真实日，不按业务记账日续字母），与上方多条「## 2026-12-08 系列」节标题登记的实际 tag（`v-baseline-2026-12-01-*`，业务记账日）并存、互不冲突。
+## 2026-12-08 系列（续）：补登 c–f（历史漏登）+ 升级到 g（三连修复回滚点，登记日为 git 运行时系统真实日）
+
+| tag | sha | 性质 |
+|---|---|---|
+| v-baseline-2026-12-08-c | `b60daa8bf8d978f695081b8abbd2c10fae32588a` | 固化「全自动模式修两 bug（修A no-tasks 围栏收手 + 修B sticky autoFullAbort）」 |
+| v-baseline-2026-12-08-d | `0279512b43911f5dcb5ca6f0911a9d1a5dbcaf45` | 固化 seam 写点防漂移 static 门禁 + 文档/账本闭环 |
+| v-baseline-2026-12-08-e | `228266edeb4142ab02782095adf6623219402eec` | 固化自主推进文档成果 |
+| v-baseline-2026-12-08-f | `fd6500a5f3137c30b94cd483b9664179f6e245b4` | 固化 test_auto_resume seam 修复 + README 文档索引 |
+| v-baseline-2026-12-08-g | `b56f1f784b53a93b22c5b6974e1e112996f6c716` | 固化本次三连修复（刷新丢流式轮 1a88d16 / 落盘间隔可调 6ab7e24 / 设置项嵌套错乱 fc6601a）+ streamSaveMs 双层基线接线锁 a83a4b4 + models.json 别线漂移落账 b56f1f7（HEAD=b56f1f7） |
+
+> 说明：本节五枚 tag 名均按 git 运行时系统真实日期 2026-12-08 命名（仓库 baseline 命名铁律=取系统真实日），与上方多条「## 2026-12-08 系列」节标题登记的实际 tag（`v-baseline-2026-12-01-*`，业务记账日）并存、互不冲突。其中 c/d/e/f 为此前已打但漏登的历史回滚点（本轮据 git 真实存在补登以闭合 12-08 字母连续性），g 为本次三连修复权威绿点回滚点。

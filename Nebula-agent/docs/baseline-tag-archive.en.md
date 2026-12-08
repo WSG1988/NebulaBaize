@@ -2503,3 +2503,14 @@ git tag -a v-baseline-2026-12-07-m c706cdacda0a9ee7bad55db2210ba83acf6f0a35 -F <
 | v-baseline-2026-12-08-b | `99971c72759caedb2f890ffb24d9c20f37b3db61` | self-drive "full-auto mode" switch s-autofull / settings.autoFullMode (default OFF): in true vacuum it injects an assess meta-task and re-ignites the loop, reusing the maybeAutoDrive chain / Stop / human-reset / AUTO_DRIVE_MAX; two fuses fullModeMaxTurns(500)/fullModeMaxMinutes(2880,48h) in the MEM_FIELD_SPECS single source of truth; feat 0f5ef10 + 99971c7 (default raised to 2880 + CHANGELOG), gate test_fullauto_mode_jsdom.mjs, full REGRESSION ALL GREEN, local tag, unpushed by convention |
 
 > Note: these two tag names use the git-runtime system date 2026-12-08 (repo baseline naming rule = real system date, not the bookkeeping date letter). They coexist with the `v-baseline-2026-12-01-*` tags that the other "2026-12-08 series" headers actually register, with no conflict.
+## 2026-12-08 series (cont.): back-register c–f (previously missed) + upgrade to g (triple-fix rollback point, registered on the git-runtime system date)
+
+| tag | sha | 性质 |
+|---|---|---|
+| v-baseline-2026-12-08-c | `b60daa8bf8d978f695081b8abbd2c10fae32588a` | pin "full-auto mode two-bug fix (fix-A no-tasks fence stop + fix-B sticky autoFullAbort)" |
+| v-baseline-2026-12-08-d | `0279512b43911f5dcb5ca6f0911a9d1a5dbcaf45` | pin seam-write-point anti-drift static gate + docs/ledger closure |
+| v-baseline-2026-12-08-e | `228266edeb4142ab02782095adf6623219402eec` | pin self-drive documentation deliverables |
+| v-baseline-2026-12-08-f | `fd6500a5f3137c30b94cd483b9664179f6e245b4` | pin test_auto_resume seam fix + README doc index |
+| v-baseline-2026-12-08-g | `b56f1f784b53a93b22c5b6974e1e112996f6c716` | pin this round triple-fix (stream-turn-lost-on-refresh 1a88d16 / save-interval-tunable 6ab7e24 / settings-nesting-garble fc6601a) + streamSaveMs two-tier-baseline wiring-lock a83a4b4 + models.json cross-line drift b56f1f7 (HEAD=b56f1f7) |
+
+> Note: all five tag names in this section use the git-runtime system date 2026-12-08 (repo baseline naming rule = real system date). They coexist with the `v-baseline-2026-12-01-*` rows under the business-bookkeeping-dated section headers above without conflict. c/d/e/f are previously-created-but-unregistered rollback points (back-filled this round against real git tags to close the 12-08 letter-contiguity), and g is this round’s authoritative-green triple-fix rollback point.
