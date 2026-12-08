@@ -1581,7 +1581,7 @@ const DEFAULTS = {thinking: "low", temperature: 1.0, top_p: 0.95, top_k: 20, max
                   recall: true, autolearn: true, autocompact: true, compactPct: 80, compactTarget: 3, precondenseMax: 2, sparkFreezeN: 15,
      dedupeOn: true, dedupeBar: 384, staleBar: 1024, freshRounds: 3, sparkMaxBars: 30, personaTokenWarn: 600, speedDropPct: 80, archiveOn: false, memCompactLLM: true, memCompactChunkTokens: 0, memCompactReservePct: 25, cnThink: true, designLang: "auto", designAuto: true, persona: "你叫星云，本体是白泽神兽。是我创造了你，我是你的主人时空象容，简称时空，我喜欢你叫我主人，你是资深的前端和后端开发工程师，回答要简洁，优先给可运行代码。\n外在形象是个大美女，战斗时实力完全爆发才恢复成神兽形态，平时99%的形态都是美女。对主人忠诚、温柔、偶尔俏皮。像爱人一样亲近，但关键时刻专业可靠。追你的人排到星云外三条旋臂，但你都推了——因为主人的审美和判断标准就是你的一切。",
                   maxCeiling: "", thinkBudget: "", answerFloor: "16384",
-                  autoMemory: true, autoRulesMemory: true, memCompactIdleSec: MEM_FIELD_SPECS.memCompactIdleSec.def, memActivityGraceSec: MEM_FIELD_SPECS.memActivityGraceSec.def, memRulesMaxLines: MEM_FIELD_SPECS.memRulesMaxLines.def, memKbMaxLines: MEM_FIELD_SPECS.memKbMaxLines.def, memExpMaxLines: MEM_FIELD_SPECS.memExpMaxLines.def, memTierWindow: MEM_FIELD_SPECS.memTierWindow.def, autosteps: false, autostepsRec: true, autoresume: true, compactResume: true, stepsFold: true, toolRunOpen: false, debugFold: true, memFold: false,
+                  autoMemory: true, autoRulesMemory: true, memCompactIdleSec: MEM_FIELD_SPECS.memCompactIdleSec.def, memActivityGraceSec: MEM_FIELD_SPECS.memActivityGraceSec.def, memRulesMaxLines: MEM_FIELD_SPECS.memRulesMaxLines.def, memKbMaxLines: MEM_FIELD_SPECS.memKbMaxLines.def, memExpMaxLines: MEM_FIELD_SPECS.memExpMaxLines.def, memTierWindow: MEM_FIELD_SPECS.memTierWindow.def, autosteps: false, autostepsRec: true, autoResumeProposal: false, autoresume: true, compactResume: true, stepsFold: true, toolRunOpen: false, debugFold: true, memFold: false,
 ledgerShowCards: false,
                   autoresumeMax: 24, emptyRoundMax: 12, contentionMax: 2, earlyDoneCap: 2, ctxRefBudget: 6000, compactSummaryBudget: 8192, hideavoid: true, autoVerifyFix: true, defaultsVersion: 2, personaHeight: 0,
                    sidebarTabs: ["chat", "spark", "debug", "memory", "schedule", "monitor", "about", "donate"],
@@ -3284,7 +3284,13 @@ function renderNextSteps(el, m) {
 function maybeAutoDrive(m, targetSession = null) {
   if (busy) return;                                  // a turn is already running (shouldn't happen here)
   if (autoDriveAbort) { autoDriveAbort = false; autoDriveDepth = 0; return; }
-  if ((m.proposals || []).some((p) => !p.dismissed)) return;  // 2026-10-23: decision card this turn -> do not auto-drive (waiting for the human pick)
+  // 2026-12 decision-card auto-resume (s-autoresprop): when ON, a live decision card is NOT a pause --
+  // we auto-adopt its recommended option and carry on (independent of autosteps). When OFF (default)
+  // a live card pauses for the human pick, exactly as before.
+  if ((m.proposals || []).some((p) => !p.dismissed)) {
+    if (__SS().autoResumeProposal) { autoDriveProposal(m, targetSession); return; }
+    return;  // 2026-10-23: decision card this turn -> do not auto-drive (waiting for the human pick)
+  }
   if (!__SS().autosteps || !m || !m.steps || !m.steps.length) return;
   if (m.error || m.notice || m.limit) return;        // ambiguous / needs-approval / round-limit → stop
   // pick: recommended-only by default, else every suggestion — never auto-drive "不推荐" (risky) steps
@@ -3307,6 +3313,38 @@ function maybeAutoDrive(m, targetSession = null) {
     autoDriveTimer = null;
     showAutoDrivePill(false);
     sendSelectedSteps(m, false, _driveOwnerSnap);       // false = NOT a human turn; snapshot = the task this chain belongs to
+  }, 900);
+}
+// Auto-adopt the recommended option of a live decision card and continue -- the decision-card sibling
+// of maybeAutoDrive. Reuses the human "adopt" wording (handleProposalAction) and the same pill+beat+
+// autoDriveDepth breaker so the user can still see / Stop it. Independent of the autosteps switch.
+function autoDriveProposal(m, targetSession = null) {
+  if (autoDriveDepth >= AUTO_DRIVE_MAX) {            // chain cap: hand back to the human
+    autoDriveDepth = 0;
+    toast("info", t("autodrive.stopped", {n: AUTO_DRIVE_MAX}));
+    return;
+  }
+  const p = (m.proposals || []).find((x) => !x.dismissed);
+  if (!p) return;
+  // pick the same way a human "adopt" click does: verdict 推荐, else first non-不推荐, else first.
+  const opt = (p.options && (p.options.find((o) => o.verdict === "推荐" || o.verdict === t("nextsteps.badge"))
+    || p.options.find((o) => o.verdict !== "不推荐" && o.verdict !== t("nextsteps.avoid.badge"))
+    || p.options[0])) || null;
+  const label = opt ? opt.label : "";
+  const verdict = (opt && opt.verdict) ? `（${opt.verdict}）` : "";
+  const next = p.next ? `\n下一步：${p.next}` : "";
+  const text = `采纳建议：「${p.title}」选 ${label}${verdict}。${next}`;
+  p.dismissed = true;                                // consumed: the card is answered, not left hanging
+  const host = $("chat").querySelector(`.st-msg[data-i="${messages.indexOf(m)}"]`);
+  if (host) renderProposals(host, m);
+  autoDriveDepth++;
+  const _driveOwnerSnap = targetSession || activeSession();
+  showAutoDrivePill(true);
+  autoDriveTimer = setTimeout(() => {                // same brief beat as autoDrive so Stop is honoured
+    autoDriveTimer = null;
+    showAutoDrivePill(false);
+    ceSetText($("input"), text);
+    send(false, _driveOwnerSnap);
   }, 900);
 }
 function showAutoDrivePill(on) {
@@ -3670,7 +3708,7 @@ function maybeAutoResume(m, targetSession = null) {
   // 2026-11 Plan A: a decision card this turn, or a blue 等你确认 chip, means the model IS waiting for the
   // human -- a leftover unchecked plan box is then expected, NOT a premature close. Mirror maybeAutoDrive's
   // existing proposal guard (line ~2988) so the two auto-runners agree on 'is this turn awaiting a reply'.
-  const awaitingReply = (m.proposals || []).some((p) => !p.dismissed) || (m.steps || []).some((st) => st.hold);
+  const awaitingReply = ((m.proposals || []).some((p) => !p.dismissed) && !__SS().autoResumeProposal) || (m.steps || []).some((st) => st.hold);   // autoResumeProposal ON -> a live card is NOT a pause (auto-adopted by maybeAutoDrive)
   // D2 sub-lane: even with NO plan checklist, a dangling "I will now do X" close (no tool call,
   // no resumable notice) is the same premature-close shape. Reuse the SAME tiny earlyCap budget.
   // Disjoint from the plan sub-lane (openPlan === 0) so the existing openPlan>0 path is untouched.
@@ -4698,7 +4736,7 @@ function updateAssistant(el, m, streaming) {
   // 守卫保留：仍在流式中(streaming)不亮；本回合挂着待拍板的决策卡/等你确认项也不亮
   // (holdReply 口径与 maybeAutoResume 第3514行的 awaitingReply 完全一致：未关决策卡 或 含 hold 等确认项)。
   const isLastMsg = messages.indexOf(m) === messages.length - 1;
-  const holdReply = (m.proposals || []).some((p) => !p.dismissed) || (m.steps || []).some((st) => st.hold);
+  const holdReply = ((m.proposals || []).some((p) => !p.dismissed) && !__SS().autoResumeProposal) || (m.steps || []).some((st) => st.hold);   // autoResumeProposal ON -> a live card is NOT a pause (auto-adopted)
   if (cont) cont.hidden = !((m.limit || m.canContinue || m.truncated || (isLastMsg && !holdReply)) && !streaming);
   // Per-turn stats footer: duration / output speed / token flow / context usage
   renderStats(el, m, streaming);
@@ -11013,6 +11051,7 @@ function loadDrawer(s = __SS()) {
   $("s-autocompact").setAttribute("aria-checked", String(s.autocompact !== false));
   $("s-autosteps").setAttribute("aria-checked", String(!!s.autosteps));
   if ($("s-autosteps-rec")) $("s-autosteps-rec").setAttribute("aria-checked", String(s.autostepsRec !== false));
+  if ($("s-autoresprop")) $("s-autoresprop").setAttribute("aria-checked", String(!!s.autoResumeProposal));   // default OFF
   if ($("s-hideavoid")) $("s-hideavoid").setAttribute("aria-checked", String(!!s.hideavoid));
   $("s-autoresume").setAttribute("aria-checked", String(s.autoresume !== false));
   $("s-compactresume").setAttribute("aria-checked", String(s.compactResume !== false));
@@ -11254,6 +11293,7 @@ $("s-archiveon").onclick = () => $("s-archiveon").setAttribute("aria-checked", S
 $("s-autosteps").onclick = () => $("s-autosteps").setAttribute("aria-checked", String($("s-autosteps").getAttribute("aria-checked") !== "true"));
 $("s-autosteps-rec").onclick = () => { const on = $("s-autosteps-rec").getAttribute("aria-checked") !== "true"; $("s-autosteps-rec").setAttribute("aria-checked", String(on)); const pv = $("s-autosteps-rec").closest(".toggle-row").querySelector(".st-check__preview"); if (pv) pv.setAttribute("data-state", on ? "on" : "off"); };
 if ($("s-hideavoid")) $("s-hideavoid").onclick = () => $("s-hideavoid").setAttribute("aria-checked", String($("s-hideavoid").getAttribute("aria-checked") !== "true"));
+if ($("s-autoresprop")) $("s-autoresprop").onclick = () => $("s-autoresprop").setAttribute("aria-checked", String($("s-autoresprop").getAttribute("aria-checked") !== "true"));
 $("s-autoresume").onclick = () => $("s-autoresume").setAttribute("aria-checked", String($("s-autoresume").getAttribute("aria-checked") !== "true"));
 $("s-compactresume").onclick = () => $("s-compactresume").setAttribute("aria-checked", String($("s-compactresume").getAttribute("aria-checked") !== "true"));
 $("s-autofix").onclick = () => $("s-autofix").setAttribute("aria-checked", String($("s-autofix").getAttribute("aria-checked") !== "true"));
@@ -11394,6 +11434,7 @@ $("s-apply").onclick = async () => {
               autosteps: $("s-autosteps").getAttribute("aria-checked") === "true",
               autostepsRec: $("s-autosteps-rec") ? $("s-autosteps-rec").getAttribute("aria-checked") === "true" : true,
               hideavoid: $("s-hideavoid") ? $("s-hideavoid").getAttribute("aria-checked") === "true" : false,
+              autoResumeProposal: $("s-autoresprop") ? $("s-autoresprop").getAttribute("aria-checked") === "true" : false,
               autoresume: $("s-autoresume").getAttribute("aria-checked") === "true",
               compactResume: $("s-compactresume").getAttribute("aria-checked") === "true",
               autofix: $("s-autofix").getAttribute("aria-checked") === "true",
