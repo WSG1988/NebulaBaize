@@ -9874,6 +9874,15 @@ async function streamAssistant(targetSession = null) {
   renderSessions();   // the running badge goes out (either path)            // the turn just added the stats footer + next-step chips: keep them above the composer
   _dbg.turn = null;          // Step1-F: this turn's capture window is closed; later errors aren't attributed to it
   renderDebug();             // Step1-G: refresh the debug drawer with this turn's anomalies (if it's open)
+  // SINKS (2026-12): knowledge / memory / design are pure fire-and-forget sedimentation that must
+  // run on EVERY finished turn, NOT only the normal branch -- the compact-resume branch below
+  // used to `return` (L9983) or fall through to send() and silently skip sedimentation, so a turn
+  // that ended via any compaction path lost its propose-rules/knowledge/experience blocks. Run them
+  // here (before the branch) so auto-resume and auto-sediment never block each other. each guards
+  // its own enable + idempotency (have-set), and none sets busy, so resume timing is untouched.
+  maybeAutoLearn(m);          // F5: capture this task into the knowledge base (if enabled)
+  maybeProposeMemory(m);      // H2: auto-merge or stage any of the three memory proposals (rules/knowledge/experience)
+  maybeProposeDesign(m);      // Design-doc: stage any `design` block as a saveable draft
   if (pendingCompact && (!pendingCompactOwner || pendingCompactOwner === activeId)) {   // C2 (2026-11-08): only the OWNING view finalises its compact
     const auto = pendingCompact === "auto";
     pendingCompact = false;
@@ -9996,9 +10005,7 @@ async function streamAssistant(targetSession = null) {
     }
   } else {
     renderInspector();
-    maybeAutoLearn(m);          // F5: capture this task into the knowledge base (if enabled)
-    maybeProposeMemory(m);       // H2: auto-merge or stage any of the three memory proposals
-    maybeProposeDesign(m);      // Design-doc: stage any `design` block as a saveable draft
+    // sinks (learn/memory/design) already ran above, before the branch -- not repeated here
     maybeAutoCompact();         // F4: summarise if we're near the context ceiling (if enabled)
     // Interrupted turn -> carry on by itself; otherwise keep driving the suggested next steps.
     // Never both: an automatic resume already puts the task back on the rails.
