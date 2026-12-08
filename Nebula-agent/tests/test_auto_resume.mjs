@@ -51,7 +51,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));   // undo window is
 const EXPORT = `
 ;window.__api = {
   maybeAutoCompact, compactConversation, taskResumeSnapshot, lastTurnUnanswered,
-  fire: (mp) => { maxCtx = 1000; AppState.set("lastPromptTokens", mp); autoCompactCooldown = 0; },  // 接管: 词法绑定退役, 写 seam
+  fire: (mp) => { AppState.set("maxCtx", 1000); AppState.set("lastPromptTokens", mp); autoCompactCooldown = 0; },  // 接管: maxCtx 词法绑定已退役→写 seam; autoCompactCooldown 未退役→保留词法
   getResume: () => resumeSnapshot, getBadge: () => resumeBadge,
   setMessages: (m) => { messages = m; }, getMessages: () => messages,
 };

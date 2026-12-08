@@ -16,6 +16,11 @@
 
 ---
 
+## Documentation index
+
+- **[docs/self-drive.en.md](docs/self-drive.en.md)** — the 5 self-drive switches explained (UI name / default / when it fires / fuses)
+- **[docs/MEMORY-GUIDE.en.md](docs/MEMORY-GUIDE.en.md)** — how memory & experience get smarter with use (the three stores’ lifecycle and curation)
+
 ## Why it is different
 
 Most agents get **amnesia** the moment you open a new window. Nebula Baize bakes "remembering you"
