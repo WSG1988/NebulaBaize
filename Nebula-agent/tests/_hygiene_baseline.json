@@ -6,7 +6,7 @@
     "runtime/audit.py": 2,
     "runtime/config_loader.py": 3,
     "runtime/cremator.py": 2,
-    "runtime/executor.py": 7,
+    "runtime/executor.py": 8,
     "runtime/http_server.py": 30,
     "runtime/loop.py": 2,
     "runtime/registry.py": 7,
@@ -17,7 +17,8 @@
     "servers/browser_server.py": 3,
     "servers/fs_server.py": 2,
     "servers/shell_server.py": 1,
-    "servers/skillhub_server.py": 4
+    "servers/skillhub_server.py": 4,
+    "servers/websearch_server.py": 2
   },
   "todo_total": 0
 }

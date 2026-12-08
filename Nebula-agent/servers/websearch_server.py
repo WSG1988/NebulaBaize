@@ -489,8 +489,90 @@ def _reconcile_ext(name, data):
     return stem + canonical
 
 
+# ── 下载流式核心（决策卡 A+B，2026-12）：分块读 + socket 无活动看门狅
+# + 直连优先通道列表 + Range 断点续传。“只要还在进字节就一直下到完”，而非总时长闸；
+# socket 超时=该通道真没速度，干净地触发“当前通道 Range 续传 → 切下一通道仍从 got 续”。
+# Range 续传可用性已实测坐实（2026-12）：5/5 主流图床/CDN GET Range 均返 206+Content-Range。
+_DL_CHUNK = 64 * 1024          # 每块 64KB
+_DL_SOCK_TIMEOUT = 15.0        # socket 无活动看门狅（秒）：连上但连续这么久不进字节=假死
+
+
+def _dl_budget():
+    """download 内部总预算（wall-clock 秒）：环境变量 STRATA_DOWNLOAD_BUDGET_S 可调，默认 600。"""
+    try:
+        v = float((os.environ.get("STRATA_DOWNLOAD_BUDGET_S") or "").strip() or 600)
+    except (TypeError, ValueError):
+        v = 600.0
+    return max(30.0, min(v, 7200.0))
+
+
+def _dl_total(r):
+    """从响应头拿总字节数：206 的 Content-Range .../total，否则 Content-Length；拿不到返 None。"""
+    cr = r.headers.get("Content-Range")   # bytes 0-99/6319
+    if cr:
+        try:
+            return int(cr.rsplit("/", 1)[1].strip())
+        except (ValueError, IndexError):
+            pass
+    cl = r.headers.get("Content-Length")
+    if cl:
+        try:
+            return int(cl)
+        except ValueError:
+            pass
+    return None
+
+
+def _dl_stream_channel(opener, url, headers, start, budget_end):
+    """在单个通道上从字节 start 起流式抓一段。
+
+    返回 (chunk, eff_start, complete, total)：eff_start 是本段数据实际对应的起始偏移
+    （调用方据它判定：eff_start==0 → 本段是从 0 重下全量应重置 data；eff_start==start
+    → 是真正 Range 续传应追加）。start>0 发 Range；服务器回 200（不支持）→ eff_start=0
+    （从 0 重下）。socket 无活动超时 / 预算耗尽 / 读错误 → 带已拿返 complete=False。
+    无 Content-Length（chunked）时读到 EOF 即视 complete（total=None）。
+    """
+    hdrs = dict(headers)
+    if start > 0:
+        hdrs["Range"] = "bytes=%d-" % start
+    req = urllib.request.Request(url, headers=hdrs)
+    try:
+        r = opener.open(req, timeout=_DL_SOCK_TIMEOUT)
+    except Exception as e:
+        print("[websearch] dl: channel open failed (%s: %s)"
+              % (type(e).__name__, str(e)[:120]), file=sys.stderr)
+        return b"", start, False, None
+    try:
+        code = r.getcode()
+        total = _dl_total(r)
+        eff_start = start if (start == 0 or code == 206) else 0   # 不支持 Range → 从 0 重下
+        buf = bytearray()
+        while True:
+            if time.monotonic() > budget_end:
+                return bytes(buf), eff_start, False, total
+            try:
+                chunk = r.read(_DL_CHUNK)
+            except Exception as e:
+                print("[websearch] dl: read stalled/dropped after %d bytes (%s)"
+                      % (len(buf), type(e).__name__), file=sys.stderr)
+                return bytes(buf), eff_start, False, total
+            if not chunk:
+                break
+            buf += chunk
+        got_total = eff_start + len(buf)
+        complete = (total is None) or (got_total >= total)
+        return bytes(buf), eff_start, complete, total
+    finally:
+        try:
+            r.close()
+        except Exception:
+            print("[websearch] dl: close warn", file=sys.stderr)
+
+
 def _fetch_bytes_via(url, headers, proxy):
-    """抓一次：proxy=None 直连，否则按 scheme 构 opener。opener 不可用返回 None。"""
+    """单通道抓一次（保留旧签名供 search/images 复用入口不变，搜索页不需断点续传）。
+    opener 不可用返 None。
+    """
     opener = _build_opener(proxy)
     if opener is None:
         return None
@@ -500,11 +582,11 @@ def _fetch_bytes_via(url, headers, proxy):
 
 
 def _fetch_bytes(url):
-    """按 URL 抓二进制 bytes（复用代理 scheme 分派）。
+    """流式下载二进制 bytes：直连优先 -> 卡住自动切代理，全程 Range 断点续传，下完为止。
 
-    代理优先、不可达自动直连重试（2026-11）：配了 STRATA_PROXY 就先走代理，若
-    代理连不上 / 后端不可用（socks 但 PySocks 缺失），就打一行日志再退回直连。
-    日志便于日后排障时区分“代理通 / 不通”，不静默吞。
+    通道顺序 = [直连, 代理(若配)]（直连优先，矠正旧的代理优先方向）。每个通道内：
+    socket 无活动就用 Range 从已下字节续传（相同通道）；一次完全没拿到新字节就切下一
+    个通道（仍从已下字节续）。总预算耗尽仍未下完才报错。日志不静默吞。
     补 Referer + Accept：很多图床 CDN 检查 Referer 防盗链，裸 UA 直连会被 403。
     """
     host = urllib.parse.urlparse(url).scheme + "://" + urllib.parse.urlparse(url).netloc
@@ -512,17 +594,33 @@ def _fetch_bytes(url):
         "User-Agent": _UA, "Referer": host + "/",
         "Accept": "image/avif,image/webp,image/*,*/*;q=0.8"}
     proxy = _proxy_parts()
+    channels = [None]                                   # 直连优先
     if proxy:
-        try:
-            data = _fetch_bytes_via(url, headers, proxy)
-            if data is not None:
-                return data
-            print("[websearch] download: proxy backend unavailable (%s), retrying direct"
-                  % proxy, file=sys.stderr)
-        except Exception as e:
-            print("[websearch] download: proxy %s unreachable (%s: %s), retrying direct"
-                  % (proxy, type(e).__name__, e), file=sys.stderr)
-    return _fetch_bytes_via(url, headers, None)
+        channels.append(proxy)                          # 卡了再切代理
+    budget_end = time.monotonic() + _dl_budget()
+    data = bytearray()
+    for ci, proxy_ch in enumerate(channels):
+        opener = _build_opener(proxy_ch)
+        if opener is None:                              # socks 但 PySocks 缺失等
+            print("[websearch] dl: channel %s unavailable, skipping"
+                  % (proxy_ch or "direct"), file=sys.stderr)
+            continue
+        while time.monotonic() < budget_end:
+            chunk, eff_start, complete, total = _dl_stream_channel(
+                opener, url, headers, len(data), budget_end)
+            if not chunk:
+                break                                   # 本轮完全没拿到新字节 -> 切下一通道
+            if eff_start == 0:
+                data = bytearray(chunk)                 # 从 0 重下（首下或服务器不支持 Range）
+            else:
+                data += chunk                           # 真正 Range 续传，拼在已有后面
+            if complete:
+                return bytes(data)
+    if data:
+        raise Exception("download incomplete: got %d bytes before budget exhausted"
+                        % len(data))
+    raise Exception("download failed on all %d channel(s) (direct%s)"
+                    % (len(channels), " + proxy" if proxy else ""))
 
 
 def _recycle(path):

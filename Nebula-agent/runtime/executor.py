@@ -31,6 +31,13 @@ except Exception:  # pragma: no cover - fallback if run outside the package layo
 PROTOCOL = "2025-06-18"
 DEFAULTS = {"timeout_s": 60.0, "max_result_chars": 30000, "cancel_grace_s": 2.0}
 
+# Per-tool wall-clock override for the per-command timeout (timeout_s). Keys are the
+# namespaced tool name (e.g. "websearch__download"). A long download must run "until it
+# finishes", which can exceed the global per-command cap, so it gets its own ceiling
+# here; configure() lets config/mcp_servers.json override/extend this from one place.
+# Absent a key, the global DEFAULTS["timeout_s"] applies (byte-identical to before).
+TOOL_TIMEOUT_S = {"websearch__download": 660.0}
+
 
 def _truncate_result(out: str, cap: int, tool_log_dir: str | None) -> str:
     """Source-level head-only cap on a tool output (the executor's guard against one huge
@@ -137,6 +144,12 @@ def configure(defaults: dict | None) -> None:
             global SERVER_TIMEOUT_S
             SERVER_TIMEOUT_S = v if v > 0 else None
         except (TypeError, ValueError):
+            pass
+    if "tool_timeouts" in defaults:
+        try:
+            for _k, _v in dict(defaults["tool_timeouts"]).items():
+                TOOL_TIMEOUT_S[str(_k)] = float(_v)
+        except (TypeError, ValueError, AttributeError):
             pass
 
 
@@ -256,9 +269,11 @@ class StdioServer:
             raise ToolError(
                 f"server timeout: cumulative budget {limit:g}s exceeded for server '{self.name}'")
         t0 = time.monotonic()
+        # per-tool ceiling: a long websearch download runs past the global cap by design.
+        _tmo = TOOL_TIMEOUT_S.get(f"{self.name}__{tool}")
         try:
             res = self._req("tools/call", {"name": tool, "arguments": arguments},
-                            on_progress=on_progress, cancel=cancel)
+                            on_progress=on_progress, cancel=cancel, timeout=_tmo)
         finally:
             self._cum_s += time.monotonic() - t0
         blocks = res.get("content", [])
@@ -278,7 +293,7 @@ class StdioServer:
             return out                          # plain text: byte-identical to before
         return {"text": out, "images": images}      # has image(s): hand structure to the loop
 
-    def _req(self, method: str, params: dict, on_progress=None, cancel=None):
+    def _req(self, method: str, params: dict, on_progress=None, cancel=None, timeout=None):
         # G5: if the child process died mid-run, the reader thread is gone and any further
         # request would block until the full timeout. Detect death and fail fast.
         if self._proc is not None and self._proc.poll() is not None:
@@ -300,7 +315,7 @@ class StdioServer:
             # for timeout_s before failing. Poll the process instead: death is noticed
             # within one interval. A short grace wait after death lets an answer that
             # was already buffered still win ("answered, then exited").
-            deadline = time.monotonic() + DEFAULTS["timeout_s"]
+            deadline = time.monotonic() + (timeout if timeout else DEFAULTS["timeout_s"])
             cancel_at = None  # moment after which a cancelled-but-unacked call is abandoned
             while not slot.done.wait(0.05):
                 if self._proc is not None and self._proc.poll() is not None:

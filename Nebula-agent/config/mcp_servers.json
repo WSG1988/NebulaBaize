@@ -82,7 +82,10 @@
     "max_rounds": 1000,
     "server_timeout_s": 0,
     "turn_budget_s": 3600,
-    "idle_timeout_s": 180
+    "idle_timeout_s": 180,
+    "tool_timeouts": {
+      "websearch__download": 660
+    }
   },
   "session": {
     "strategy": "llm",

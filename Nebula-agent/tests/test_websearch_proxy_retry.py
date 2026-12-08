@@ -1,21 +1,24 @@
 # -*- coding: utf-8 -*-
-"""Contract gate: websearch download proxy-unreachable -> direct-retry + operator log.
+"""Contract gate: websearch download channel priority (2026-12 rework).
 
-Root cause it locks (2026-11): _fetch_bytes used to be proxy-only with NO fallback, so a
-dead/absent proxy made every download fail opaquely. The fix tries the proxy first and,
-when it is unreachable OR its backend is unavailable (socks scheme without PySocks),
-prints ONE stderr log line and retries direct -- so operators can later distinguish
-"proxy up" vs "proxy down" from the log, and a broken proxy no longer blocks downloads.
+This LOCKS THE NEW (A+B) download direction, which deliberately REVERSES the old
+2026-11 "proxy-first, fall back to direct" behaviour. The owner-approved design is
+"direct-first, switch to proxy only when a channel is stalled"; _fetch_bytes now runs
+a streaming loop over a channel list [direct, proxy?], resuming via Range and only
+moving to the next channel when the current one makes no progress.
 
-No network: _fetch_bytes_via is monkeypatched per scenario; _proxy_parts is stubbed. The
-assertions are about control flow (did it fall back?) and the log text (ASCII-matched
-only; Chinese is display, never a match target, per house rule).
+No network: _build_opener + _dl_stream_channel + _proxy_parts are monkeypatched so
+each channel's per-attempt outcome (chunk, eff_start, complete, total) is scripted.
+Assertions are control flow + the ASCII operator-log text (Chinese is display only,
+never a match target, per house rule).
 
-Scenarios:
-  R1  proxy raises (ConnectionRefused)  -> falls back to direct, log has "unreachable" + "retrying direct"
-  R2  proxy opener None (socks no PySocks) -> falls back to direct, log has "backend unavailable"
-  R3  proxy works (returns bytes)       -> uses proxy, NO fallback log, direct never called
-  R4  no proxy configured               -> straight to direct, no proxy attempt
+Scenarios (channel order is now [direct, proxy]):
+  P1  proxy configured, direct works first try -> direct used, proxy NEVER attempted
+  P2  direct stalls (no progress) -> switches to proxy, resumes from the got offset
+  P3  direct OK after a partial+resume within the same direct channel -> all bytes
+  P4  proxy opener unavailable (build_opener None) -> channel skipped + logged
+  P5  no proxy configured -> only the direct channel is ever used
+  P6  both channels dead -> raises (never returns a silent partial)
 
 Run: python tests/test_websearch_proxy_retry.py
 """
@@ -37,72 +40,114 @@ def check(label, cond, extra=""):
         FAILURES.append(label)
 
 
-class _RaisingOpener:
-    def __init__(self, exc):
-        self._exc = exc
-
-    def open(self, req, timeout=30):
-        raise self._exc
+class _Opener:
+    """Tagged stand-in so _dl_stream_channel knows which channel it is on."""
+    def __init__(self, tag):
+        self.tag = tag
 
 
-def run_case(proxy_ret, via_behaviour):
-    """Return (result_bytes, stderr_text, direct_called).
+def run_case(proxy_ret, direct_behaviour, proxy_behaviour=None):
+    """Scripted run of _fetch_bytes. A behaviour is fn(start)->(chunk, eff_start,
+    complete, total). Returns (result_or_exc, stderr_text, seen).
 
-    via_behaviour: a callable (url, headers, proxy) -> bytes/None/raise, modelling
-    _fetch_bytes_via's outcome. The proxy attempt and the direct retry both go through it,
-    so we record which proxy value each call saw.
+    seen records, per channel, the `start` offsets that were requested so we can prove
+    resume-from-offset and channel ordering.
     """
-    seen = {"direct": False, "proxy": False}
-    orig_parts, orig_via, orig_err = W._proxy_parts, W._fetch_bytes_via, sys.stderr
+    seen = {"direct": [], "proxy": []}
+    orig_parts, orig_build, orig_stream, orig_err = (
+        W._proxy_parts, W._build_opener, W._dl_stream_channel, sys.stderr)
     W._proxy_parts = lambda: proxy_ret
 
-    def via(url, headers, proxy):
-        if proxy is None:
-            seen["direct"] = True
-        else:
-            seen["proxy"] = True
-        return via_behaviour(url, headers, proxy)
+    def build(pu):
+        return _Opener("proxy") if pu else _Opener("direct")
+    W._build_opener = build
 
-    W._fetch_bytes_via = via
+    def stream(opener, url, headers, start, budget_end):
+        beh = direct_behaviour if opener.tag == "direct" else proxy_behaviour
+        seen[opener.tag].append(start)
+        return beh(start)
+    W._dl_stream_channel = stream
     buf = io.StringIO()
+    result = exc = None
     try:
         sys.stderr = buf
-        result = W._fetch_bytes("https://example.com/img.png")
+        try:
+            result = W._fetch_bytes("https://example.com/img.png")
+        except Exception as e:            # noqa: BLE001 - the test inspects the error
+            exc = e
     finally:
-        W._proxy_parts, W._fetch_bytes_via, sys.stderr = orig_parts, orig_via, orig_err
-    return result, buf.getvalue(), seen
+        W._proxy_parts, W._build_opener, W._build_opener, W._dl_stream_channel, sys.stderr = (
+            orig_parts, orig_build, orig_build, orig_stream, orig_err)
+    return result, exc, buf.getvalue(), seen
 
 
-# R1 proxy raises -> direct fallback + unreachable log
-res, err, seen = run_case("http://127.0.0.1:1",
-                          lambda u, h, p: (_ for _ in ()).throw(ConnectionRefusedError("refused"))
-                          if p is not None else b"DIRECT_BYTES")
-check("R1 unreachable proxy falls back to direct", res == b"DIRECT_BYTES", repr(res))
-check("R1 proxy was attempted first", seen["proxy"] and seen["direct"])
-check("R1 log says unreachable", "unreachable" in err, repr(err))
-check("R1 log says retrying direct", "retrying direct" in err, repr(err))
-check("R1 log carries exception type", "ConnectionRefusedError" in err, repr(err))
+# ---- P1 proxy configured, direct works first try: proxy NEVER attempted ----
+res, exc, err, seen = run_case(
+    "http://127.0.0.1:7897",
+    direct_behaviour=lambda s: (b"D" * 100, 0, True, 100),
+    proxy_behaviour=lambda s: (b"P" * 100, 0, True, 100))
+check("P1 direct-first used", res == b"D" * 100, repr(res))
+check("P1 proxy NEVER attempted", seen["proxy"] == [], repr(seen["proxy"]))
+check("P1 no fallback log", err.strip() == "", repr(err))
 
-# R2 proxy opener unavailable (None) -> backend-unavailable log + fallback
-res, err, seen = run_case("socks5://127.0.0.1:1080",
-                          lambda u, h, p: None if p is not None else b"DIRECT_BYTES")
-check("R2 unavailable backend falls back to direct", res == b"DIRECT_BYTES", repr(res))
-check("R2 log says backend unavailable", "backend unavailable" in err, repr(err))
-check("R2 log says retrying direct", "retrying direct" in err, repr(err))
+# ---- P2 direct stalls (no new bytes) -> switch to proxy, resume from got offset ----
+def direct_partial(s):
+    # first attempt: 40 of 100, not complete, subsequent direct attempts return b"" (dead)
+    return (b"D" * 40, 0, False, 100) if s == 0 else (b"", 40, False, 100)
+res, exc, err, seen = run_case(
+    "socks5://127.0.0.1:1080",
+    direct_behaviour=direct_partial,
+    proxy_behaviour=lambda s: (b"P" * 60, s, True, 100))   # proxy resumes from start (40)
+check("P2 completed via proxy after direct stall", res == b"D" * 40 + b"P" * 60, repr(res))
+check("P2 proxy resumed from got offset", seen["proxy"] == [40], repr(seen["proxy"]))
 
-# R3 proxy works -> uses proxy, no fallback, direct never tried
-res, err, seen = run_case("http://127.0.0.1:7890",
-                          lambda u, h, p: b"PROXY_BYTES" if p is not None else b"DIRECT_BYTES")
-check("R3 working proxy used", res == b"PROXY_BYTES", repr(res))
-check("R3 direct never tried when proxy works", seen["direct"] is False)
-check("R3 no fallback log", err.strip() == "", repr(err))
+# ---- P3 direct self-resumes within one channel (206 rest) -> all bytes, no proxy ----
+def direct_two_legs(s):
+    # first leg half (not complete), second leg (start=50) returns the rest -> complete
+    return (b"D" * 50, 0, False, 100) if s == 0 else (b"D" * 50, 50, True, 100)
+res, exc, err, seen = run_case(
+    "http://127.0.0.1:7897",
+    direct_behaviour=direct_two_legs,
+    proxy_behaviour=lambda s: (_ for _ in ()).throw(AssertionError("proxy should not run")))
+check("P3 direct self-resumed to complete", res == b"D" * 100, repr(res))
+check("P3 proxy never needed", seen["proxy"] == [], repr(seen["proxy"]))
 
-# R4 no proxy -> straight to direct, proxy never attempted
-res, err, seen = run_case(None, lambda u, h, p: b"DIRECT_BYTES")
-check("R4 no proxy -> direct", res == b"DIRECT_BYTES", repr(res))
-check("R4 proxy never attempted", seen["proxy"] is False)
-check("R4 no fallback log", err.strip() == "", repr(err))
+# ---- P4 direct dead THEN proxy opener unavailable (None) -> skipped + logged, raises ----
+orig_build = W._build_opener
+orig_parts2, orig_stream2, orig_err2 = W._proxy_parts, W._dl_stream_channel, sys.stderr
+W._proxy_parts = lambda: "socks5://no-pysocks"
+def build_skip(pu):
+    return None if pu else _Opener("direct")     # proxy channel unavailable
+W._build_opener = build_skip
+def stream_dead(opener, url, headers, start, budget_end):
+    return (b"", start, False, 100)              # direct makes no progress
+W._dl_stream_channel = stream_dead
+buf4 = io.StringIO()
+res4 = exc4 = None
+try:
+    sys.stderr = buf4
+    try:
+        res4 = W._fetch_bytes("https://example.com/img.png")
+    except Exception as e:                        # noqa: BLE001 - inspect expected failure
+        exc4 = e
+finally:
+    W._proxy_parts, W._build_opener, W._dl_stream_channel, sys.stderr = (
+        orig_parts2, orig_build, orig_stream2, orig_err2)
+check("P4 direct-dead -> proxy-skip -> raise", res4 is None and exc4 is not None, repr(exc4))
+check("P4 log says channel unavailable/skip", "unavailable" in buf4.getvalue(), repr(buf4.getvalue()))
 
-print("\n" + ("WEBSEARCH-PROXY-RETRY: ALL PASSED" if not FAILURES
-              else "WEBSEARCH-PROXY-RETRY: SOME FAILED " + str(FAILURES)))
+# ---- P5 no proxy -> only direct channel, proxy never attempted ----
+res, exc, err, seen = run_case(None, direct_behaviour=lambda s: (b"D" * 100, 0, True, 100))
+check("P5 no proxy -> direct", res == b"D" * 100, repr(res))
+check("P5 proxy channel absent", seen["proxy"] == [], repr(seen["proxy"]))
+
+# ---- P6 both channels dead -> raises, never a silent partial ----
+def dead(start):
+    return (b"", start, False, 100)          # no progress, incomplete
+res, exc, err, seen = run_case("http://127.0.0.1:7897", dead, dead)
+check("P6 both-dead raises (no silent partial)",
+      res is None and exc is not None and "download" in str(exc), repr((res, str(exc))))
+
+print("\n" + ("WEBSEARCH-DL-CHANNEL: ALL PASSED" if not FAILURES
+              else "WEBSEARCH-DL-CHANNEL: SOME FAILED " + str(FAILURES)))
 sys.exit(1 if FAILURES else 0)
