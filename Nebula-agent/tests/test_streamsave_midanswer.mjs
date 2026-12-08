@@ -122,6 +122,11 @@ ok("S3c loadDrawer read-back references s-streamsavems", /\$\("s-streamsavems"\)
 ok("S3d collectSettings writes streamSaveMs from input", /streamSaveMs: \(function \(\) \{ const v = Math\.round\(\+\(\$\("s-streamsavems"\)\.value\)\)/.test(src));
 ok("S3e outputs paints o-streamsavems seconds", /\$\("o-streamsavems"\)\.textContent[^\n]*\/ 1000/.test(src));
 ok("S3f s-streamsavems oninput bound to outputs (number box, not whitelist)", /\$\("s-streamsavems"\)\.oninput = outputs;/.test(src));
+ok("S3g streamsavems-row OWNS its own hint and both its divs close (the 2026-12 misnest regression)",
+   /id="s-streamsavems-row"[\s\S]{0,400}?data-i18n="drawer\.streamsavems\.hint"[\s\S]{0,120}?<\/div><\/div>/.test(html));
+// DECOY: if streamsavems-row borrowed the PREVIOUS row's hint (the original bug), S3g flips red.
+const decoyHtml = html.replace(/(id="s-streamsavems-row"[\s\S]{0,400}?data-i18n=")drawer\.streamsavems\.hint/, "$1drawer.stalebar.hint");
+ok("S3g-decoy borrowing stalebar hint would fail (load-bearing)", !/id="s-streamsavems-row"[\s\S]{0,400}?data-i18n="drawer\.streamsavems\.hint"[\s\S]{0,120}?<\/div><\/div>/.test(decoyHtml));
 
 console.log(fails === 0 ? "STREAMSAVE: ALL GREEN" : "STREAMSAVE: " + fails + " FAILS");
 process.exit(fails === 0 ? 0 : 1);
