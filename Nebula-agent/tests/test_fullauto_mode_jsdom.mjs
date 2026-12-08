@@ -1,0 +1,154 @@
+/* Full-auto mode gate (feat: 全自动模式 s-autofull, default OFF; 复用现有链式驱动 + Stop + 人类复位).
+
+Locks the landing so a future edit cannot silently regress it:
+  - DEFAULTS pins autoFullMode:false (default OFF).
+  - MEM_FIELD_SPECS registers fullModeMaxTurns (def 500) + fullModeMaxMinutes (def 1440) as the single
+    source of truth (bindNumGuard / loadDrawer / collect all read this table -- proven by their presence).
+  - autoFullDrive (extracted REAL body):
+      * OFF (default) -> NEVER self-ignites (no vacuum re-ignition)  [switch load-bearing]
+      * ON + a live decision card -> does not ignite (decision card pauses)
+      * ON + the suggestion chain still has an eligible step -> does NOT ignite (no double-send vs maybeAutoDrive)
+      * ON + vacuum (no eligible step) -> ignites exactly once via autoFullIgnite + bumps counters
+      * ON but autoDriveDepth >= AUTO_DRIVE_MAX (underlying breaker) -> does not ignite
+      * turns fuse: at fullTurnChain >= turnsCap -> NOT ignite, resets, toasts stoppedTurns  [load-bearing]
+      * minutes fuse: at >= minCap minutes -> NOT ignite, resets, toasts stoppedMinutes  [load-bearing]
+
+Method: EXTRACT the REAL autoFullDrive body (anti-drift: run the shipped source), inject stub globals,
+and drive DIFFERENTIAL scenarios proving each guard is load-bearing. Counters/Date.now are exposed via a
+window hook so we can seed the fuses.
+
+Run standalone: node tests/test_fullauto_mode_jsdom.mjs
+*/
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const WEB = path.resolve(HERE, "..", "serve", "web");
+const FAILURES = [];
+const check = (label, cond, extra) => {
+  console.log("  " + (cond ? "OK   " : "FAIL ") + label + (extra ? "  " + extra : ""));
+  if (!cond) FAILURES.push(label);
+};
+
+const appSrc = fs.readFileSync(path.join(WEB, "app.js"), "utf8").replace(/\r\n/g, "\n");
+
+function extractFn(sig) {
+  const s = appSrc.indexOf(sig);
+  if (s < 0) return null;
+  const b = appSrc.indexOf("{", s);
+  let depth = 0, started = false;
+  for (let j = b; j < appSrc.length; j++) {
+    const c = appSrc[j];
+    if (c === "{") { depth++; started = true; }
+    else if (c === "}") { depth--; if (started && depth === 0) return appSrc.slice(s, j + 1); }
+  }
+  return null;
+}
+const DRIVE = extractFn("function autoFullDrive(");
+check("autoFullDrive extractable (anti-drift anchor)", !!DRIVE && DRIVE.length > 200, DRIVE ? "len=" + DRIVE.length : "null");
+if (!DRIVE) { console.log("\nHALTED: autoFullDrive body not found"); process.exit(1); }
+
+// ---- source-level anti-drift locks ----
+check("DEFAULTS declares autoFullMode:false (default OFF)", /autoFullMode:\s*false/.test(appSrc));
+const turnsRow = appSrc.match(/fullModeMaxTurns:\s*\{[^}]*def:\s*(\d+)[^}]*\}/);
+const minRow = appSrc.match(/fullModeMaxMinutes:\s*\{[^}]*def:\s*(\d+)[^}]*\}/);
+check("MEM_FIELD_SPECS registers fullModeMaxTurns def 500", !!turnsRow && turnsRow[1] === "500", turnsRow ? "def=" + turnsRow[1] : "none");
+check("MEM_FIELD_SPECS registers fullModeMaxMinutes def 1440", !!minRow && minRow[1] === "1440", minRow ? "def=" + minRow[1] : "none");
+// the finalize site wires autoFullDrive right after maybeAutoDrive on the no-compact branch
+check("finalize wires autoFullDrive after the suggestion/resume drive",
+  /if \(!maybeAutoResume\(m, _xowner\)\) maybeAutoDrive\(m, _xowner\); autoFullDrive\(m, _xowner\);/.test(appSrc));
+// autoFullReset is invoked on BOTH the human-turn reset and StopAutoDrive (so the user can force-stop)
+check("human-turn reset clears the full-auto counters (autoFullReset)", /autoResumeChain = 0; emptyRoundChain = 0; autoFullReset\(\);/.test(appSrc));
+check("stopAutoDrive clears the full-auto counters (autoFullReset)", /function stopAutoDrive\(\) \{\r?\n\s*autoFullReset\(\)/.test(appSrc));
+
+// ---- behaviour harness: run the REAL autoFullDrive with injected stubs ----
+// window carries the mutable counters + a fake clock we can seed; setTimeout is synchronous.
+function makeHarness() {
+  const src = `
+"use strict";
+const FULL_TURNS_CAP=9999, FULL_MIN_CAP=99999;
+let busy=false, autoDriveAbort=false, autoDriveDepth=0, AUTO_DRIVE_MAX=5;
+let fullTurnChain, fullChainStartTs, NOW;
+let settings={}; function __SS(){return settings;}
+let ignited=0, toasts=[]; let igniteText=null;
+function t(k){ if(k==="autofull.stoppedTurns") return "stoppedTurns:"+fullTurnChain; if(k==="autofull.stoppedMinutes") return "stoppedMinutes"; return k; }
+function toast(kind,key){ toasts.push(key); }
+function activeSession(){ return null; }
+function autoFullIgnite(){ ignited++; }
+${DRIVE}
+return {
+  run:function(s,m,opts){ opts=opts||{};
+    busy=false; autoDriveAbort=false; autoDriveDepth=opts.depth||0;
+    fullTurnChain=opts.chain||0; fullChainStartTs=opts.ts||0; NOW=opts.now||1000000;
+    settings=s; ignited=0; toasts=[];
+    Date.now=function(){ return NOW; };
+    autoFullDrive(m);
+    return {ignited, fullTurnChain, fullChainStartTs, toasts};
+  }
+};`;
+  return new Function("Date", src)({ now: () => 0 });
+}
+
+console.log("\n=== switch gates: OFF never ignites; ON ignites only in true vacuum ===");
+{
+  const h = makeHarness();
+  const vacuum = { steps: [], proposals: [] };   // no steps at all -> chain extinguished
+  const off = h.run({ autoFullMode: false, autosteps: true }, vacuum);
+  check("OFF (default): vacuum does NOT self-ignite [switch load-bearing]", off.ignited === 0, "ign=" + off.ignited);
+
+  const onVac = h.run({ autoFullMode: true, autosteps: true, fullModeMaxTurns: 500, fullModeMaxMinutes: 1440 }, vacuum);
+  check("ON + vacuum: ignites exactly once + counter bumped", onVac.ignited === 1 && onVac.fullTurnChain === 1, "ign=" + onVac.ignited + " chain=" + onVac.fullTurnChain);
+
+  // suggestion chain still has an eligible recommended step -> maybeAutoDrive owns the turn, no double-send.
+  const withRec = { steps: [{ recommended: true }], proposals: [] };
+  const onRec = h.run({ autoFullMode: true, autosteps: true, autostepsRec: true, fullModeMaxTurns: 500, fullModeMaxMinutes: 1440 }, withRec);
+  check("ON + an eligible recommended step -> NOT ignited (no double-send vs the suggestion chain)", onRec.ignited === 0, "ign=" + onRec.ignited);
+
+  // a live decision card pauses (handled by the autoResumeProposal path, not here).
+  const card = { steps: [], proposals: [{ dismissed: false }] };
+  const onCard = h.run({ autoFullMode: true, autosteps: true, fullModeMaxTurns: 500, fullModeMaxMinutes: 1440 }, card);
+  check("ON + live decision card -> NOT ignited (card pauses)", onCard.ignited === 0, "ign=" + onCard.ignited);
+
+  // underlying chain breaker reached -> hand back to the human.
+  const onCap = h.run({ autoFullMode: true, autosteps: true, fullModeMaxTurns: 500, fullModeMaxMinutes: 1440 }, vacuum, { depth: 5 });
+  check("ON but autoDriveDepth >= AUTO_DRIVE_MAX -> NOT ignited [underlying breaker respected]", onCap.ignited === 0, "ign=" + onCap.ignited);
+}
+
+console.log("\n=== turns fuse: at cap -> stops + resets + toasts (load-bearing vs under-cap ignite) ===");
+{
+  const h = makeHarness();
+  const vacuum = { steps: [], proposals: [] };
+  const S = { autoFullMode: true, autosteps: true, fullModeMaxTurns: 3, fullModeMaxMinutes: 1440 };
+  // seed chain already at the cap
+  const atCap = h.run(S, vacuum, { chain: 3, ts: 1000000, now: 1000000 });
+  check("turns at cap -> NOT ignited, counters reset, stoppedTurns toast",
+    atCap.ignited === 0 && atCap.fullTurnChain === 0 && atCap.fullChainStartTs === 0 && atCap.toasts.some(x => x.indexOf("stoppedTurns") === 0),
+    "ign=" + atCap.ignited + " chain=" + atCap.fullTurnChain + " toasts=" + JSON.stringify(atCap.toasts));
+
+  // one under the cap -> DOES ignite (cap is load-bearing vs the fuse above)
+  const under = h.run(S, vacuum, { chain: 2, ts: 1000000, now: 1000000 });
+  check("turns one under cap -> DOES ignite [turns fuse load-bearing]", under.ignited === 1, "ign=" + under.ignited);
+}
+
+console.log("\n=== minutes fuse: past cap -> stops + resets + toasts (load-bearing vs fresh chain) ===");
+{
+  const h = makeHarness();
+  const vacuum = { steps: [], proposals: [] };
+  const S = { autoFullMode: true, autosteps: true, fullModeMaxTurns: 500, fullModeMaxMinutes: 10 };
+  // chain started 11 minutes ago -> minutes fuse trips (turns well under cap)
+  const ts = 100000; const now = 100000 + 11 * 60000;   // non-zero ts so the chain is NOT treated as fresh
+  const minCap = h.run(S, vacuum, { chain: 1, ts, now });
+  check("minutes past cap -> NOT ignited, reset, stoppedMinutes toast",
+    minCap.ignited === 0 && minCap.toasts.some(x => x === "stoppedMinutes"),
+    "ign=" + minCap.ignited + " toasts=" + JSON.stringify(minCap.toasts));
+
+  // fresh chain (ts=0 so it re-anchors now) -> ignites (minutes fuse load-bearing vs fresh)
+  const fresh = h.run(S, vacuum, { chain: 0, ts: 0, now });
+  check("minutes under cap (fresh chain anchors now) -> DOES ignite [minutes fuse load-bearing]", fresh.ignited === 1, "ign=" + fresh.ignited);
+}
+
+console.log("");
+if (FAILURES.length) { console.log(`FAILED (${FAILURES.length}): ` + FAILURES.join(" | ")); process.exit(1); }
+console.log("FULLAUTO-MODE: ALL GREEN");
+process.exit(0);

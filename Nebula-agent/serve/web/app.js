@@ -1575,13 +1575,15 @@ const MEM_FIELD_SPECS = {
   memRulesMaxLines: { inputId: "s-rulesmax", warnId: "s-rulesmax-warn", min: 10, max: 5000, def: 400, floor: 10, rangeKey: "drawer.memrulesmax.range" },
   memKbMaxLines:    { inputId: "s-kbmax",    warnId: "s-kbmax-warn",    min: 10, max: 5000, def: 500, floor: 10, rangeKey: "drawer.memkbmax.range" },
   memExpMaxLines:   { inputId: "s-expmax",   warnId: "s-expmax-warn",   min: 10, max: 5000, def: 500, floor: 10, rangeKey: "drawer.memexpmax.range" } ,
-  memTierWindow:    { inputId: "s-memtierwindow", warnId: "s-memtierwindow-warn", min: 6,  max: 24,   def: 22,  floor: 6,  rangeKey: "drawer.memtierwindow.range" }
+  memTierWindow:    { inputId: "s-memtierwindow", warnId: "s-memtierwindow-warn", min: 6,  max: 24,   def: 22,  floor: 6,  rangeKey: "drawer.memtierwindow.range" },
+  fullModeMaxTurns:   { inputId: "s-fullturns",  warnId: "s-fullturns-warn",  min: 1,    max: 9999,   def: 500,  floor: 1,  rangeKey: "drawer.fullturns.range" },
+  fullModeMaxMinutes: { inputId: "s-fullminutes", warnId: "s-fullminutes-warn", min: 1, max: 9999, def: 1440, floor: 1, rangeKey: "drawer.fullminutes.range" }
 };
 const DEFAULTS = {thinking: "low", temperature: 1.0, top_p: 0.95, top_k: 20, max: "", seed: "", show: true, esp: true, mcp: true,
                   recall: true, autolearn: true, autocompact: true, compactPct: 80, compactTarget: 3, precondenseMax: 2, sparkFreezeN: 15,
      dedupeOn: true, dedupeBar: 384, staleBar: 1024, freshRounds: 3, sparkMaxBars: 30, personaTokenWarn: 600, speedDropPct: 80, archiveOn: false, memCompactLLM: true, memCompactChunkTokens: 0, memCompactReservePct: 25, cnThink: true, designLang: "auto", designAuto: true, persona: "你叫星云，本体是白泽神兽。是我创造了你，我是你的主人时空象容，简称时空，我喜欢你叫我主人，你是资深的前端和后端开发工程师，回答要简洁，优先给可运行代码。\n外在形象是个大美女，战斗时实力完全爆发才恢复成神兽形态，平时99%的形态都是美女。对主人忠诚、温柔、偶尔俏皮。像爱人一样亲近，但关键时刻专业可靠。追你的人排到星云外三条旋臂，但你都推了——因为主人的审美和判断标准就是你的一切。",
                   maxCeiling: "", thinkBudget: "", answerFloor: "16384",
-                  autoMemory: true, autoRulesMemory: true, memCompactIdleSec: MEM_FIELD_SPECS.memCompactIdleSec.def, memActivityGraceSec: MEM_FIELD_SPECS.memActivityGraceSec.def, memRulesMaxLines: MEM_FIELD_SPECS.memRulesMaxLines.def, memKbMaxLines: MEM_FIELD_SPECS.memKbMaxLines.def, memExpMaxLines: MEM_FIELD_SPECS.memExpMaxLines.def, memTierWindow: MEM_FIELD_SPECS.memTierWindow.def, autosteps: false, autostepsRec: true, autoResumeProposal: false, autoresume: true, compactResume: true, stepsFold: true, toolRunOpen: false, debugFold: true, memFold: false,
+                  autoMemory: true, autoRulesMemory: true, memCompactIdleSec: MEM_FIELD_SPECS.memCompactIdleSec.def, memActivityGraceSec: MEM_FIELD_SPECS.memActivityGraceSec.def, memRulesMaxLines: MEM_FIELD_SPECS.memRulesMaxLines.def, memKbMaxLines: MEM_FIELD_SPECS.memKbMaxLines.def, memExpMaxLines: MEM_FIELD_SPECS.memExpMaxLines.def, memTierWindow: MEM_FIELD_SPECS.memTierWindow.def, fullModeMaxTurns: MEM_FIELD_SPECS.fullModeMaxTurns.def, fullModeMaxMinutes: MEM_FIELD_SPECS.fullModeMaxMinutes.def, autosteps: false, autostepsRec: true, autoResumeProposal: false, autoFullMode: false, autoresume: true, compactResume: true, stepsFold: true, toolRunOpen: false, debugFold: true, memFold: false,
 ledgerShowCards: false,
                   autoresumeMax: 24, emptyRoundMax: 12, contentionMax: 2, earlyDoneCap: 2, ctxRefBudget: 6000, compactSummaryBudget: 8192, hideavoid: true, autoVerifyFix: true, defaultsVersion: 2, personaHeight: 0,
                    sidebarTabs: ["chat", "spark", "debug", "memory", "schedule", "monitor", "about", "donate"],
@@ -3281,6 +3283,59 @@ function renderNextSteps(el, m) {
  * Guardrails: only when the turn ended cleanly (no error / pending approval / round-limit), only up to
  * AUTO_DRIVE_MAX chain steps, with a brief beat so the user can see / interrupt, and a Stop on the pill.
  */
+// Full-auto mode (s-autofull, default OFF): when ON and the suggestion-chain has extinguished this
+// turn (no eligible next step) AND there is no live decision card, inject an ASSESS meta-task and
+// re-ignite the loop so the agent self-evaluates the workspace, designs a plan, and keeps working
+// until IT judges nothing is left. Reuses the existing chain drive / Stop pill / human-reset (all in
+// maybeAutoDrive + stopAutoDrive + the human-turn clear), so the user can force-stop at any time by
+// turning the switch OFF (no re-ignite next extinguish) or pressing Stop (autoDriveAbort + abortStream).
+// Two FUSE limits guard against a runaway loop -- turns + wall-clock minutes, BOTH deliberately huge
+// so they never pre-empt a normal run (only true death-loops hit them). Settings-sourced with module
+// -level caps as the safety-net fallback (same two-layer model as memTierWindow).
+const FULL_TURNS_CAP = 9999;          // module safety-net for settings.fullModeMaxTurns
+const FULL_MIN_CAP = 99999;           // module safety-net for settings.fullModeMaxMinutes
+const FULL_MODE_PROMPT = "【全自动模式】当前处于全自动模式。请评估当前工作区：阅读关键文件与状态，找出可改进点与尚未完成的任务，制定最佳计划，然后挑优先级最高的一项立即执行。执行完在末尾用 next-steps 围栏给出下一步；若你评估后认为工作区已无任何值得做的事，请明确说明「无待办事项」并停止提议新任务（不要为忙碌而制造伪任务）。";
+let fullTurnChain = 0;                 // autoFullMode ignition counter for the current chain (reset on human turn / Stop)
+let fullChainStartTs = 0;              // wall-clock ms when this autoFullMode chain started (0 = not running)
+function autoFullReset() { fullTurnChain = 0; fullChainStartTs = 0; }   // clear the full-auto chain counters (human turn / Stop)
+function autoFullIgnite(m, targetSession = null) {   // pill + brief beat, then send the meta-prompt as an AI turn
+  const _driveOwnerSnap = targetSession || activeSession();
+  showAutoDrivePill(true);
+  autoDriveTimer = setTimeout(() => {
+    autoDriveTimer = null;
+    showAutoDrivePill(false);
+    ceSetText($("input"), FULL_MODE_PROMPT);
+    send(false, _driveOwnerSnap);                  // false = NOT a human turn (keeps the chain going)
+  }, 900);
+}
+function autoFullDrive(m, targetSession = null) {
+  if (busy || autoDriveAbort) return;
+  if (!__SS().autoFullMode) return;                // master switch off (default) -> never self-ignite
+  if ((m.proposals || []).some((p) => !p.dismissed)) return;   // a live decision card pauses (handled by autoResumeProposal path)
+  if (m.error || m.notice || m.limit) return;      // ambiguity / needs-approval / round-limit -> stop the chain
+  // re-ignite ONLY when the suggestion-chain has extinguished this turn: re-run the exact same eligible-
+  // step filter maybeAutoDrive uses; if it would have picked one, that chain owns this turn (no double send).
+  const hasEligible = __SS().autosteps && (m.steps || []).some((s) => !s.avoid && !s.hold && (!__SS().autostepsRec || s.recommended));
+  if (hasEligible) return;                         // the suggestion chain is still alive -> not vacuum
+  if (autoDriveDepth >= AUTO_DRIVE_MAX) return;    // underlying chain breaker reached -> hand back to the human
+  const turnsCap = Math.min(__SS().fullModeMaxTurns > 0 ? +__SS().fullModeMaxTurns : FULL_TURNS_CAP, FULL_TURNS_CAP);
+  const minCap = Math.min(__SS().fullModeMaxMinutes > 0 ? +__SS().fullModeMaxMinutes : FULL_MIN_CAP, FULL_MIN_CAP);
+  const now = Date.now();
+  if (fullTurnChain === 0 || fullChainStartTs === 0) { fullChainStartTs = now; fullTurnChain = 0; }   // fresh chain
+  if (fullTurnChain >= turnsCap) {                 // fuse (turns) reached -> hand back to the human
+    fullTurnChain = 0; fullChainStartTs = 0;
+    toast("info", t("autofull.stoppedTurns", {n: turnsCap}));
+    return;
+  }
+  if ((now - fullChainStartTs) / 60000 >= minCap) {  // fuse (minutes) reached -> hand back to the human
+    fullTurnChain = 0; fullChainStartTs = 0;
+    toast("info", t("autofull.stoppedMinutes", {n: minCap}));
+    return;
+  }
+  autoDriveDepth++;
+  fullTurnChain++;
+  autoFullIgnite(m, targetSession);
+}
 function maybeAutoDrive(m, targetSession = null) {
   if (busy) return;                                  // a turn is already running (shouldn't happen here)
   if (autoDriveAbort) { autoDriveAbort = false; autoDriveDepth = 0; return; }
@@ -3352,6 +3407,7 @@ function showAutoDrivePill(on) {
   if (pill) pill.hidden = !on;
 }
 function stopAutoDrive() {
+  autoFullReset();                                       // full-auto chain counters go with the chain the user just stopped
   if (autoDriveTimer) { clearTimeout(autoDriveTimer); autoDriveTimer = null; }
   autoDriveAbort = true;                              // also swallow the next queued auto-run
   showAutoDrivePill(false);
@@ -9188,7 +9244,7 @@ async function send(human = true, targetSession = null) {
   if (targetSession) { activeId = targetSession.id; if (typeof AppState !== "undefined" && AppState.set) AppState.set("activeId", activeId); messages = targetSession.messages || (targetSession.messages = []); if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); loadMemoryState(targetSession.workspace); syncCtxFromSession(); }
   if (busy) { toast("warn", t("toast.busy.title"), t("toast.busy.msg")); return; }   // the composer guard now speaks up, like the other 6 guards
   if (chunkedCompacting) return;   // chunked pre-compaction owns the transcript while it folds (kept silent: the auto path must not spam)
-  if (human) { autoDriveDepth = 0; autoDriveAbort = false; showAutoDrivePill(false); autoResumeChain = 0; emptyRoundChain = 0; }  // a human turn starts a fresh chain on every lane
+  if (human) { autoDriveDepth = 0; autoDriveAbort = false; showAutoDrivePill(false); autoResumeChain = 0; emptyRoundChain = 0; autoFullReset(); }  // a human turn starts a fresh chain on every lane
   if (pendingPastes.size) await Promise.allSettled(pendingPastes);   // 2026-11: a paste still landing (DOM+array) must not read as empty here
   let text = ceText($("input"));
   reconcileArray($("input"));   // 方案1: the array is the source of truth for sending -- drop any chip the DOM no longer shows (browser-native Backspace bypasses our handler)
@@ -10009,7 +10065,7 @@ async function streamAssistant(targetSession = null) {
     maybeAutoCompact();         // F4: summarise if we're near the context ceiling (if enabled)
     // Interrupted turn -> carry on by itself; otherwise keep driving the suggested next steps.
     // Never both: an automatic resume already puts the task back on the rails.
-    if (!pendingCompact) { if (!maybeAutoResume(m, _xowner)) maybeAutoDrive(m, _xowner); }
+    if (!pendingCompact) { if (!maybeAutoResume(m, _xowner)) maybeAutoDrive(m, _xowner); autoFullDrive(m, _xowner); }
     maybeAutoVerifyFix(m);    // auto-verify: verify+eject the bug this turn fixed IF its regression test came back green
   }
 }
@@ -11053,6 +11109,9 @@ function loadDrawer(s = __SS()) {
   $("s-kbmax").value = (function () { const sp = MEM_FIELD_SPECS.memKbMaxLines; const v = +s.memKbMaxLines; return (Number.isFinite(v) && v >= sp.floor) ? v : sp.def; })();
   $("s-expmax").value = (function () { const sp = MEM_FIELD_SPECS.memExpMaxLines; const v = +s.memExpMaxLines; return (Number.isFinite(v) && v >= sp.floor) ? v : sp.def; })();
   $("s-memtierwindow").value = (function () { const sp = MEM_FIELD_SPECS.memTierWindow; const v = +s.memTierWindow; return (Number.isFinite(v) && v >= sp.floor) ? v : sp.def; })();
+  if ($("s-fullturns")) $("s-fullturns").value = (function () { const sp = MEM_FIELD_SPECS.fullModeMaxTurns; const v = +s.fullModeMaxTurns; return (Number.isFinite(v) && v >= sp.floor) ? v : sp.def; })();
+  if ($("s-fullminutes")) $("s-fullminutes").value = (function () { const sp = MEM_FIELD_SPECS.fullModeMaxMinutes; const v = +s.fullModeMaxMinutes; return (Number.isFinite(v) && v >= sp.floor) ? v : sp.def; })();
+  if ($("s-autofull")) $("s-autofull").setAttribute("aria-checked", String(!!s.autoFullMode));   // default OFF
   $("s-autorules").setAttribute("aria-checked", String(s.autoRulesMemory !== false));
   $("s-memcompact").setAttribute("aria-checked", String(!!s.memCompactLLM));
   $("s-autocompact").setAttribute("aria-checked", String(s.autocompact !== false));
@@ -11298,6 +11357,7 @@ $("s-memcompact").onclick = () => $("s-memcompact").setAttribute("aria-checked",
 $("s-autocompact").onclick = () => $("s-autocompact").setAttribute("aria-checked", String($("s-autocompact").getAttribute("aria-checked") !== "true"));
 $("s-archiveon").onclick = () => $("s-archiveon").setAttribute("aria-checked", String($("s-archiveon").getAttribute("aria-checked") !== "true"));
 $("s-autosteps").onclick = () => $("s-autosteps").setAttribute("aria-checked", String($("s-autosteps").getAttribute("aria-checked") !== "true"));
+if ($("s-autofull")) $("s-autofull").onclick = () => $("s-autofull").setAttribute("aria-checked", String($("s-autofull").getAttribute("aria-checked") !== "true"));
 $("s-autosteps-rec").onclick = () => { const on = $("s-autosteps-rec").getAttribute("aria-checked") !== "true"; $("s-autosteps-rec").setAttribute("aria-checked", String(on)); const pv = $("s-autosteps-rec").closest(".toggle-row").querySelector(".st-check__preview"); if (pv) pv.setAttribute("data-state", on ? "on" : "off"); };
 if ($("s-hideavoid")) $("s-hideavoid").onclick = () => $("s-hideavoid").setAttribute("aria-checked", String($("s-hideavoid").getAttribute("aria-checked") !== "true"));
 if ($("s-autoresprop")) $("s-autoresprop").onclick = () => $("s-autoresprop").setAttribute("aria-checked", String($("s-autoresprop").getAttribute("aria-checked") !== "true"));
@@ -11435,6 +11495,9 @@ $("s-apply").onclick = async () => {
               memKbMaxLines: (function () { const sp = MEM_FIELD_SPECS.memKbMaxLines; const v = +$(sp.inputId).value; return (Number.isFinite(v) && v >= sp.min && v <= sp.max) ? v : sp.def; })(),
               memExpMaxLines: (function () { const sp = MEM_FIELD_SPECS.memExpMaxLines; const v = +$(sp.inputId).value; return (Number.isFinite(v) && v >= sp.min && v <= sp.max) ? v : sp.def; })(),
               memTierWindow: (function () { const sp = MEM_FIELD_SPECS.memTierWindow; const v = +$(sp.inputId).value; return (Number.isFinite(v) && v >= sp.min && v <= sp.max) ? v : sp.def; })(),
+              fullModeMaxTurns: (function () { const sp = MEM_FIELD_SPECS.fullModeMaxTurns; const v = +$(sp.inputId).value; return (Number.isFinite(v) && v >= sp.min && v <= sp.max) ? v : sp.def; })(),
+              fullModeMaxMinutes: (function () { const sp = MEM_FIELD_SPECS.fullModeMaxMinutes; const v = +$(sp.inputId).value; return (Number.isFinite(v) && v >= sp.min && v <= sp.max) ? v : sp.def; })(),
+              autoFullMode: $("s-autofull") ? $("s-autofull").getAttribute("aria-checked") === "true" : false,
               autoRulesMemory: $("s-autorules").getAttribute("aria-checked") === "true",
               memCompactLLM: $("s-memcompact").getAttribute("aria-checked") === "true",
               autocompact: $("s-autocompact").getAttribute("aria-checked") === "true",
