@@ -330,6 +330,24 @@ process-restart paths; mixing them up wastes the edit or leads to a false "it di
 One-line rule: prefer volatile business logic as a servers/ MCP tool (reload = hot, never touches
 the gateway); only accept an 8099 restart for core code that must run in the gateway process.
 
+### Rollback-point adjudication: the tag points at the feature commit, the bundle pins the ledger-including HEAD
+
+Cutting a baseline rollback tag is normally paired with registering that tag into the ledger
+(both `docs/baseline-tag-archive.md` books), and that registration is itself a new docs commit that
+moves HEAD forward to a **descendant** of the tag target. In that situation:
+
+- **Keep the tag pointing at the feature-completion commit** (the ledger's `-i` pointer records that
+  same deref); **do not move the tag onto the newest commit just to "point the tag at the latest
+  HEAD"**. The ledger deref check (`test_ledger_tag_parity`) locks "the ledger pointer == the tag's
+  actual target"; moving the tag would desync the two and turn the gate red.
+- **Make the bundle pin the final authoritative HEAD that includes the ledger-registration commit**
+  (that docs commit). It is a descendant of the tag target, and `--all` carries the tag pointer too;
+  `git checkout <tag>` still yields a clean, usable code tree — only the `-i` ledger line is absent
+  *at that tag* (the registration lives in the child commit), which is expected and does not mean the
+  rollback point is broken.
+- One-liner: **keeping the tag deref consistent with the ledger takes priority over "landing the tag
+  on the final HEAD"; the final authoritative HEAD is covered by the bundle.**
+
 
 ## Migrating to a new machine
 

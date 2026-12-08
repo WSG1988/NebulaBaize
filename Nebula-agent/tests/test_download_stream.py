@@ -9,7 +9,10 @@ bearing contracts:
   D3  a 206 reply carries the right total via Content-Range;
   D4  the optional stats out-param records channel/resume counts for the operator
       summary (direct-clean -> resumes=0; a dropped-conn resume -> resumes>=1),
-      and _call_download still assembles that "channel=..,resumes=.." line.
+      and _call_download still assembles that "channel=..,resumes=.." line;
+  D5  a dead DIRECT opener makes the loop really advance to the proxy channel, which
+      then recovers every byte over the real server -> stats channel=proxy, switched=1
+      (the proxy/switched branch exercised end-to-end, not a canned chunk).
 Pure stdlib; prints ASCII only.
 """
 import os, sys, io, threading, socket, importlib.util
@@ -179,10 +182,68 @@ if 'def _fetch_bytes(url, stats=None):' not in _src:
 else:
     print('D4d OK _fetch_bytes(url, stats=None) back-compat signature intact')
 
+# D5: real proxy-switch. A dead direct opener makes _fetch_bytes advance from
+# ci=0 to the proxy channel (ci=1); the proxy opener is the DEFAULT urllib opener
+# pointed at the SAME live server, so it recovers every byte end-to-end over a real
+# socket (not a canned chunk). This is the branch the live run (direct,resumes=0)
+# and the pure-mock proxy_retry gate never both cover on a real server.
+class _DeadOpener:
+    def open(self, req, timeout=None):
+        raise urllib.error.URLError('simulated direct-channel dead')
+_orig_build5 = ws._build_opener
+_orig_parts5 = ws._proxy_parts
+def _build5(proxy_url):
+    # direct channel (proxy_url falsy) -> DEAD (open() raises -> loop advances
+    # to proxy); proxy channel (proxy_url truthy) -> the REAL urllib opener, so
+    # it recovers every byte end-to-end over the live server.
+    return ws.urllib.request.build_opener() if proxy_url else _DeadOpener()
+# channels must be [None, <proxy-truthy>]; point the proxy label at a live path so
+# the real opener fetches the same server. _proxy_parts returns truthy only to seed
+# channel 1; the actual fetch uses the real opener above, so it hits the live server.
+ws._build_opener = _build5
+ws._proxy_parts = lambda: 'http://127.0.0.1:1/denominator'   # truthy label
+s5 = {}
+try:
+    d5 = ws._fetch_bytes(base + '/full', stats=s5)
+finally:
+    ws._build_opener = _orig_build5
+    ws._proxy_parts = _orig_parts5
+if d5 != PAYLOAD:
+    fails.append('D5 proxy channel did not recover every byte len=%d want=%d'
+                 % (len(d5), len(PAYLOAD)))
+elif s5.get('channel') != 'proxy' or s5.get('switched') != 1:
+    fails.append('D5 stats=%r want channel=proxy switched=1 (switch NOT recorded)'
+                 % (s5,))
+else:
+    print('D5 OK dead-direct -> real proxy switch: channel=proxy switched=1 '
+          'resumes=%d (%d bytes recovered live)' % (s5.get('resumes'), len(d5)))
+
+# D5-decoy: make BOTH channels dead -> the loop must raise (proves the proxy leg
+# above is load-bearing: with a live proxy it succeeds, with a dead one it cannot).
+_orig_build5b = ws._build_opener
+_orig_parts5b = ws._proxy_parts
+def _build5b(proxy_url):
+    return _DeadOpener()                     # BOTH direct and proxy dead
+ws._build_opener = _build5b
+ws._proxy_parts = lambda: 'http://127.0.0.1:1/denominator'
+raised5 = False
+try:
+    try:
+        ws._fetch_bytes(base + '/full', stats={})
+    except Exception:
+        raised5 = True
+finally:
+    ws._build_opener = _orig_build5b
+    ws._proxy_parts = _orig_parts5b
+if not raised5:
+    fails.append('D5-decoy both-dead did NOT raise (proxy leg not load-bearing)')
+else:
+    print('D5-decoy OK both-channels-dead raises (proxy leg load-bearing)')
+
 srv.shutdown()
 if fails:
     print('DL-GATE FAILURES:')
     for f in fails:
         print('  ' + f)
     sys.exit(1)
-print('DL-GATE: ALL GREEN (D1-D3, resume load-bearing)')
+print('DL-GATE: ALL GREEN (D1-D5, resume+switch load-bearing)')

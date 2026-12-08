@@ -282,6 +282,14 @@ post-green 钩子：它 `git checkout` 最新 tag、复跑核心套件，全绿�
 
 一句话查表：易变业务逻辑优先做成 servers/ 下的 MCP 工具（reload 即热生效、不碰网关）；不得不进网关进程的核心才接受重启 8099。
 
+### 回滚点研判：tag 指向 feature 完成点、bundle 固化含账本的 HEAD
+
+打 baseline 回滚 tag 通常要配套把该 tag 补登进账本（`docs/baseline-tag-archive.md` 中英两本），而补登本身是一个新的 docs commit，会让 HEAD 前进到 tag 目标的**子孙**。此时：
+
+- **tag 保持指向 feature 完成的那个 commit**（账本速览里 `-i` 的 pointer 也如实记录这个 deref），  **不要为"让 tag 指向最新 HEAD"而把 tag 挪到新 commit**。账本的 deref 核对  （`test_ledger_tag_parity`）锁的是"速览记录 == tag 实际指向"，挪 tag 会让二者失配变红。
+- **bundle 要固化含账本登记 commit 的最终权威 HEAD**（即账本那个 docs commit）。它是 tag 目标的  子孙，`--all` 一并带上 tag pointer；`git checkout <tag>` 仍得到干净可用的代码树，只是该 tag 处  账本尚未出现 `-i` 那行（登记在子 commit）——这是预期的，不代表回滚点损坏。
+- 一句话：**tag 的 deref 与账本一致性优先于"让 tag 落在最终 HEAD"**；最终权威 HEAD 由 bundle 兜底。
+
 
 ## 迁移到新机器
 
