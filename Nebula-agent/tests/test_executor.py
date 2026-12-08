@@ -100,7 +100,7 @@ def test_server_timeout():
             assert "server timeout" in str(e).lower(), str(e)
 
         # Just under the limit: proceeds to the real request path (patched, no live proc).
-        def fake_req(method, params, on_progress=None, cancel=None):
+        def fake_req(method, params, on_progress=None, cancel=None, timeout=None):
             return {"content": [{"type": "text", "text": "ok"}]}
         just_under = ex.StdioServer("fake", "python", [])
         just_under._cum_s = 0.999
