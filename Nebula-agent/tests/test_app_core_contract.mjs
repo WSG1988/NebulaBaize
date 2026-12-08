@@ -761,7 +761,7 @@ ok(lexRefsBackTK.length > 0,
 
 // ---- L21 AppState collect sessions progressive-registration pilot (2026-12-08 step-7 / 7th core let; an ARRAY, mirrors L16 messages) --
 // sessions is an ARRAY. Like messages, in-place push/splice/unshift keep the SAME array reference, so the seam (holding
-// that same reference) sees them automatically -> NO set-sync needed. Only the 5 WHOLE-ARRAY reassignments (sessions =
+// that same reference) sees them automatically -> NO set-sync needed. Only the 6 WHOLE-ARRAY reassignments (sessions =
 // store.get(...) / = sessions.filter(...) x3 / = backup in the batch-delete undo callback) drop the reference, so each
 // must set-sync. The pilot keeps `let sessions` intact (harnesses + all read/mutate sites untouched, byte-identical).
 // The ARRAY-specific load-bearing lock is L21d: mutate sites MUST NOT be set-synced (that would prove this was done as
@@ -770,8 +770,8 @@ const REG_SESS = /AppState\.register\(\s*["']sessions["']\s*,\s*sessions\s*\)/;
 const SET_SESS = /AppState\.set\(\s*["']sessions["']\s*,\s*sessions\s*\)/;
 ok(REG_SESS.test(appjs), "L21a app.js registers sessions into the seam (array truth-source handle registered)");
 const sessSetHits = appjs.split("\n").filter(l => SET_SESS.test(l));
-ok(sessSetHits.length === 5,
-   "L21b app.js set-syncs the seam at ALL 5 whole-array reassignment points of sessions; got " + sessSetHits.length);
+ok(sessSetHits.length === 6,
+   "L21b app.js set-syncs the seam at ALL 6 whole-array reassignment points of sessions; got " + sessSetHits.length);
 ok(/let sessions = store\.get\("sessions"/.test(appjs),
    "L21c the `let sessions` lexical binding is KEPT (progressive registration, not a read/mutate-site rewrite)");
 // L21d ARRAY LAW: every line that mutates sessions in place (push/unshift/splice) must NOT carry a sessions set-sync
@@ -790,7 +790,7 @@ ok(REG_SESS.test(appjs) && !REG_SESS.test(appjsNoRegSess),
    "L21-DECOY drop AppState.register('sessions', sessions) trips the registration lock");
 // decoy: filter OUT the set-sync lines -> L21b count drops and trips
 const appjsNoSetSess = appjs.split("\n").filter(l => !SET_SESS.test(l)).join("\n");
-ok(SET_SESS.test(appjs) && appjsNoSetSess.split("\n").filter(l => SET_SESS.test(l)).length < 5,
+ok(SET_SESS.test(appjs) && appjsNoSetSess.split("\n").filter(l => SET_SESS.test(l)).length < 6,
    "L21-DECOY drop the sessions set-sync lines trips the all-reassignment-points lock");
 // decoy: a col-0 hoist of the sessions register trips L21e
 const appjsCol0Sess = appjs + "\nAppState.register(\"sessions\", sessions);\n";

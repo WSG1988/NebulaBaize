@@ -160,7 +160,10 @@ function _idbWarm() {
     tx.oncomplete = () => {
       try {
         const ks = keys.result || [], vs = all.result || [];
-        for (let i = 0; i < ks.length; i++) _idbCache[ks[i]] = vs[i];
+        for (let i = 0; i < ks.length; i++) {
+          _idbCache[ks[i]] = vs[i];
+          try { if (vs[i] !== undefined && JSON.stringify(vs[i]).length > IDB_THRESHOLD) _idbKeys.add(ks[i]); } catch (e) { /* ignore */ }
+        }
       } catch (e) { /* ignore */ }
       resolve();
     };
@@ -322,6 +325,7 @@ async function uiStateBoot() {
   for (const k of UI_KEYS) {
     if (!(k in doc)) continue;
     try { localStorage.setItem("strata." + k, JSON.stringify(doc[k])); _idbCache[k] = doc[k]; restored++; } catch (e) {}
+    try { if (JSON.stringify(doc[k]).length > IDB_THRESHOLD) _idbKeys.add(k); } catch (e) { /* ignore */ }
   }
   if (!restored) { _uiMigrateFromLocal(); return; }  // 后端还没有任何状态（首次运行）：尝试把浏览器现有数据全量迁进后端
   _uiReload();                                    // 把覆盖后的 localStorage 重新读回内存并渲染
@@ -12272,7 +12276,14 @@ if ($("img-promptbook")) $("img-promptbook").onclick = async (e) => {
   else if (p.sampling || p.eta) promptbookApplyParams(p);   // only the new-control fields set: apply quietly
 };
 promptbookBoot();
-_idbWarm().then(() => { try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* ignore */ } storageLimitCheck(); }).catch(() => {});   // [IndexedDB 换层] 预热同步缓存 + 申请持久化 + 超限清理
+_idbWarm().then(() => { try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* ignore */ } storageLimitCheck();
+      // [硬刷新丢历史修复 2026-12] 顶层 boot 早期同步 store.get("sessions") 时 _idbKeys 尚空、大值 sessions 会被误读成 []。
+      // 此处存储预热就绪后从 IndexedDB 权威补回：仅在本地为空而持久层有值时回填，绝不用空 [] 反向覆盖三层存储。
+      try { const _w = store.get("sessions", null);
+        if (Array.isArray(_w) && _w.length && (!Array.isArray(sessions) || !sessions.length)) {
+          sessions = _w; if (typeof AppState !== "undefined" && AppState.set) AppState.set("sessions", sessions); renderSessions();
+        } } catch (e) { /* ignore */ }
+    }).catch(() => {});   // [IndexedDB 换层] 预热同步缓存 + 申请持久化 + 超限清理
 uiStateBoot();   // [方案A 2026-11-29] 从后端 data/ui_state.json 回填 UI 状态（fire-and-forget；server wins）
 refreshCrematorBadge();   // [CREMATOR badge 方案A] boot: pull the cumulative fold savings once so the context-panel line shows immediately (5 s poll keeps it fresh)
 

@@ -203,6 +203,7 @@ SUITES = [
 
     "tests/test_steps_fold.mjs",        # 2026-10-20: 执行过程折叠（工具回合收纳中间段，结束自动折叠）
     "tests/test_store_idb.mjs",         # 2026-12-10: IndexedDB 存储迁移\uff08store 同步语义+大值回路+配额满不跳过后端上报\uff09
+    "tests/test_hardrefresh_sessions_load.py",   # 2026-12-11 hard-refresh(Ctrl+F5) sessions-loss ROOT-CAUSE: store.get big-value gate misreads sessions as [] when _idbKeys empty at boot; differential CONTROL(no register)->empty vs FIX(_idbWarm+uiStateBoot register _idbKeys by size)->real value, load-bearing
     "tests/test_clear_cache_jsdom.mjs",  #2026-12-10 æ¸é¤æ¬å°ç¼å­æé®é¨ç¦ï¼_idbDelete æ¸åº+æ¸ç¼å­ / ç¡®è®¤é¸åå / strata.* æ¸ç©º / æ½å±æ¥çº¿ï¼
     "tests/test_storage_limit.mjs",     # 2026-12-10 IndexedDB 存储上限（UI 控件+i18n+超限清理保留最新+clamp+DEFAULTS）
     "tests/test_toolarg_chips.mjs",     # 2026-12-09: 折叠态工具头部参数 chip（方案A白名单 timeout/cwd；i18n 中英翻译+语言切换重渲+DECOY 非白名单键不渲染）
