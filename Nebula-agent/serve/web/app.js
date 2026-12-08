@@ -1577,7 +1577,7 @@ const MEM_FIELD_SPECS = {
   memExpMaxLines:   { inputId: "s-expmax",   warnId: "s-expmax-warn",   min: 10, max: 5000, def: 500, floor: 10, rangeKey: "drawer.memexpmax.range" } ,
   memTierWindow:    { inputId: "s-memtierwindow", warnId: "s-memtierwindow-warn", min: 6,  max: 24,   def: 22,  floor: 6,  rangeKey: "drawer.memtierwindow.range" },
   fullModeMaxTurns:   { inputId: "s-fullturns",  warnId: "s-fullturns-warn",  min: 1,    max: 9999,   def: 500,  floor: 1,  rangeKey: "drawer.fullturns.range" },
-  fullModeMaxMinutes: { inputId: "s-fullminutes", warnId: "s-fullminutes-warn", min: 1, max: 9999, def: 1440, floor: 1, rangeKey: "drawer.fullminutes.range" }
+  fullModeMaxMinutes: { inputId: "s-fullminutes", warnId: "s-fullminutes-warn", min: 1, max: 9999, def: 2880, floor: 1, rangeKey: "drawer.fullminutes.range" }
 };
 const DEFAULTS = {thinking: "low", temperature: 1.0, top_p: 0.95, top_k: 20, max: "", seed: "", show: true, esp: true, mcp: true,
                   recall: true, autolearn: true, autocompact: true, compactPct: 80, compactTarget: 3, precondenseMax: 2, sparkFreezeN: 15,

@@ -2,7 +2,7 @@
 
 Locks the landing so a future edit cannot silently regress it:
   - DEFAULTS pins autoFullMode:false (default OFF).
-  - MEM_FIELD_SPECS registers fullModeMaxTurns (def 500) + fullModeMaxMinutes (def 1440) as the single
+  - MEM_FIELD_SPECS registers fullModeMaxTurns (def 500) + fullModeMaxMinutes (def 2880) as the single
     source of truth (bindNumGuard / loadDrawer / collect all read this table -- proven by their presence).
   - autoFullDrive (extracted REAL body):
       * OFF (default) -> NEVER self-ignites (no vacuum re-ignition)  [switch load-bearing]
@@ -54,7 +54,7 @@ check("DEFAULTS declares autoFullMode:false (default OFF)", /autoFullMode:\s*fal
 const turnsRow = appSrc.match(/fullModeMaxTurns:\s*\{[^}]*def:\s*(\d+)[^}]*\}/);
 const minRow = appSrc.match(/fullModeMaxMinutes:\s*\{[^}]*def:\s*(\d+)[^}]*\}/);
 check("MEM_FIELD_SPECS registers fullModeMaxTurns def 500", !!turnsRow && turnsRow[1] === "500", turnsRow ? "def=" + turnsRow[1] : "none");
-check("MEM_FIELD_SPECS registers fullModeMaxMinutes def 1440", !!minRow && minRow[1] === "1440", minRow ? "def=" + minRow[1] : "none");
+check("MEM_FIELD_SPECS registers fullModeMaxMinutes def 2880", !!minRow && minRow[1] === "2880", minRow ? "def=" + minRow[1] : "none");
 // the finalize site wires autoFullDrive right after maybeAutoDrive on the no-compact branch
 check("finalize wires autoFullDrive after the suggestion/resume drive",
   /if \(!maybeAutoResume\(m, _xowner\)\) maybeAutoDrive\(m, _xowner\); autoFullDrive\(m, _xowner\);/.test(appSrc));
@@ -97,21 +97,21 @@ console.log("\n=== switch gates: OFF never ignites; ON ignites only in true vacu
   const off = h.run({ autoFullMode: false, autosteps: true }, vacuum);
   check("OFF (default): vacuum does NOT self-ignite [switch load-bearing]", off.ignited === 0, "ign=" + off.ignited);
 
-  const onVac = h.run({ autoFullMode: true, autosteps: true, fullModeMaxTurns: 500, fullModeMaxMinutes: 1440 }, vacuum);
+  const onVac = h.run({ autoFullMode: true, autosteps: true, fullModeMaxTurns: 500, fullModeMaxMinutes: 2880 }, vacuum);
   check("ON + vacuum: ignites exactly once + counter bumped", onVac.ignited === 1 && onVac.fullTurnChain === 1, "ign=" + onVac.ignited + " chain=" + onVac.fullTurnChain);
 
   // suggestion chain still has an eligible recommended step -> maybeAutoDrive owns the turn, no double-send.
   const withRec = { steps: [{ recommended: true }], proposals: [] };
-  const onRec = h.run({ autoFullMode: true, autosteps: true, autostepsRec: true, fullModeMaxTurns: 500, fullModeMaxMinutes: 1440 }, withRec);
+  const onRec = h.run({ autoFullMode: true, autosteps: true, autostepsRec: true, fullModeMaxTurns: 500, fullModeMaxMinutes: 2880 }, withRec);
   check("ON + an eligible recommended step -> NOT ignited (no double-send vs the suggestion chain)", onRec.ignited === 0, "ign=" + onRec.ignited);
 
   // a live decision card pauses (handled by the autoResumeProposal path, not here).
   const card = { steps: [], proposals: [{ dismissed: false }] };
-  const onCard = h.run({ autoFullMode: true, autosteps: true, fullModeMaxTurns: 500, fullModeMaxMinutes: 1440 }, card);
+  const onCard = h.run({ autoFullMode: true, autosteps: true, fullModeMaxTurns: 500, fullModeMaxMinutes: 2880 }, card);
   check("ON + live decision card -> NOT ignited (card pauses)", onCard.ignited === 0, "ign=" + onCard.ignited);
 
   // underlying chain breaker reached -> hand back to the human.
-  const onCap = h.run({ autoFullMode: true, autosteps: true, fullModeMaxTurns: 500, fullModeMaxMinutes: 1440 }, vacuum, { depth: 5 });
+  const onCap = h.run({ autoFullMode: true, autosteps: true, fullModeMaxTurns: 500, fullModeMaxMinutes: 2880 }, vacuum, { depth: 5 });
   check("ON but autoDriveDepth >= AUTO_DRIVE_MAX -> NOT ignited [underlying breaker respected]", onCap.ignited === 0, "ign=" + onCap.ignited);
 }
 
@@ -119,7 +119,7 @@ console.log("\n=== turns fuse: at cap -> stops + resets + toasts (load-bearing v
 {
   const h = makeHarness();
   const vacuum = { steps: [], proposals: [] };
-  const S = { autoFullMode: true, autosteps: true, fullModeMaxTurns: 3, fullModeMaxMinutes: 1440 };
+  const S = { autoFullMode: true, autosteps: true, fullModeMaxTurns: 3, fullModeMaxMinutes: 2880 };
   // seed chain already at the cap
   const atCap = h.run(S, vacuum, { chain: 3, ts: 1000000, now: 1000000 });
   check("turns at cap -> NOT ignited, counters reset, stoppedTurns toast",
