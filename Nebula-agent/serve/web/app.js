@@ -3305,12 +3305,12 @@ function autoFullIgnite(m, targetSession = null) {   // pill + brief beat, then 
   autoDriveTimer = setTimeout(() => {
     autoDriveTimer = null;
     showAutoDrivePill(false);
-    ceSetText($("input"), FULL_MODE_PROMPT);
+    if (!pendingHumanSend) ceSetText($("input"), FULL_MODE_PROMPT);   // 方案A: a queued human send owns the input box -- do not clobber it
     send(false, _driveOwnerSnap);                  // false = NOT a human turn (keeps the chain going)
   }, 900);
 }
 function autoFullDrive(m, targetSession = null) {
-  if (busy || autoDriveAbort || autoFullAbort) return;   // autoFullAbort is STICKY (survives maybeAutoDrive clearing autoDriveAbort)
+  if (busy || autoDriveAbort || autoFullAbort || pendingHumanSend) return;   // 方案A: a queued human send outranks the full-auto chain; autoFullAbort is STICKY (survives maybeAutoDrive clearing autoDriveAbort)
 
   if (!__SS().autoFullMode) return;                // master switch off (default) -> never self-ignite
   if ((m.proposals || []).some((p) => !p.dismissed)) return;   // a live decision card pauses (handled by autoResumeProposal path)
@@ -3863,6 +3863,7 @@ let continueRequested = false;   // A: a Continue click on a context_overflow fo
 let resumeSnapshot = null;                                 // auto-resume: set before any compaction (auto or manual), consumed once by the hook
 let resumeBadge = null;             // auto-resume badge for the next streamed turn (meta label + hidden autoResume flag)
 let pendingResume = null;             // auto-resume undo window: {timer} while the deferred send() waits; null once fired or cancelled
+let pendingHumanSend = false;           // 方案A human-input queue (2026-12): a manual send() during a busy auto-drive turn parks here (the input box is NOT overwritten by the next full-auto ignite) and fires FIRST at the next finalize, so a manual task typed mid-chain is processed with top priority instead of being lost.
 let autoResumeChain = 0;              // consecutive AUTOMATIC resumes on the MAIN chain (capped by settings.autoresumeMax)
 let contentionChain = 0;              // consecutive auto-compact resumes on the CONTENTION lane (capped by emptyCap)
 let emptyRoundChain = 0;              // B: separate counter for the pure-thinking empty_round lane (own budget, default 12)
@@ -9253,7 +9254,19 @@ async function send(human = true, targetSession = null) {
   // SESSION SNAPSHOT captured at trigger time (still the originating task); bind it so this turn lands on
   // the task the interruption belongs to, not on whatever task is on screen when the timer fires.
   if (targetSession) { activeId = targetSession.id; if (typeof AppState !== "undefined" && AppState.set) AppState.set("activeId", activeId); messages = targetSession.messages || (targetSession.messages = []); if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); loadMemoryState(targetSession.workspace); syncCtxFromSession(); }
-  if (busy) { toast("warn", t("toast.busy.title"), t("toast.busy.msg")); return; }   // the composer guard now speaks up, like the other 6 guards
+  if (busy) {
+    // 方案A (2026-12): a HUMAN send during a busy auto-drive / auto-resume turn no longer gets silently
+    // swallowed. If there is real input, queue it (autoFullIgnite will skip its FULL_MODE_PROMPT overwrite
+    // while this flag is up) and fire it first at the next finalize -- a manual task typed mid-chain runs
+    // with top priority instead of being lost or overwriting the input box.
+    if (human && (ceText($("input")) || attachments.length || pendingPastes.size)) {
+      pendingHumanSend = true;
+      showAutoDrivePill(false);
+      toast("info", t("autofull.queued.title"), t("autofull.queued.msg"));
+      return;
+    }
+    toast("warn", t("toast.busy.title"), t("toast.busy.msg")); return;
+  }
   if (chunkedCompacting) return;   // chunked pre-compaction owns the transcript while it folds (kept silent: the auto path must not spam)
   if (human) { autoDriveDepth = 0; autoDriveAbort = false; showAutoDrivePill(false); autoResumeChain = 0; emptyRoundChain = 0; autoFullReset(); autoFullAbort = false; }  // a human turn starts a fresh chain on every lane (and re-arms full-auto after a prior Stop)
   if (pendingPastes.size) await Promise.allSettled(pendingPastes);   // 2026-11: a paste still landing (DOM+array) must not read as empty here
@@ -10076,7 +10089,7 @@ async function streamAssistant(targetSession = null) {
     maybeAutoCompact();         // F4: summarise if we're near the context ceiling (if enabled)
     // Interrupted turn -> carry on by itself; otherwise keep driving the suggested next steps.
     // Never both: an automatic resume already puts the task back on the rails.
-    if (!pendingCompact) { if (!maybeAutoResume(m, _xowner)) maybeAutoDrive(m, _xowner); autoFullDrive(m, _xowner); }
+    if (!pendingCompact) { if (pendingHumanSend) { pendingHumanSend = false; send(true, _xowner); } else if (!maybeAutoResume(m, _xowner)) { maybeAutoDrive(m, _xowner); autoFullDrive(m, _xowner); } }
     maybeAutoVerifyFix(m);    // auto-verify: verify+eject the bug this turn fixed IF its regression test came back green
   }
 }

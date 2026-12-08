@@ -57,12 +57,12 @@ check("MEM_FIELD_SPECS registers fullModeMaxTurns def 500", !!turnsRow && turnsR
 check("MEM_FIELD_SPECS registers fullModeMaxMinutes def 2880", !!minRow && minRow[1] === "2880", minRow ? "def=" + minRow[1] : "none");
 // the finalize site wires autoFullDrive right after maybeAutoDrive on the no-compact branch
 check("finalize wires autoFullDrive after the suggestion/resume drive",
-  /if \(!maybeAutoResume\(m, _xowner\)\) maybeAutoDrive\(m, _xowner\); autoFullDrive\(m, _xowner\);/.test(appSrc));
+  /if \(pendingHumanSend\) \{ pendingHumanSend = false; send\(true, _xowner\); \} else if \(!maybeAutoResume\(m, _xowner\)\) \{ maybeAutoDrive\(m, _xowner\); autoFullDrive\(m, _xowner\); \}/.test(appSrc));   // 方案A: queued human send fires first, then falls through to the auto lanes
 // autoFullReset is invoked on BOTH the human-turn reset and StopAutoDrive (so the user can force-stop)
 check("human-turn reset clears the full-auto counters (autoFullReset)", /autoResumeChain = 0; emptyRoundChain = 0; autoFullReset\(\);/.test(appSrc));
 check("stopAutoDrive clears the full-auto counters (autoFullReset)", /function stopAutoDrive\(\) \{\r?\n\s*autoFullReset\(\)/.test(appSrc));
 check("stopAutoDrive raises the STICKY autoFullAbort=true (fix B)", /autoFullAbort\s*=\s*true/.test(appSrc));
-check("autoFullDrive early-returns on sticky autoFullAbort (fix B)", /if \(busy \|\| autoDriveAbort \|\| autoFullAbort\) return;/.test(appSrc));
+check("autoFullDrive early-returns on sticky autoFullAbort (fix B)", /if \(busy \|\| autoDriveAbort \|\| autoFullAbort \|\| pendingHumanSend\) return;/.test(appSrc));
 check("human-turn reset clears the sticky autoFullAbort (fix B)", /autoFullReset\(\); autoFullAbort = false; \}/.test(appSrc));
 check("autoFullDrive detects the ```no-tasks``` fence (fix A)", /no-tasks\\b/.test(appSrc) && /autofull\.noTasks/.test(appSrc));
 
@@ -72,7 +72,7 @@ function makeHarness() {
   const src = `
 "use strict";
 const FULL_TURNS_CAP=9999, FULL_MIN_CAP=99999;
-let busy=false, autoDriveAbort=false, autoFullAbort=false, autoDriveDepth=0, AUTO_DRIVE_MAX=5;
+let busy=false, autoDriveAbort=false, autoFullAbort=false, autoDriveDepth=0, AUTO_DRIVE_MAX=5, pendingHumanSend=false;
 let fullTurnChain, fullChainStartTs, NOW;
 let settings={}; function __SS(){return settings;}
 let ignited=0, toasts=[]; let igniteText=null;
@@ -84,7 +84,7 @@ function autoFullReset(){ fullTurnChain=0; fullChainStartTs=0; }
 ${DRIVE}
 return {
   run:function(s,m,opts){ opts=opts||{};
-    busy=false; autoDriveAbort=false; autoFullAbort=!!opts.fullAbort; autoDriveDepth=opts.depth||0;
+    busy=false; autoDriveAbort=false; autoFullAbort=!!opts.fullAbort; autoDriveDepth=opts.depth||0; pendingHumanSend=!!opts.humanQueued;
     fullTurnChain=opts.chain||0; fullChainStartTs=opts.ts||0; NOW=opts.now||1000000;
     settings=s; ignited=0; toasts=[];
     Date.now=function(){ return NOW; };
@@ -118,6 +118,10 @@ console.log("\n=== switch gates: OFF never ignites; ON ignites only in true vacu
   // underlying chain breaker reached -> hand back to the human.
   const onCap = h.run({ autoFullMode: true, autosteps: true, fullModeMaxTurns: 500, fullModeMaxMinutes: 2880 }, vacuum, { depth: 5 });
   check("ON but autoDriveDepth >= AUTO_DRIVE_MAX -> NOT ignited [underlying breaker respected]", onCap.ignited === 0, "ign=" + onCap.ignited);
+
+  // 方案A: a queued human send outranks the full-auto chain -> no self-ignite (A4 load-bearing).
+  const onQueued = h.run({ autoFullMode: true, autosteps: true, fullModeMaxTurns: 500, fullModeMaxMinutes: 2880 }, vacuum, { humanQueued: true });
+  check("ON but a human send is queued -> NOT ignited [human input outranks full-auto]", onQueued.ignited === 0, "ign=" + onQueued.ignited);
 }
 
 console.log("\n=== turns fuse: at cap -> stops + resets + toasts (load-bearing vs under-cap ignite) ===");
