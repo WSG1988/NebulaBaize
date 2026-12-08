@@ -387,3 +387,4 @@ Shell.Application 的 Namespace(10).MoveHere 送回收站对无 UI 会话可能�
 本机 git 默认代理 7897 偶发 schannel TLS 握手失败：push 失败先试 -c http.proxy= -c https.proxy= 直连，别急着重启代理
 AppState 收态续收数组型 let(如 messages)：原地 push/splice/length= 不改引用故 seam 自动可见、无需 set，只对「整体重新赋值」(arr=新数组)逐处 set-sync；用字节偏移定位每处赋值结束分号后同行追加 guard(纯追加语句，对 ALONE/INLINE 同行都作用域安全、无 ASI/dangling 风险)，降序插入防偏移漂移
 AppState 收态续收「标量 number」let(如 maxCtx)：number 是值类型，register 登记的是登记时刻的数值快照(非活引用)，后续 =X 不改 seam 旧值，故每个赋值点都必须 set-sync(区别于对象/数组——原地 mutate 不改引用无需 set)；register 仅登记初值占位；侦察时务必排除注释行内的同名赋值(同行 // 之前判定)
+写「同行/跨行 set-sync 邻近性」static 门禁时，decoy 不能删整行(整体写常与 set-sync 同行，删行=连被测写一起消失致假绿)，应改 set 调用的 key 名、保留整体写本身，让 S1 因写点失配翻红。
