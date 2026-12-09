@@ -1,5 +1,5 @@
 # 星云白泽 · Nebula Baize
-[![License: AGPL-3.0-only](https://img.shields.io/badge/License-AGPL--3.0--only-blue.svg)](LICENSE) [![Sponsor](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-pink.svg)](https://github.com/sponsors/WSG1988)
+[![License: AGPL-3.0-only](https://img.shields.io/badge/License-AGPL--3.0--only-blue.svg)](LICENSE) [![Sponsor](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-pink.svg)](https://github.com/sponsors/WSG1988) [![ledger-tag](https://github.com/WSG1988/NebulaBaize/actions/workflows/ledger-tag.yml/badge.svg)](https://github.com/WSG1988/NebulaBaize/actions/workflows/ledger-tag.yml) [![tag-named-date](https://github.com/WSG1988/NebulaBaize/actions/workflows/tag-named-date.yml/badge.svg)](https://github.com/WSG1988/NebulaBaize/actions/workflows/tag-named-date.yml)
 
 > A local agent that **actually remembers you** — it carries your preferences and conventions
 > across sessions, learns from its own tasks, resumes when interrupted, runs entirely on your

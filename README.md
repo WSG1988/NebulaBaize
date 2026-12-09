@@ -1,5 +1,5 @@
 # 星云白泽 · Nebula Baize
-[![License: AGPL-3.0-only](https://img.shields.io/badge/License-AGPL--3.0--only-blue.svg)](LICENSE) [![Sponsor](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-pink.svg)](https://github.com/sponsors/WSG1988)
+[![License: AGPL-3.0-only](https://img.shields.io/badge/License-AGPL--3.0--only-blue.svg)](LICENSE) [![Sponsor](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-pink.svg)](https://github.com/sponsors/WSG1988) [![ledger-tag](https://github.com/WSG1988/NebulaBaize/actions/workflows/ledger-tag.yml/badge.svg)](https://github.com/WSG1988/NebulaBaize/actions/workflows/ledger-tag.yml) [![tag-named-date](https://github.com/WSG1988/NebulaBaize/actions/workflows/tag-named-date.yml/badge.svg)](https://github.com/WSG1988/NebulaBaize/actions/workflows/tag-named-date.yml)
 
 > 一个**真正记得你**的本地智能体——它跨会话记住你的偏好与约定、自己从任务里学习、
 > 被打断能接着干，全程在你自己机器上跑、中文母语思考。
