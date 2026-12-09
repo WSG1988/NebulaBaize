@@ -3784,7 +3784,12 @@ function maybeAutoResume(m, targetSession = null) {
   // no resumable notice) is the same premature-close shape. Reuse the SAME tiny earlyCap budget.
   // Disjoint from the plan sub-lane (openPlan === 0) so the existing openPlan>0 path is untouched.
   const earlyNarration = openPlan === 0 && looksLikeNarration((m.text || "").trim());
-  const isEarlyLane = !mainResumable && (openPlan > 0 || earlyNarration) && !awaitingReply && !!(m.text || "").trim();   // early lane = no other lane took it, NOT waiting on the human, AND either its plan has boxes left OR (no plan AND text is dangling narration) AND there is real text
+  // A+B fix 2026-12-09: a turn that ACTUALLY RAN A TOOL this turn is genuinely progressing,
+  // not a premature close -- so the early lane must not auto-resume it (the screenshot case:
+  // 13/5 tool-call turns kept getting re-fed the resume prompt just because they ENDED on a
+  // "先/现在/继续" transition line). Counts done/error only (a still-running tool is no proof).
+  const toolRan = (m.tools || []).some((tl) => tl && (tl.state === "done" || tl.state === "error"));
+  const isEarlyLane = !mainResumable && (openPlan > 0 || earlyNarration) && !toolRan && !awaitingReply && !!(m.text || "").trim();   // early lane = no other lane took it, NOT waiting on the human, AND either its plan has boxes left OR (no plan AND text is dangling narration) AND there is real text
   if (!isEarlyLane && !mainResumable && !isContention) return false;   // early lane / contention lane are both mainResumable=false cases, let them through
   let chainN, chainMax;                                  // per-lane count/max so the toast never mixes the two chains
   if (isContention) {

@@ -224,6 +224,7 @@ SUITES = [
 
         "tests/test_autoresume_lanes.mjs",   # 2026-11-XX: auto-resume lane gate -- A main stop reads settings.autoresumeMax (not hardcoded), B empty_round gets its own separate budget, C i18n keys both lang; extract-source differential proves load-bearing.
         "tests/test_resume_banner_lane.mjs",   # 2026-12-09: auto-resume BANNER lane differential (msg-notice picks the lane-specific i18n key via m.resumeLane; decoy proves load-bearing)
+        "tests/test_interrupt_selfrepeat_fix.mjs",   # 2026-12-09 A+B self-repeat fix: early-done lane must NOT auto-resume a turn that RAN a tool this turn (m.tools has a done/error entry); decoy strips the !toolRan guard clause and the worked turn flips back to carried (load-bearing); chat.resume.cmd must contain NO EARLY_NARRATE_RE verb (A2 kills the echo loop) yet keeps the plan-re-check core.
         "tests/test_contention_lane.mjs",   # 2026-11-30 Plan A: contention notice auto-resumes via COMPACT (NOT the immediate send chain); L3 decoy proves the gate-pass !isContention is load-bearing
         "tests/test_autocompact_retry.mjs",   # 2026-12 Plan A: auto-compact trigger uses max(per-session, engine-real) occupancy; engine-real-full fires even at 15% per-session, wild >2x window reading neutered
 
