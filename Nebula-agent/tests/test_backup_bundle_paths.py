@@ -119,11 +119,14 @@ def track2_main(bb):
     # ---- snapshot every global we shadow, restore in finally ----
     orig_sh, orig_isfile, orig_getsize = bb.sh, os.path.isfile, os.path.getsize
     orig_makedirs, orig_prune = os.makedirs, bb.prune_old
+    orig_prune_union = bb.prune_union
     orig_rehearse, orig_copy = bb.rehearse_from_bundle, shutil.copy
 
     # Neutralize every real side effect a fake run could have on disk:
     os.makedirs = lambda *a, **k: None
     bb.prune_old = lambda *a, **k: []     # the keep-N prune must NEVER delete real E:/F: bundles
+    bb.prune_union = lambda *a, **k: {}   # main routes the E∪F single-trunk prune here; stub
+                                          # it so the keep-N prune NEVER touches real E:/F:
     os.path.getsize = lambda p: 12 * 1048576   # the fake bundle is virtual; size is cosmetic
     mirror_touched = {"v": False}
     def _spy_copy(*a, **k):
@@ -176,7 +179,75 @@ def track2_main(bb):
     finally:
         bb.sh, os.path.isfile, os.path.getsize = orig_sh, orig_isfile, orig_getsize
         os.makedirs, bb.prune_old = orig_makedirs, orig_prune
+        bb.prune_union = orig_prune_union
         bb.rehearse_from_bundle, shutil.copy = orig_rehearse, orig_copy
+
+
+def _touch_bundle(dirpath, name):
+    p = os.path.join(dirpath, name)
+    io.open(p, "w", encoding="utf-8").write("b")
+    return p
+
+
+def track3_prune_union(bb):
+    print("=== TRACK 3: prune_union E\u222aF single-trunk convergence (temp dirs, no E:/F:) ===")
+    # Bundle filenames carry YYYYMMDD-HHMMSS so a lexical name sort == chronological. Build two
+    # temp dirs already DIVERGED by one timestamp (the exact bug this fix targets): E is the
+    # PRIMARY that wrote a fresh bundle but its mirror write had previously failed, so E holds
+    # an EXTRA old bundle (n1) while F never got that old one but has the newest (n16).
+    with tempfile.TemporaryDirectory(prefix="bb_union_") as root:
+        dE = os.path.join(root, "E"); dF = os.path.join(root, "F")
+        os.makedirs(dE); os.makedirs(dF)
+        # 16 lexically-ordered synthetic names: strata-bundle-YYYYMMDD-0000NN.bundle
+        names = ["strata-bundle-20260101-0000%02d.bundle" % i for i in range(1, 17)]
+        n = {k: v for k, v in enumerate(names, 1)}          # n[1]..n[16]
+        for i in range(1, 16):    _touch_bundle(dE, n[i])   # E: n1..n15 (has old n1, lacks newest n16)
+        for i in range(2, 17):    _touch_bundle(dF, n[i])   # F: n2..n16 (has newest n16, lacks n1)
+        keep = 14
+        # global union newest-14 = n3..n16. So n1 and n2 are OUTSIDE the retention set.
+        removed = bb.prune_union([dE, dF], keep)
+        e_left = sorted(os.listdir(dE)); f_left = sorted(os.listdir(dF))
+        # U1: E must drop BOTH n1 and n2. n2 is the load-bearing one: under the OLD per-drive
+        #     prune it sat inside E's OWN newest-14 (E held n1..n15 -> doomed = just n1) so it
+        #     would have SURVIVED, leaving E=n2..n15 vs F=n3..n16 -> still diverged. Union prune
+        #     removes n2 because it is outside the GLOBAL newest-14, converging E to n3..n15.
+        check("U1 E converged: drops n1 AND n2 (per-drive would have kept n2)",
+              n[1] not in e_left and n[2] not in e_left,
+              "E-left=%d" % len(e_left))
+        check("U1 E left == global newest-14 intersected with what E had",
+              e_left == names[2:15], "E=%s" % (e_left[-3:] if e_left else "[]"))
+        # F held n2..n16; outside keep_set(n3..n16) is only n2 -> F drops n2 -> n3..n16.
+        check("U2 F converged: drops n2 -> == global newest-14",
+              n[2] not in f_left and f_left == names[2:], "F-left=%d" % len(f_left))
+        # U3: the returned map honestly names exactly the removed files + which drives.
+        check("U3 removed map lists n1 (E only) and n2 (both drives)",
+              set(removed) == {n[1], n[2]} and removed.get(n[1]) == [dE] and sorted(removed.get(n[2], [])) == sorted([dE, dF]),
+              "removed=%s" % {k: len(v) for k, v in removed.items()})
+        # DIFF-DECOY (load-bearing): re-run the SAME divergence but prune EACH DRIVE on its own
+        # (the old independent prune_old). E (n1..n15) removes only n1 -> keeps n2. F (n2..n16)
+        # removes only n2. Result E=n2..n15 vs F=n3..n16 -> STILL diverged by n2/n16. This proves
+        # the union rule is what does the convergence, not a coincidence of the fixtures.
+        with tempfile.TemporaryDirectory(prefix="bb_pdrive_") as root2:
+            e2 = os.path.join(root2, "E"); f2 = os.path.join(root2, "F")
+            os.makedirs(e2); os.makedirs(f2)
+            for i in range(1, 16): _touch_bundle(e2, n[i])
+            for i in range(2, 17): _touch_bundle(f2, n[i])
+            bb.prune_old(e2, keep); bb.prune_old(f2, keep)
+            e2_left = sorted(os.listdir(e2)); f2_left = sorted(os.listdir(f2))
+            check("DIFF-DECOY per-drive prune LEAVES the sets diverged (union fix load-bearing)",
+                  e2_left != f2_left and n[2] in e2_left,
+                  "E-left=%d F-left=%d equal=%s" % (len(e2_left), len(f2_left), e2_left == f2_left))
+        # U4: a clean run (both drives already hold the SAME set) is a NO-OP for the newest keep,
+        #     and removes identical files from BOTH (symmetric), proving keep-all(0) keeps all.
+        with tempfile.TemporaryDirectory(prefix="bb_clean_") as root3:
+            e3 = os.path.join(root3, "E"); f3 = os.path.join(root3, "F")
+            os.makedirs(e3); os.makedirs(f3)
+            for i in range(1, 8):
+                _touch_bundle(e3, n[i]); _touch_bundle(f3, n[i])
+            r0 = bb.prune_union([e3, f3], 0)   # keep all -> nothing removed
+            check("U4 keep=0 prunes nothing (both dirs untouched)",
+                  not r0 and len(os.listdir(e3)) == 7 and len(os.listdir(f3)) == 7,
+                  "removed=%s e=%d f=%d" % (r0, len(os.listdir(e3)), len(os.listdir(f3))))
 
 
 def main():
@@ -184,8 +255,11 @@ def main():
     check("backup-bundle.py loaded as a module (no main() side effects on import)", bb is not None)
     check("rehearse_from_bundle + main + prune_old all importable",
           hasattr(bb, "rehearse_from_bundle") and hasattr(bb, "main") and hasattr(bb, "prune_old"))
+    check("prune_union + collect_bundles importable (E\u222aF single-trunk convergence API)",
+          hasattr(bb, "prune_union") and hasattr(bb, "collect_bundles"))
     track1_rehearse(bb)
     track2_main(bb)
+    track3_prune_union(bb)
 
     print()
     if FAILURES:

@@ -64,6 +64,50 @@ def prune_old(dest, keep):
     return removed
 
 
+def collect_bundles(dest):
+    """Map bundle basename -> full path for BOTH the legacy strata-bundle-* and the new
+    \u661f\u4e91\u767d\u6cfd-bundle-* prefixes (a prefix migration must never strand the old
+    bundles outside the keep-N prune window). Empty map when the dir is absent."""
+    if not dest or not os.path.isdir(dest):
+        return {}
+    import glob
+    paths = (glob.glob(os.path.join(dest, "strata-bundle-*.bundle")) +
+             glob.glob(os.path.join(dest, "\u661f\u4e91\u767d\u6cfd-bundle-*.bundle")))
+    return {os.path.basename(f): f for f in paths}
+
+
+def prune_union(dests, keep):
+    """Converge the E primary + F mirror to a SINGLE trunk timeline. The logical retention
+    set is the newest `keep` bundle NAMES across the UNION of all drives (a bundle filename
+    carries YYYYMMDD-HHMMSS, so a lexical sort of names == a chronological sort). Each drive
+    then removes ONLY the bundles it physically holds that are OUTSIDE that one retention
+    set. This replaces the old two independent per-drive prune_old calls, which let one drive
+    fall a timestamp ahead/behind the other when a mirror copy failed mid-run: each side
+    pruned against its OWN physical listing, so the two sets diverged by one ts and each
+    kept pruning its own newest-14 -> never re-converged. Called ONLY after the mirror is
+    green (a failing mirror returns first, leaving both drives on their previous identical
+    state), so ONE green run re-converges any pre-existing divergence. keep<=0 = keep all.
+    Returns {basename: [drives it was removed from]} for honest logging."""
+    if keep <= 0:
+        return {}
+    listings = [(d, collect_bundles(d)) for d in dests if d]
+    all_names = set()
+    for _d, m in listings:
+        all_names |= set(m)
+    ordered = sorted(all_names)               # chronological (filename carries the ts)
+    keep_set = set(ordered[-keep:]) if keep else set(ordered)
+    removed = {}
+    for d, m in listings:
+        for name, full in m.items():
+            if name in keep_set:
+                continue
+            try:
+                os.remove(full); removed.setdefault(name, []).append(d)
+            except OSError:
+                pass
+    return removed
+
+
 def rehearse_from_bundle(bundle, head, cnt, tags, label="primary", branch=None):
     """Clone-from-bundle rehearsal: clone `bundle` into a temp dir and prove it reproduces the
     repo exactly (same HEAD sha, same branch commit count, same tag count, current branch reachable).
@@ -212,12 +256,15 @@ def main():
         if mred:
             print("RESULT: RED (mirror clone-rehearsal mismatch: %d)" % mred)
             return 1
-        mremoved = prune_old(mirror, keep)
-        if mremoved:
-            print("mirror-prune: kept newest %d, removed %d: %s" % (keep, len(mremoved), ", ".join(mremoved)))
-    removed = prune_old(dest, keep)
+        # prune happens ONLY here (mirror green); see prune_union for the single-trunk rule
+        pdrives = [dest, mirror]
+    else:
+        pdrives = [dest]
+    removed = prune_union(pdrives, keep)
     if removed:
-        print("pruned  : kept newest %d, removed %d: %s" % (keep, len(removed), ", ".join(removed)))
+        for name, drives in sorted(removed.items()):
+            print("pruned  : %s (from %d drive(s))" % (name, len(drives)))
+        print("pruned  : kept newest %d on the single E\u222aF trunk timeline" % keep)
     elif keep > 0:
         print("pruned  : kept newest %d, nothing to remove" % keep)
     return 0
