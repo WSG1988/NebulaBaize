@@ -42,7 +42,7 @@ const check = (label, cond, extra = "") => {
   if (!cond) FAILURES.push(label);
 };
 
-const RESUME_EN = "Continue the task that was interrupted by the auto-compaction";
+const RESUME_EN = "Finish the task that was interrupted by the auto-compaction";
 const BADGE_EN = "Auto-resume";
 const PANEL_EN = "auto-resumed this turn";      // pure-ASCII assertion word (zh display excluded)
 const html = fs.readFileSync(path.join(WEB, "index.html"), "utf8");
