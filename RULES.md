@@ -396,3 +396,6 @@ backup-bundle 双盘防分叉：prune 不得按「各盘物理现存」各自独
 扫工作区残留脚手架必须「实扫磁盘」而非只信 git status——tools/ 下 _q_*/_cmsg*/_fullrun* 等多被 .gitignore 忽略、不在 status 仍占盘；用 dir /s /b 扫并 findstr /V 排除 .Nebula-recycle 历史回收归档区（那里的是 intended 留盘可还原件、非残留）
 防 tag 虚假日期的门禁只锁「账本速览当前最新回滚点」那一个 tag 的 name-date==deref commit 真实 ci-date，不能对全部 tag 做 blanket name==ci——全仓审计有 ~29 个历史双日遗留 tag 属合理并存(账本明示)，blanket 判据会一片红
 给 baseline 系列打新字母 tag 时：check_gaps 判据=git 真实字母集合==账本登记集合，故打了 12-09-f 这类续日字母 tag 必须同轮升级账本速览节登记该 tag(当前最新=新tag、旧指针降「上一」)，否则 parity 因「git 有该 tag 但账本缺行」翻红；速览节是 check_gaps/S2 的登记真相源，漏登即断层红
+凡门禁/CI 核对的对象"按惯例只活在本地"（如 baseline tag 从不推远端）时，CI deref/读取不到属预期稳态，判据必须降级为 SKIP 而非 FAIL；本地回归网（对象可见处）才跑 load-bearing 证明，CI 退为展示通道
+诊断"CI 红/工作流失败"必须 gh run view <runId> --log-failed 读真日志定位失败发生在哪一步，再 ls-remote/读配置坐实机制，不得停留在"本机 vs CI 差异"的推断层就改代码下结论（本机跑绿≠这次真走了 CI 那条路径的同源延伸：本机跑通也不代表 CI 卡在你说的那一步）
+baseline tag 升级账本速览节的"降级旧行"技巧：旧当前行 marker 含业务词（"当前最新回滚点 = "）会在历史独立节命中 N 次不唯一；改用「marker + 反引号包住的 tag token」拼成整体作唯一锚点，一次 replace 同时完成「插入新当前行 + 把旧行 marker 改成 marker+（上一）」，比逐行锚点稳且原子
