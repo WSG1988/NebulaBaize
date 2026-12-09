@@ -393,3 +393,6 @@ AppState 收态续收「标量 number」let(如 maxCtx)：number 是值类型，
 backup-bundle 双盘防分叉：prune 不得按「各盘物理现存」各自独立取最新 keep（mirror 写失败 return 1 会致两盘集合错位一个 ts 永久分叉），应改为对 E∪F 并集按时间取最新 keep 个作唯一保留集、两盘各删自己有而不在保留集的——失败时提前 return 不 prune，一次成功 run 即收敛单一主干
 定时备份 task 里 backup-bundle.py 输出必须带 >> data\backup.log 2>&1 才会在日志留 prune 两行（from N drives / single E∪F trunk timeline）；否则只 precheck 段进日志、坐实"新 prune 长期生效"靠的是 backup.log 这两行
 回答「树干净了吗/还要推吗」必分三层实测：①git fetch 后 rev-list 0 0 判 main 是否要推 ②baseline tag 是否推按惯例（baseline 仅本地不推，bundle 兜底）③工作树 status 区分「本轮产物 vs 别线/运行态漂移」——main 已 0 0 时残留的 M/?? 多为别线，不擅自动、列给主人拍板
+扫工作区残留脚手架必须「实扫磁盘」而非只信 git status——tools/ 下 _q_*/_cmsg*/_fullrun* 等多被 .gitignore 忽略、不在 status 仍占盘；用 dir /s /b 扫并 findstr /V 排除 .Nebula-recycle 历史回收归档区（那里的是 intended 留盘可还原件、非残留）
+防 tag 虚假日期的门禁只锁「账本速览当前最新回滚点」那一个 tag 的 name-date==deref commit 真实 ci-date，不能对全部 tag 做 blanket name==ci——全仓审计有 ~29 个历史双日遗留 tag 属合理并存(账本明示)，blanket 判据会一片红
+给 baseline 系列打新字母 tag 时：check_gaps 判据=git 真实字母集合==账本登记集合，故打了 12-09-f 这类续日字母 tag 必须同轮升级账本速览节登记该 tag(当前最新=新tag、旧指针降「上一」)，否则 parity 因「git 有该 tag 但账本缺行」翻红；速览节是 check_gaps/S2 的登记真相源，漏登即断层红
