@@ -389,3 +389,7 @@ AppState 收态续收数组型 let(如 messages)：原地 push/splice/length= �
 AppState 收态续收「标量 number」let(如 maxCtx)：number 是值类型，register 登记的是登记时刻的数值快照(非活引用)，后续 =X 不改 seam 旧值，故每个赋值点都必须 set-sync(区别于对象/数组——原地 mutate 不改引用无需 set)；register 仅登记初值占位；侦察时务必排除注释行内的同名赋值(同行 // 之前判定)
 写「同行/跨行 set-sync 邻近性」static 门禁时，decoy 不能删整行(整体写常与 set-sync 同行，删行=连被测写一起消失致假绿)，应改 set 调用的 key 名、保留整体写本身，让 S1 因写点失配翻红。
 打 baseline tag 配套补登账本后：tag 保持指向 feature 完成 commit（与账本 pointer deref 一致、保 test_ledger_tag_parity S8 绿），bundle 固化含账本 docs commit 的最终权威 HEAD，勿移动 tag 到含账本的 HEAD
+改 i18n 文案开头（如续跑 prompt 去前瞻动词）时，必须全仓 grep 锁该文案开头的测试常量（如 test_auto_resume.mjs 的 RESUME_EN），同步更新到新文案，否则改文案的裸 commit 全套 --full 即 RED、不可作 baseline 绿回滚点；feature commit 须含「文案+锁该文案的测试常量」两笔才自洽转绿
+backup-bundle 双盘防分叉：prune 不得按「各盘物理现存」各自独立取最新 keep（mirror 写失败 return 1 会致两盘集合错位一个 ts 永久分叉），应改为对 E∪F 并集按时间取最新 keep 个作唯一保留集、两盘各删自己有而不在保留集的——失败时提前 return 不 prune，一次成功 run 即收敛单一主干
+定时备份 task 里 backup-bundle.py 输出必须带 >> data\backup.log 2>&1 才会在日志留 prune 两行（from N drives / single E∪F trunk timeline）；否则只 precheck 段进日志、坐实"新 prune 长期生效"靠的是 backup.log 这两行
+回答「树干净了吗/还要推吗」必分三层实测：①git fetch 后 rev-list 0 0 判 main 是否要推 ②baseline tag 是否推按惯例（baseline 仅本地不推，bundle 兜底）③工作树 status 区分「本轮产物 vs 别线/运行态漂移」——main 已 0 0 时残留的 M/?? 多为别线，不擅自动、列给主人拍板
