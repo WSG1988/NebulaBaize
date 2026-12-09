@@ -66,8 +66,11 @@ def main():
         r = subprocess.run(["git", "rev-list", "-n1", tag], cwd=AG, capture_output=True)
         return r.stdout.decode("utf-8", "replace").strip() or None
 
+    # %cI (not %ci): strict ISO-8601 rendered in the COMMIT'S OWN offset, so the extracted day is
+    # identical on the dev box (+0800) and on GitHub's UTC runner. %ci would re-render in the
+    # runner TZ and flip a +0800-midnight tag back a day -> CI FALSE-DATE false-red.
     def ci_of(sha):
-        r = subprocess.run(["git", "show", "-s", "--format=%ci", sha], cwd=AG, capture_output=True)
+        r = subprocess.run(["git", "show", "-s", "--format=%cI", sha], cwd=AG, capture_output=True)
         return r.stdout.decode("utf-8", "replace").strip()[:10]
 
     issues = run_checks(zh, en, resolve, ci_of)
