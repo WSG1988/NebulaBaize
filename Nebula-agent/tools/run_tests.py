@@ -101,6 +101,7 @@ SUITES = [
     "tests/test_maintain_semantic_db.py",   # 2026-11-21: lock the semantic.db VACUUM gate (threshold + min-pages proven load-bearing) so the size-guard predicate cannot drift
 
     "tests/test_maintain_audit_rotate.py",   # 2026-11-21: lock the audit-log 1MB rotation (>=boundary, disabled-sentinel, real .1 move, append-then-rotate) so the size cap cannot drift
+    "tests/test_git_gc_plan.py",  # 2026-12-10 git loose-object byte-gate: plan_gc fires on heavy-but-few (loose BYTES >= min_mb even when loose COUNT < min_loose), the exact failure mode git count-only auto-gc (gc.auto=6700) missed when 4249 loose sat at ~94MB. DIFFERENTIALS G1-G9 flip one var each; G3/G5/G9 are the load-bearing byte-arm cases a count-only gate WRONGLY skips (G9 DECOY = count-only impl returns False where plan_gc returns True). Locks the gate behind maintain_git_objects.py (the scheduled monthly/loose-threshold gc so loose objects never pile to 90MB+ again). Pure stdlib, no git subprocess, <0.1s -> quick tier.
 
     "tests/test_review_semantic_log.py",   # 2026-11-21: lock the weekly-review summarizer (vacuum/skip counts, cumulative reclaimed, most-recent ts) so the review numbers stay truthful
 
