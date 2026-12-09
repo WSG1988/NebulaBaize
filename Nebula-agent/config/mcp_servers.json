@@ -103,7 +103,7 @@
     "entries": [
       {
         "name": "每日代码备份",
-        "task": "cd /d \"E:\\Nebula\\NebulaBaize\" && python Nebula-agent\\tools\\rotate_log.py \"E:\\Nebula\\NebulaBaize\\Nebula-agent\\data\\backup.log\" --max-bytes 1048576 --keep 3 && ( python Nebula-agent\\tools\\backup_precheck.py || cd . ) >> \"E:\\Nebula\\NebulaBaize\\Nebula-agent\\data\\backup.log\" 2>&1 && cd /d \"E:\\Nebula\\NebulaBaize\\Nebula-agent\" && python tools\\backup-bundle.py --keep 14",
+        "task": "cd /d \"E:\\Nebula\\NebulaBaize\" && python Nebula-agent\\tools\\rotate_log.py \"E:\\Nebula\\NebulaBaize\\Nebula-agent\\data\\backup.log\" --max-bytes 1048576 --keep 3 && ( python Nebula-agent\\tools\\backup_precheck.py || cd . ) >> \"E:\\Nebula\\NebulaBaize\\Nebula-agent\\data\\backup.log\" 2>&1 && cd /d \"E:\\Nebula\\NebulaBaize\\Nebula-agent\" && python tools\\backup-bundle.py --keep 14 >> \"E:\\Nebula\\NebulaBaize\\Nebula-agent\\data\\backup.log\" 2>&1 && python tools\\backup_parity_check.py >> \"E:\\Nebula\\NebulaBaize\\Nebula-agent\\data\\backup.log\" 2>&1",
         "approval": "full",
         "roots": [
           "E:\\Nebula\\NebulaBaize"
@@ -138,9 +138,22 @@
         "approval": "full"
       },
       {
-        "name": "拆分计划文档更新到 7 叶子",
-        "task": "更新 docs/app-module-split-plan.md 的 C 档进度表到 7 叶子并 commit",
-        "every_minutes": 30
+        "name": "git 对象库周期 gc",
+        "task": "cd /d \"E:\\Nebula\\NebulaBaize\\Nebula-agent\" && python tools\\maintain_git_objects.py >> data\\git_maintain_run.log 2>&1",
+        "daily_at": "04:00",
+        "roots": [
+          "E:\\Nebula\\NebulaBaize\\Nebula-agent"
+        ],
+        "approval": "full"
+      },
+      {
+        "name": "Windows 回收站每日清空",
+        "task": "cd /d \"E:\\Nebula\\NebulaBaize\" && powershell -NoProfile -Command \"Clear-RecycleBin -Force -ErrorAction SilentlyContinue\"",
+        "daily_at": "05:00",
+        "roots": [
+          "E:\\Nebula\\NebulaBaize\\Nebula-agent"
+        ],
+        "approval": "full"
       }
     ]
   },
