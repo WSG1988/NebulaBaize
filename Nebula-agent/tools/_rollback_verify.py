@@ -114,6 +114,24 @@ def main():
     post = git(['status', '--porcelain']).strip()
     print('POST-RESTORE STATUS: %s' % (post if post else '(clean)'))
 
+    # Dual-drive bundle-set parity assertion (2026-12-10, owner): a green rollback point is
+    # only trustworthy if the E primary + F mirror hold the SAME bundle set RIGHT NOW (that is
+    # exactly what backup-bundle.py's prune_union is meant to guarantee). Fold any divergence
+    # into `ok` so a diverged mirror makes the VERDICT red instead of silently passing. The
+    # probe SKIPs green when F is not mounted, so a single-disk box stays green. The probe's
+    # OWN failure is a non-fatal print -- it never blocks the rollback VERDICT core contract.
+    try:
+        pc = os.path.join(ROOT, 'tools', 'backup_parity_check.py')
+        pr = subprocess.run([sys.executable, pc, '--quiet'], capture_output=True,
+                            timeout=60, stdin=subprocess.DEVNULL)
+        pc_out = (pr.stdout or b'').decode('utf-8', 'replace').strip()
+        print('PARITY @ post-green: rc=%d  %s'
+              % (pr.returncode, pc_out.splitlines()[-1] if pc_out else '(no output)'))
+        if pr.returncode != 0:
+            ok = False
+    except Exception as exc:
+        print('PARITY @ post-green: probe error (non-fatal, NOT folded into ok): %r' % exc)
+
     if ok:
         print('VERDICT: TAG IS A WORKING ROLLBACK POINT (ALL GREEN)')
         sys.exit(0)

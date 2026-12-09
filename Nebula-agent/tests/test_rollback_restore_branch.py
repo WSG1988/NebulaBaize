@@ -38,6 +38,14 @@ def dynamic_restore(text):
     return has_sym and has_fallback and has_var_restore
 
 
+def parity_folded(text):
+    # post-green must invoke the dual-drive E/F bundle-set parity probe AND fold any
+    # divergence (rc!=0) into ok, so a diverged mirror flips the rollback VERDICT red.
+    calls = "backup_parity_check.py" in text and "'--quiet'" in text
+    fold = "if pr.returncode != 0:" in text and "ok = False" in text
+    return calls and fold
+
+
 def main():
     with io.open(TARGET, 'r', encoding='utf-8') as f:
         src = f.read()
@@ -75,6 +83,23 @@ def main():
             fails += 1
     else:
         print('ok  G3: DECOY re-adds hardcoded master -> G1 predicate flips red (load-bearing)')
+
+    # G4: post-green asserts E/F dual-drive bundle parity AND folds a divergence into ok
+    if not parity_folded(src):
+        print('FAIL G4: post-green parity probe (backup_parity_check --quiet folded into ok) missing')
+        fails += 1
+    else:
+        print('ok  G4: post-green asserts E/F bundle parity and folds divergence into the VERDICT')
+
+    # G5 LOAD-BEARING DECOY: neutralize the fold (rc!=0 -> pass) so the probe is present but
+    # decorative; the G4 predicate must then flip red, proving the ok=False fold is what makes
+    # a diverged mirror actually fail the rollback point (not a no-op decoration).
+    decoy2 = src.replace("            ok = False", "            pass")
+    if parity_folded(decoy2):
+        print('FAIL G5: DECOY still satisfies parity_folded after stripping the ok=False fold (mutation incomplete)')
+        fails += 1
+    else:
+        print('ok  G5: DECOY strips the ok=False fold -> parity becomes decorative (G4 flips red, load-bearing)')
 
     if fails:
         print('ROLLBACK-RESTORE-BRANCH: %d FAILS' % fails)
