@@ -49,6 +49,11 @@ def main():
     # 运行态配置白名单：这些文件由 daemon 在运行期随时写回，是机器状态而非代码基线，
     # 不参与 post-green 的"干净树"判定。checkout 前临时 stash、复验结束后 pop 回来。
     # 非白名单文件若脏，仍按原逻辑 abort（保护不被削弱）。
+    # 生图环境测试的 RAM 降级豁免：post-green 钩子经 run_full_suite 重跑全套时会再次执行
+    # tools/image_e2e_sentinel.py；机器 RAM 被常驻模型撑满时它返回 500「RAM graph capacity
+    # exceeded」。该豁免落在 sentinel 自身（与既有「网关不可达→self-skip」同构：RAM 耗尽属
+    # 环境态→skip exit 0，真 handler bug→仍 FAIL），而非本脚本——本脚本无法干预子进程的退出码，
+    # 故 RAM 态不再永久阻断 post-green VERDICT。此处仅作说明，机制唯一真相源在 sentinel。
     # 后缀匹配：git status 从 WS 根显示，路径带 Nebula-agent/ 前缀，按后缀比对。
     RUNTIME_TRACKED_SUFFIX = ('config/mcp_servers.json',)
     # 稳健解析脏路径：用 --porcelain -z（NUL 分隔），每条记录是「XY\x00path」两段，
