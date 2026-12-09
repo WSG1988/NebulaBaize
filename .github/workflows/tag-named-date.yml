@@ -1,0 +1,38 @@
+# tag-named-date：把"账本速览『当前最新回滚点』tag 的名字里嵌的日期，必须等于它 deref 的
+# commit 的真实系统日（git 运行时日期，而非账本业务记账日）"这道人工核对固化成自动门禁，
+# 防再次误用虚假日期命名 tag（主人两次踩坑坐实：曾误打 12-10-a/-c 超前系统日一天的虚假日、
+# 后改名为 12-09-d/-e）。判据与差分锁的唯一真相源是 Nebula-agent/tests/test_tag_named_date_is_ci.py：
+#   - 账本速览节"当前最新回滚点"tag 的名日期 != 其 deref commit 真实 ci 日 -> 红（FALSE-DATE）；
+#   - 中英两账本速览节指向的最新 tag 不一致 -> 红（单边漂移）；
+#   - DECOY：同 tag 喂一个被篡改的 ci（偏移一天）必须被标 FALSE-DATE -> 证 date==ci 比较
+#     是门禁真正生效的判据、而非仅"tag 能解析"。
+# 为什么只锁"最新回滚点"一个 tag 而非全部 v-baseline-* tag：审计发现 29 枚历史 tag 的 name-date
+# 与其 commit ci-date 不一致，但那是账本明示合理并存的双日遗留（见 RULES.md），blanket name==ci
+# 会让整个门禁因历史数据一片假红失去可信度。主人拍板的契约精确是"最新回滚点用系统真实日"。
+# 为什么独立成一条、仿 ledger-tag.yml 用 on: push main + pull_request：虚假日事故发生在
+# 每一次新打/改名 baseline tag 的普通动作上，须在远端 push 时即时拦截。
+name: tag-named-date
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  tag-named-date:
+    runs-on: ubuntu-latest
+    steps:
+      # fetch-depth: 0 + 显式 fetch --tags：门禁要把全部 v-baseline-* tag 抓下来才能
+      # deref 出 tag 指向的 commit 并取它的真实 ci 日做核对。
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fetch all tags (for deref + ci-date lookup)
+        run: git fetch --tags --force
+
+      # 脚本用 os.path 自定位 Nebula-agent/ 再拼 docs/ 与 git cwd，不需硬编码绝对路径；
+      # 退出码 0=全绿、1=虚假日期，CI 据此红/绿。
+      - name: Check ledger latest rollback tag is named with the real system day
+        run: python3 Nebula-agent/tests/test_tag_named_date_is_ci.py
