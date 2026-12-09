@@ -3793,6 +3793,7 @@ function maybeAutoResume(m, targetSession = null) {
     if (contentionChain >= contentionCap) {
       contentionChain = 0;
       m.resumeExhausted = contentionCap;
+      m.resumeLane = "contention";   // banner picks the lane-specific text, not the generic one
       m.canContinue = true;
       toast("info", t("resume.stopped.contention", {n: contentionCap}));
       renderChat();
@@ -3810,6 +3811,7 @@ function maybeAutoResume(m, targetSession = null) {
   if (earlyDoneChain >= earlyCap) {                 // fuse reached -> say WHY and hand control back to the human
   earlyDoneChain = 0;
   m.resumeExhausted = earlyCap;
+  m.resumeLane = "early";                   // banner names the early-done lane (its own earlyDoneCap budget)
   m.canContinue = true;
   toast("info", t("resume.stopped.early", {n: earlyCap}));
   renderChat();
@@ -3821,6 +3823,7 @@ function maybeAutoResume(m, targetSession = null) {
     if (emptyRoundChain >= emptyCap) {
       emptyRoundChain = 0;
       m.resumeExhausted = emptyCap;
+      m.resumeLane = "empty";                   // banner names the empty-round lane (its own emptyRoundMax budget)
       m.canContinue = true;                      // stamp so the banner says WHY, not go silent
       toast("info", t("resume.stopped.empty", {n: emptyCap}));
       renderChat();
@@ -3831,6 +3834,7 @@ function maybeAutoResume(m, targetSession = null) {
     if (autoResumeChain >= cap) {                        // main-chain hard stop: say why, and hand it back
       autoResumeChain = 0;
       m.resumeExhausted = cap;
+      m.resumeLane = "main";                      // banner keeps the generic main-chain text (the default when resumeLane is absent too)
       m.canContinue = true;                           // STAMP the message so the banner survives the toast; a long task that hit the cap should say WHY it stopped, not go silent
       toast("info", t("resume.stopped", {n: cap}));
       renderChat();                                      // repaint: updateAssistant already ran before this branch, so the banner only shows up now
@@ -4764,7 +4768,15 @@ function syncBanners(bubble, m) {
     ? t(m.gatewayDown ? "chat.notice.gateway_down" : "chat.notice.truncated",
         {tool: inflightToolName(m) ? `（卡在 ${inflightToolName(m)}）` : ""})
     : "";
-  put("msg-notice", (m.resumeExhausted ? t("resume.stopped", {n: m.resumeExhausted}) : "") || noticeText(m.notice) || cut);
+  // The persistent banner used to hardcode the GENERIC resume.stopped text for all four
+  // auto-resume lanes, so a user who raised one drawer knob saw "still interrupted after 2
+  // resumes" with no way to tell WHICH lane fused (early-done's own 2-cap vs the
+  // empty-round cap they set). Each lane now stamps m.resumeLane; select its precise text.
+  const laneKey = m.resumeLane === "empty" ? "resume.stopped.empty"
+    : m.resumeLane === "early" ? "resume.stopped.early"
+    : m.resumeLane === "contention" ? "resume.stopped.contention"
+    : "resume.stopped";
+  put("msg-notice", (m.resumeExhausted ? t(laneKey, {n: m.resumeExhausted}) : "") || noticeText(m.notice) || cut);
   put("msg-error", m.error || "");
 }
 // The tool that was still in flight when the stream died — the one the user sees frozen at
