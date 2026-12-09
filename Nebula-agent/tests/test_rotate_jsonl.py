@@ -17,7 +17,7 @@ import os, sys, shutil, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
-from rotate_jsonl import rotate, _list_hist
+from rotate_jsonl import rotate, _list_hist, _split_hist, _list_canon
 from rotate_logs import rotate_dir
 
 fails = 0
@@ -95,7 +95,61 @@ import rotate_logs
 rc = rotate_logs.main([d6, "--max-bytes", "50", "--keep", "3"])
 chk(rc == 0, "RD-main exit 0")
 
-for d in [d, d2, d3, d4, d5, d6]:
+# R7/R8/R9: ANOMALY-archive pile-up fix (the bug source). _list_hist must classify a
+# stamp-with-junk name (e.g. "p.jsonl.20261130-061358rounds") as ANOMALY and prune it FIRST,
+# while a real production stamp ("p.jsonl.20261210-010101") stays canonical & keep-counted.
+
+# R7: anomaly is recognized (not counted as a canonical history)
+d7, base7 = fresh("p.jsonl")
+open(base7, "w", encoding="utf-8").write("tiny")
+for suf in ["20261210-010101", "20261211-010101", "20261130-061358rounds", "20261130-061359recycle_trace"]:
+    open(os.path.join(d7, "p.jsonl." + suf), "w", encoding="utf-8").write("x")
+canon7, anom7 = _split_hist(base7)
+chk(canon7 == ["p.jsonl.20261210-010101", "p.jsonl.20261211-010101"],
+    "R7-canonical only the clean stamps (got %s)" % canon7)
+chk(anom7 == ["p.jsonl.20261130-061358rounds", "p.jsonl.20261130-061359recycle_trace"],
+    "R7-anomaly = stamp-with-junk names (got %s)" % anom7)
+
+# R8: under-cap no-op still deletes ALL anomaly and keeps canonical untouched (within keep)
+act8 = rotate(base7, 50, 3, stamp="never")
+chk("ok(size" in act8, "R8-under-cap ok")
+left8 = sorted(n for n in os.listdir(d7) if n.startswith("p.jsonl.") and n != "p.jsonl")
+chk(left8 == ["p.jsonl.20261210-010101", "p.jsonl.20261211-010101"],
+    "R8-anomaly deleted, canonical kept (got %s)" % left8)
+chk(not os.path.exists(os.path.join(d7, "p.jsonl.never")), "R8-no new hist on no-op")
+
+# R9: anomaly does NOT occupy a keep slot -> with exactly `keep` canonical + extra anomaly,
+# a rotation still prunes ALL anomaly AND keeps the newest `keep` canonical (not fewer).
+d9, base9 = fresh("q.jsonl")
+for suf in ["20261201-010101", "20261202-010101", "20261203-010101", "junk_suffixword"]:
+    open(os.path.join(d9, "q.jsonl." + suf), "w", encoding="utf-8").write("x")
+open(base9, "w", encoding="utf-8", newline="").write("Z" * 100)   # over cap -> force rotation+prune
+rotate(base9, 50, 3, stamp="20261204-010101")
+canon9 = _list_canon(base9)
+chk(canon9 == ["q.jsonl.20261202-010101", "q.jsonl.20261203-010101", "q.jsonl.20261204-010101"],
+    "R9-newest keep=3 canonical kept (got %s)" % canon9)
+chk("q.jsonl.junk_suffixword" not in os.listdir(d9), "R9-anomaly pruned even though count was at keep (pile-up gone)")
+
+# R9b LOAD-BEARING DECOY: a flat _list_hist that does NOT split anomaly would, when the count
+# is already <= keep, prune nothing and leave the anomaly forever (the exact 17 MB bug). Show
+# that _list_hist's anomaly-first ORDER is what makes the prune-from-front delete junk before
+# real history.
+d10, base10 = fresh("v.jsonl")
+# anomaly stamp is numerically LATER than the canonical (the real bug shape: the junk suffix
+# "rounds" rides on a big timestamp so it sorts to the END lexicographically and is never pruned
+# under the old flat sort). The canonical is the older, real history that MUST survive.
+for suf in ["20261210-010101", "20261220-061358rounds"]:
+    open(os.path.join(d10, "v.jsonl." + suf), "w", encoding="utf-8").write("x")
+order = _list_hist(base10)   # anomaly must sort to the FRONT so pop(0) deletes it first
+chk(order == ["v.jsonl.20261220-061358rounds", "v.jsonl.20261210-010101"],
+    "R9b-_list_hist anomaly-first (got %s)" % order)
+# naive flat lexicographic sort (the OLD behaviour): the canonical 20261210 sorts FIRST, so a
+# prune-from-front would delete the REAL history and leave the anomaly -> the exact 17 MB
+# pile-up. Assert the two orders differ so this decoy is load-bearing for anomaly-first.
+naive = sorted(["v.jsonl.20261210-010101", "v.jsonl.20261220-061358rounds"])
+chk(naive[0] != order[0], "R9b-DECOY: old lexicographic order prunes the canonical first -> anomaly-first is load-bearing")
+
+for d in [d, d2, d3, d4, d5, d6, d7, d9, d10]:
     shutil.rmtree(d, ignore_errors=True)
 
 print("\nROTATE-JSONL: TOTAL FAILS", fails)

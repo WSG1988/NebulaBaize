@@ -33,18 +33,56 @@ import sys
 import time
 
 
-def _list_hist(path):
+import re as _re
+
+# stamp classification (the ANOMALY-pile-up fix). The suffix is everything after "base.".
+#   CANONICAL : the exact production stamp "\d{8}-\d{6}" (what rotate() emits), or a short
+#               alpha stamp the gate injects (^[A-Za-z][A-Za-z0-9]*$) -- both are REAL histories.
+#   ANOMALY   : any other "base.<something>" (e.g. "20261130-061358rounds": a stamp glued to a
+#               trailing word) -- looks like history but is junk that must NOT occupy a keep
+#               slot. Pruned FIRST and unconditionally so it can never accumulate.
+_STAMP_CANON = _re.compile(r"^(?:\d{8}-\d{6}|[A-Za-z][A-Za-z0-9]*)$")
+
+
+def _split_hist(path):
+    """Return (canonical_sorted, anomaly_sorted) for "base.<suffix>" files in path's dir.
+    canonical = real stamps (kept up to keep); anomaly = stamp-with-junk (pruned first)."""
     base = os.path.basename(path)
     d = os.path.dirname(path) or "."
-    out = []
+    canon, anom = [], []
     for n in os.listdir(d):
         if n == base or not n.startswith(base + "."):
             continue
-        full = os.path.join(d, n)
-        if os.path.isfile(full):
-            out.append(n)
-    # suffix = everything after "base." ; keep-history naming uses a sortable stamp
-    return sorted(out)
+        if not os.path.isfile(os.path.join(d, n)):
+            continue
+        suffix = n[len(base) + 1:]
+        (canon if _STAMP_CANON.match(suffix) else anom).append(n)
+    return sorted(canon), sorted(anom)
+
+
+def _list_hist(path):
+    """Back-compatible flat view: anomaly FIRST then canonical (so prune-from-front deletes
+    junk before real history). Tests that inject a short stamp still see it as a history."""
+    canon, anom = _split_hist(path)
+    return anom + canon
+
+
+def _list_canon(path):
+    """Canonical histories only (what the keep quota applies to)."""
+    return _split_hist(path)[0]
+
+
+def _prune_anom(path, anom):
+    """Delete every ANOMALY (stamp-with-junk) history file; return how many were removed.
+    Best-effort: an OSError here just stops (the never-raise contract handles the rest)."""
+    n = 0
+    d = os.path.dirname(path) or "."
+    for name in anom:
+        try:
+            os.remove(os.path.join(d, name)); n += 1
+        except OSError:
+            break
+    return n
 
 
 def rotate(path, max_bytes, keep, stamp=None):
@@ -62,14 +100,16 @@ def rotate(path, max_bytes, keep, stamp=None):
     base = os.path.basename(path)
 
     # Always enforce history count, even on a no-op rotation, so stray old copies get pruned.
-    hist = _list_hist(path)
+    # ANOMALY (stamp-with-junk) is deleted FIRST and unconditionally (never counts against
+    # keep), then the canonical histories are trimmed to the newest `keep`.
+    canon, anom = _split_hist(path)
+    removed = _prune_anom(path, anom)
 
     if size <= max_bytes:
-        # trim to keep, delete oldest (lexicographically smallest stamps are oldest)
-        removed = 0
-        while len(hist) > keep:
+        # trim canonical to keep, delete oldest (lexicographically smallest stamps are oldest)
+        while len(canon) > keep:
             try:
-                os.remove(os.path.join(os.path.dirname(path) or ".", hist.pop(0)))
+                os.remove(os.path.join(os.path.dirname(path) or ".", canon.pop(0)))
                 removed += 1
             except OSError as exc:
                 return "error(trim:%s)" % exc
@@ -84,12 +124,12 @@ def rotate(path, max_bytes, keep, stamp=None):
         # 2) truncate base IN PLACE (do NOT move it) so any cached append handle stays valid
         with open(path, "w", encoding="utf-8"):
             pass
-        # 3) prune history to newest `keep`
-        hist = _list_hist(path)
-        removed = 0
-        while len(hist) > keep:
+        # 3) prune history: ANOMALY first (always), then canonical to the newest `keep`
+        canon, anom = _split_hist(path)
+        removed = _prune_anom(path, anom)
+        while len(canon) > keep:
             try:
-                os.remove(os.path.join(os.path.dirname(path) or ".", hist.pop(0)))
+                os.remove(os.path.join(os.path.dirname(path) or ".", canon.pop(0)))
                 removed += 1
             except OSError as exc:
                 return "error(prune:%s)" % exc
