@@ -1589,7 +1589,7 @@ const DEFAULTS = {thinking: "low", temperature: 1.0, top_p: 0.95, top_k: 20, max
                   maxCeiling: "", thinkBudget: "", answerFloor: "16384",
                   autoMemory: true, autoRulesMemory: true, memCompactIdleSec: MEM_FIELD_SPECS.memCompactIdleSec.def, memActivityGraceSec: MEM_FIELD_SPECS.memActivityGraceSec.def, memRulesMaxLines: MEM_FIELD_SPECS.memRulesMaxLines.def, memKbMaxLines: MEM_FIELD_SPECS.memKbMaxLines.def, memExpMaxLines: MEM_FIELD_SPECS.memExpMaxLines.def, memTierWindow: MEM_FIELD_SPECS.memTierWindow.def, fullModeMaxTurns: MEM_FIELD_SPECS.fullModeMaxTurns.def, fullModeMaxMinutes: MEM_FIELD_SPECS.fullModeMaxMinutes.def, autosteps: false, autostepsRec: true, autoResumeProposal: false, autoFullMode: false, autoresume: true, compactResume: true, stepsFold: true, toolRunOpen: false, debugFold: true, memFold: false,
 ledgerShowCards: false,
-                  autoresumeMax: 24, emptyRoundMax: 12, contentionMax: 2, earlyDoneCap: 2, ctxRefBudget: 6000, compactSummaryBudget: 8192, hideavoid: true, autoVerifyFix: true, defaultsVersion: 2, personaHeight: 0,
+                  autoresumeMax: 24, emptyRoundMax: 12, contentionMax: 2, earlyDoneCap: 3, ctxRefBudget: 6000, compactSummaryBudget: 8192, hideavoid: true, autoVerifyFix: true, defaultsVersion: 2, personaHeight: 0,
                    sidebarTabs: ["chat", "spark", "debug", "memory", "schedule", "monitor", "about", "donate"],
                    storageLimitMb: 200};
 // F1: always-on base system prompt. Fixes the gap where, with no workspace selected, the model got
@@ -3878,7 +3878,7 @@ let emptyRoundChain = 0;              // B: separate counter for the pure-thinki
 let earlyDoneChain = 0;             // D: separate counter for the premature-close lane (own budget), mirroring emptyRoundChain on purpose.
 const AUTO_RESUME_MAX = 24;           // A: raise floor so a normal long task runs to finish; s-autoresumeMax (drawer) overrides it when set.
 const AUTO_RESUME_FLOOR = 12;         // 2026-11 plan-A guard: the smallest main-chain cap we honour. A drawer value below this too-small floor falls back to DEFAULTS/AUTO_RESUME_MAX, so a stray small number (like a leftover 2) can no longer fuse-and-hand-back after only a couple of resumes.
-const EARLY_DONE_CAP = 2;             // 2026-11 Plan A: the premature-close (early-done) lane's OWN tiny budget. It only ever re-runs a task the model itself left boxes on and that is NOT waiting on the human; 2 is enough to nudge a genuinely unfinished task without dragging every 'looks done' answer into a long auto-chain.
+const EARLY_DONE_CAP = 3;             // 2026-11 Plan A: the premature-close (early-done) lane's OWN tiny budget. It only ever re-runs a task the model itself left boxes on and that is NOT waiting on the human; 2 is enough to nudge a genuinely unfinished task without dragging every 'looks done' answer into a long auto-chain.
 // Adaptive auto-compact threshold.
 //   settings.compactPct > 0 -> manual override (user pinned this percentage).
 //   settings.compactPct === 0 -> adaptive: 75% of the model's effective (native) window,
@@ -4777,6 +4777,22 @@ function syncBanners(bubble, m) {
     : m.resumeLane === "contention" ? "resume.stopped.contention"
     : "resume.stopped";
   put("msg-notice", (m.resumeExhausted ? t(laneKey, {n: m.resumeExhausted}) : "") || noticeText(m.notice) || cut);
+  // Early-done lane only: the banner is rendered through textContent, so a clickable
+  // "tune this knob" link can't live inside the i18n string (it would print literally).
+  // Append a real <a> to the node we just wrote, jumping straight to the drawer field.
+  if (m.resumeExhausted && m.resumeLane === "early") {
+    const nn = bubble.querySelector(":scope > .msg-notice");
+    if (nn) {
+      const fix = document.createElement("a");
+      fix.className = "msg-notice__fix";
+      fix.href = "#";
+      fix.setAttribute("role", "button");
+      fix.textContent = t("resume.stopped.early.fix");
+      fix.addEventListener("click", (ev) => { ev.preventDefault(); openDrawer(true); setTimeout(() => { const f = $("s-earlyDoneCap"); if (f) { f.focus(); if (f.scrollIntoView) f.scrollIntoView({block:"center"}); } }, 60); });
+      nn.appendChild(document.createTextNode(" "));
+      nn.appendChild(fix);
+    }
+  }
   put("msg-error", m.error || "");
 }
 // The tool that was still in flight when the stream died — the one the user sees frozen at
@@ -11178,7 +11194,7 @@ function loadDrawer(s = __SS()) {
   $("s-temp").value = s.temperature; $("s-topp").value = s.top_p; $("s-topk").value = s.top_k;
   $("s-max").value = s.max; $("s-ceiling").value = s.maxCeiling; $("s-seed").value = s.seed;
   $("s-thinkbudget").value = s.thinkBudget; $("s-answerfloor").value = s.answerFloor;
-  $("s-autoresumeMax").value = (s.autoresumeMax>0?s.autoresumeMax:24); $("s-emptyRoundMax").value = (s.emptyRoundMax>=0?s.emptyRoundMax:12); $("s-contentionMax").value = (s.contentionMax>=0?s.contentionMax:2); $("s-earlyDoneCap").value = (s.earlyDoneCap>=0?s.earlyDoneCap:2); $("s-ctxrefbudget").value = (function () { const v = +s.ctxRefBudget; return (Number.isFinite(v) && v >= CTX_REF_BUDGET_MIN && v <= CTX_REF_BUDGET_MAX) ? v : CTX_REF_BUDGET_CHARS; })(); $("s-csbudget").value = (function () { const v = +s.compactSummaryBudget; return (Number.isFinite(v) && v >= COMPACT_SUMMARY_BUDGET_MIN && v <= COMPACT_SUMMARY_BUDGET_MAX) ? v : COMPACT_SUMMARY_BUDGET_DEF; })();
+  $("s-autoresumeMax").value = (s.autoresumeMax>0?s.autoresumeMax:24); $("s-emptyRoundMax").value = (s.emptyRoundMax>=0?s.emptyRoundMax:12); $("s-contentionMax").value = (s.contentionMax>=0?s.contentionMax:2); $("s-earlyDoneCap").value = (s.earlyDoneCap>=0?s.earlyDoneCap:3); $("s-ctxrefbudget").value = (function () { const v = +s.ctxRefBudget; return (Number.isFinite(v) && v >= CTX_REF_BUDGET_MIN && v <= CTX_REF_BUDGET_MAX) ? v : CTX_REF_BUDGET_CHARS; })(); $("s-csbudget").value = (function () { const v = +s.compactSummaryBudget; return (Number.isFinite(v) && v >= COMPACT_SUMMARY_BUDGET_MIN && v <= COMPACT_SUMMARY_BUDGET_MAX) ? v : COMPACT_SUMMARY_BUDGET_DEF; })();
   $("s-show").setAttribute("aria-checked", String(!!s.show));
   $("s-esp").setAttribute("aria-checked", String(s.esp !== false));
   $("esp-row").hidden = !projectionLoaded();
@@ -11605,7 +11621,7 @@ $("s-apply").onclick = async () => {
               personaTokenWarn: (+($("s-pwarn").value) >= 1) ? +(+$("s-pwarn").value) : 600,
               memCompactChunkTokens: Math.min(12000, Math.max(0, +($("s-memchunk").value) || 0)),
               memCompactReservePct: Math.min(50, Math.max(5, +($("s-memreserve").value) || 25)),
-              autoresumeMax: ((Number($("s-autoresumeMax").value) || 24) >= AUTO_RESUME_FLOOR ? (Number($("s-autoresumeMax").value) || 24) : 24), emptyRoundMax: (parseInt($("s-emptyRoundMax").value,10)>=0?parseInt($("s-emptyRoundMax").value,10):12), contentionMax: (parseInt($("s-contentionMax").value,10)>=0?parseInt($("s-contentionMax").value,10):2), earlyDoneCap: (parseInt($("s-earlyDoneCap").value,10)>=0?parseInt($("s-earlyDoneCap").value,10):2), ctxRefBudget: (+$("s-ctxrefbudget").value >= CTX_REF_BUDGET_MIN && +$("s-ctxrefbudget").value <= CTX_REF_BUDGET_MAX) ? +$("s-ctxrefbudget").value : CTX_REF_BUDGET_CHARS, compactSummaryBudget: (+$("s-csbudget").value >= COMPACT_SUMMARY_BUDGET_MIN && +$("s-csbudget").value <= COMPACT_SUMMARY_BUDGET_MAX) ? +$("s-csbudget").value : COMPACT_SUMMARY_BUDGET_DEF,
+              autoresumeMax: ((Number($("s-autoresumeMax").value) || 24) >= AUTO_RESUME_FLOOR ? (Number($("s-autoresumeMax").value) || 24) : 24), emptyRoundMax: (parseInt($("s-emptyRoundMax").value,10)>=0?parseInt($("s-emptyRoundMax").value,10):12), contentionMax: (parseInt($("s-contentionMax").value,10)>=0?parseInt($("s-contentionMax").value,10):2), earlyDoneCap: (parseInt($("s-earlyDoneCap").value,10)>=0?parseInt($("s-earlyDoneCap").value,10):3), ctxRefBudget: (+$("s-ctxrefbudget").value >= CTX_REF_BUDGET_MIN && +$("s-ctxrefbudget").value <= CTX_REF_BUDGET_MAX) ? +$("s-ctxrefbudget").value : CTX_REF_BUDGET_CHARS, compactSummaryBudget: (+$("s-csbudget").value >= COMPACT_SUMMARY_BUDGET_MIN && +$("s-csbudget").value <= COMPACT_SUMMARY_BUDGET_MAX) ? +$("s-csbudget").value : COMPACT_SUMMARY_BUDGET_DEF,
               archiveOn: $("s-archiveon").getAttribute("aria-checked") === "true",
               cnThink: $("s-cnthink").getAttribute("aria-checked") === "true",
               stepsFold: $("s-stepsfold").getAttribute("aria-checked") === "true",

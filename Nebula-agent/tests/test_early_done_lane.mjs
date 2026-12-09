@@ -203,7 +203,9 @@ console.log("\n=== chaining did not break the existing empty lane (regression) =
 console.log("\n=== C: i18n keys present in BOTH zh and en blocks + B hard-constraint text ===");
 {
   const i18 = fs.readFileSync(path.join(WEB, "i18n.js"), "utf8");
-  const countKeyBothLang = (k) => i18.split(/\r?\n/).filter((l) => l.includes(k)).length;
+  // EXACT quoted-key match: "resume.stopped.early": must not also count the derived
+  // "resume.stopped.early.fix" banner-link key the same workstream added (prefix hit).
+  const countKeyBothLang = (k) => i18.split(/\r?\n/).filter((l) => l.includes('"'+k+'":')).length;
   check("resume.stopped.early exists in zh+en", countKeyBothLang("resume.stopped.early") === 2, "hits="+countKeyBothLang("resume.stopped.early"));
 
   // Language-agnostic: identify each chat.resume.cmd line by its CONTENT features (not by ASCII/non-ASCII),

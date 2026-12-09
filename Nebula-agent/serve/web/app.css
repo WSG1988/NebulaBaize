@@ -315,6 +315,10 @@ main { flex: 1; min-height: 0; display: flex; }
 .msg-notice { color: var(--st-warn-text); background: var(--st-warn-tint); border-radius: var(--st-r-md); padding: 10px 14px;
               font-size: var(--st-fs-md); }
 .msg-error + .msg-notice, .msg-notice + .msg-error, .st-bubble > .msg-notice + * { margin-top: var(--st-s-2); }
+/* early-done banner inline "tune this knob" link: clickable, jumps to the drawer field. 
+   Token-only so it tracks dark/light; --st-info-text reads on the warn-tint banner bg. */
+.msg-notice__fix { color: var(--st-info-text); text-decoration: underline; cursor: pointer;
+                   white-space: nowrap; font-weight: 600; }
 /* MCP tool calls inside an answer: one compact collapsible block per call */
 .st-bubble .tool-call { margin: var(--st-s-3) 0; }
 .tool-call > summary { min-width: 0; padding: 8px 12px; }
