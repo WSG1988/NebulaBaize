@@ -86,7 +86,7 @@ cd /d "<repo>" \
 1. 看 `Nebula-agent\data\backup.log`：每次运行追加一行 `PRECHECK OK …`（正常）或
    `PRECHECK FAIL diverged …`（曾有分叉但仍备份了）。超体积看 `.1/.2/.3` 历史。
 2. 看 `Nebula-agent\data\schedule_state.json` 的 `每日代码备份.last_run`（ts≈当日 03:00、`ok=true`）。
-3. 看主/镜像盘 `E:\星云备份\星云白泽备份`、`F:\星云备份\星云白泽备份` 是否新增当日
+3. 看主/镜像盘 `E:\星云备份\星云白泽`、`F:\星云备份\星云白泽` 是否新增当日
    `strata-bundle-YYYYMMDD-HHMMSS.bundle`。
 
 ## 相关代码 / 测试

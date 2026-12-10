@@ -25,8 +25,8 @@ Pure stdlib, <1s, importable: check_parity() is the reusable pure predicate.
 """
 import os, sys, glob, argparse
 
-DEFAULT_PRIMARY = "E:\\星云备份\\星云白泽备份"
-DEFAULT_MIRROR = "F:\\星云备份\\星云白泽备份"
+DEFAULT_PRIMARY = "E:\\星云备份\\星云白泽"
+DEFAULT_MIRROR = "F:\\星云备份\\星云白泽"
 
 
 def bundle_names(dest):

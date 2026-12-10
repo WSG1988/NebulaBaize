@@ -220,15 +220,15 @@
 
 ## 备份恢复
 
-- 备份是滚动的 git bundle（`--keep 14`），落在 E:（主盘）与 F:（镜像）的 `星云备份\星云白泽备份`，
+- 备份是滚动的 git bundle（`--keep 14`），落在 E:（主盘）与 F:（镜像）的 `星云备份\星云白泽`，
   每个都含全部 commits + 基线 tag。
 
 克隆最新的 bundle 即可在任意回滚点还原仓库（commits + tags）：
 
 ```bat
 :: 取最新 bundle 克隆还原（含全部 tag 回滚点），再 checkout 目标 tag
-for /f "delims=" %%F in ('dir /b /o-d "E:\星云备份\星云白泽备份\*.bundle" ^| more +0') do (
-  git clone "E:\星云备份\星云白泽备份\%%F" restore_dir
+for /f "delims=" %%F in ('dir /b /o-d "E:\星云备份\星云白泽\*.bundle" ^| more +0') do (
+  git clone "E:\星云备份\星云白泽\%%F" restore_dir
   git -C restore_dir checkout v-baseline-2026-11-21-h
   goto :done
 )
@@ -242,7 +242,7 @@ for /f "delims=" %%F in ('dir /b /o-d "E:\星云备份\星云白泽备份\*.bund
 （一个干净回滚点；账本清理块在还原树中可读），每一步 rc 均为 0：
 
 ```bat
-git clone "E:\星云备份\星云白泽备份\strata-bundle-20261121-182344.bundle" restore_dir
+git clone "E:\星云备份\星云白泽\strata-bundle-20261121-182344.bundle" restore_dir
 git -C restore_dir checkout v-baseline-2026-11-21-j
 git -C restore_dir rev-parse HEAD   :: 应得 48c7338935399a3bd4d7eef13a2524706d45802b
 ```

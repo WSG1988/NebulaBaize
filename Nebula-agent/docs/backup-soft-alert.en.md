@@ -106,7 +106,7 @@ Execution semantics (verified end-to-end on a real repo + real cmd):
    see `.1/.2/.3`.
 2. Look at `每日代码备份.last_run` in `Nebula-agent\data\schedule_state.json` (ts ≈ 03:00 that day,
    `ok=true`).
-3. Check whether the primary/mirror drives `E:\星云备份\星云白泽备份` and `F:\星云备份\星云白泽备份`
+3. Check whether the primary/mirror drives `E:\星云备份\星云白泽` and `F:\星云备份\星云白泽`
    gained a `strata-bundle-YYYYMMDD-HHMMSS.bundle` for the current day.
 
 ## Related code / tests

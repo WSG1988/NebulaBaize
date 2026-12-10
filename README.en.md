@@ -256,14 +256,14 @@ For the full mechanism, the three-library lifecycle, and how to curate it, see t
 ## Recovery
 
 - Backups are rolling git bundles (`--keep 14`), on E: (primary) and F: (mirror) under
-  `星云备份\星云白泽备份`. Each carries the full repo (commits + all baseline tags).
+  `星云备份\星云白泽`. Each carries the full repo (commits + all baseline tags).
 
 Clone the newest bundle to restore the repo at any rollback point (commits + tags):
 
 ```bat
 :: Clone the newest bundle (incl. all tag rollback points), then checkout the target tag
-for /f "delims=" %%F in ('dir /b /o-d "E:\星云备份\星云白泽备份\*.bundle" ^| more +0') do (
-  git clone "E:\星云备份\星云白泽备份\%%F" restore_dir
+for /f "delims=" %%F in ('dir /b /o-d "E:\星云备份\星云白泽\*.bundle" ^| more +0') do (
+  git clone "E:\星云备份\星云白泽\%%F" restore_dir
   git -C restore_dir checkout v-baseline-2026-11-21-h
   goto :done
 )
@@ -277,7 +277,7 @@ Verified on 2026-11-21: clone bundle `182344` → checkout `v-baseline-2026-11-2
 (a clean rollback point; the ledger cleanup block reads back in the restored tree), every step rc 0:
 
 ```bat
-git clone "E:\星云备份\星云白泽备份\strata-bundle-20261121-182344.bundle" restore_dir
+git clone "E:\星云备份\星云白泽\strata-bundle-20261121-182344.bundle" restore_dir
 git -C restore_dir checkout v-baseline-2026-11-21-j
 git -C restore_dir rev-parse HEAD   :: should print 48c7338935399a3bd4d7eef13a2524706d45802b
 ```

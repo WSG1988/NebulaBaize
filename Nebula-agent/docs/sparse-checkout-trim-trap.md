@@ -10,7 +10,7 @@
 
 `servers/`（MCP 服务脚本）与 `tools/`（回归/备份/脚手架脚本）整目录从工作树消失，
 但 git status 不报删除、git 仍认为它们存在；运行时大量工具报 `No such file` 或
-`ModuleNotFoundError`。须从 `E:\星云备份\星云白泽备份` 里的 bundle 恢复才找回。
+`ModuleNotFoundError`。须从 `E:\星云备份\星云白泽` 里的 bundle 恢复才找回。
 
 ## 根因（操作事故）
 

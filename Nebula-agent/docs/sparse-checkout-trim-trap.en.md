@@ -12,7 +12,7 @@ services were suddenly deleted", but they were merely hidden by sparse checkout.
 The `servers/` (MCP server scripts) and `tools/` (regression/backup/scaffold scripts) directories
 disappear from the working tree, yet git status reports no deletion and still tracks them. Many
 tools then fail at runtime with `No such file` or `ModuleNotFoundError`. They were only recoverable
-by restoring from the bundle under `E:\星云备份\星云白泽备份`.
+by restoring from the bundle under `E:\星云备份\星云白泽`.
 
 ## Root cause (operational accident)
 
