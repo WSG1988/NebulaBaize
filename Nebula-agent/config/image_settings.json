@@ -9,7 +9,7 @@
     "llm_vision": "E:\\QwenImage2.1Turbo\\models\\Encoder\\mmproj-Qwen-Image-2.1-Turbo-Abliterated-Uncensored-BF16.gguf",
     "args": [
       "--max-vram",
-      "3",
+      "0",
       "--vae-tiling",
       "--offload-to-cpu",
       "--mmap"

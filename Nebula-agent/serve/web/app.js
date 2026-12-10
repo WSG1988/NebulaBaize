@@ -11912,6 +11912,29 @@ async function browseInto(inputId, startPath, ext) {
   openBrowser(startPath || "");
 }
 
+// [MAXVRAM-ADAPTIVE 2026-12-12] --max-vram is a per-device GiB budget that sd-cli's --auto-fit
+// (default on) uses to place weights "according to available memory"; 0 = no budget cap = fully
+// adaptive to the real free VRAM at gen time, so a busy-GPU box never over-commits the graph
+// (the exact "RAM graph capacity exceeded / weight preparation failed" crash this replaces the
+// hand-tuned fixed value for). >0 = a fixed GiB cap. These two are PURE functions over the args
+// array so a jsdom gate can pin them; they replace the --max-vram <value> token pair in place.
+function applyVramToArgs(args, vram) {
+  const src = Array.isArray(args) ? args : [];
+  const out = [];
+  for (let i = 0; i < src.length; i++) {
+    if (String(src[i]) === "--max-vram") { i++; continue; }  // drop the flag AND its value token
+    out.push(src[i]);
+  }
+  const v = parseInt(String(vram), 10);
+  out.push("--max-vram", String(Number.isFinite(v) && v > 0 ? v : 0));  // non-numeric/<0 -> 0 (adaptive)
+  return out;
+}
+function vramFromArgs(args) {
+  const a = Array.isArray(args) ? args : [];
+  for (let i = 0; i < a.length; i++) if (String(a[i]) === "--max-vram") { const v = parseInt(String(a[i + 1]), 10); return String(Number.isFinite(v) ? v : 0); }
+  return "0";
+}
+
 async function loadImageSettings() {
   try {
     const r = await fetch("api/image-settings", {headers: headers()});
@@ -11928,6 +11951,7 @@ async function loadImageSettings() {
     if (el("img-cfg-llm"))             el("img-cfg-llm").value = local.llm || "";
     if (el("img-cfg-llm_vision"))      el("img-cfg-llm_vision").value = local.llm_vision || "";
     if (el("img-cfg-exe"))       el("img-cfg-exe").value = local.exe || "";
+    if (el("img-cfg-maxvram"))   el("img-cfg-maxvram").value = vramFromArgs(local.args);
     if (el("img-cfg-api-url"))   el("img-cfg-api-url").value = api.base_url || "";
     if (el("img-cfg-api-key"))   el("img-cfg-api-key").value = api.api_key || "";
     if (el("img-cfg-api-model")) el("img-cfg-api-model").value = api.model || "";
@@ -11953,6 +11977,9 @@ async function saveImageSettings() {
   let existingArgs = [];
   try { const gr = await fetch("api/image-settings", {headers: headers()}); if (gr.ok) existingArgs = ((await gr.json()).local || {}).args || []; }
   catch (e) { /* offline/read failed -> keep [] and let the POST surface the real error */ }
+  // [MAXVRAM-ADAPTIVE 2026-12-12] the img-cfg-maxvram control is now the source of truth for the
+  // --max-vram segment; rewrite it into the carried-over args (0 = adaptive to real free VRAM).
+  existingArgs = applyVramToArgs(existingArgs, el("img-cfg-maxvram") ? el("img-cfg-maxvram").value : "0");
   const body = {
     mode,
     local: { model_dir, exe, diffusion_model: dm, vae: vaeV, llm: llmV, llm_vision: vis, args: existingArgs },

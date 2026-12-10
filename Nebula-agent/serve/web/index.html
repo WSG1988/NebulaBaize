@@ -538,6 +538,14 @@
                      placeholder="path to sd-cli (optional)" autocomplete="off" spellcheck="false"></label>
             <button type="button" class="st-btn st-btn--ghost" id="img-cfg-browse-exe" data-i18n="img.cfg.browse">Browse…</button>
           </div>
+          <!-- [MAXVRAM-ADAPTIVE 2026-12-12] --max-vram is a per-device GiB budget sd-cli's
+               --auto-fit caps placement to; 0 = adaptive to the real free VRAM at gen time
+               (never over-commits the graph on a busy-GPU box), >0 = a fixed GiB cap. -->
+          <div class="img-row">
+            <label class="st-field" style="flex:1"><span data-i18n="img.cfg.maxvram">显存预算 (GiB，0=自适应)</span>
+              <input class="st-input" id="img-cfg-maxvram" type="number" min="0" max="96" step="1" value="0"
+                     data-i18n-attr="title:img.cfg.maxvram.hint" title="0 = follow the real free VRAM; set a GiB cap only if you know you need one"></label>
+          </div>
           <span class="composer-hint" data-i18n="img.cfg.local_note">Fill paths then Save.</span>
           <!-- external API slot -->
           <div class="img-row">
