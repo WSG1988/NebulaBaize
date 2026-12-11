@@ -78,8 +78,43 @@ def existing_gateway_pids() -> list[int]:
 existing_gateway_pids.streak = 0
 
 
+def existing_launcher_pids() -> list[int]:
+    """run_standalone.bat launcher processes (cmd.exe /c "...run_standalone.bat") in this
+    workspace. launch() used to start a FRESH run_standalone.bat every time 8099 was down even
+    when a previous one was still spinning its :loop; those extra bats each retry to bind 8099,
+    fail with the port already in use (rc != 0) and their :loop re-launches again, stacking into
+    a restart storm (2026-12-12 星云交易系统). This is the watchdog's OWN launched instance --
+    existing_gateway_pids() does not see it (it only queries gateway.py). Pure-ASCII match
+    string dodges the code-page trap. Returns [] on query failure so a truly-dead gateway is
+    never parked forever (fail-open)."""
+    if sys.platform != "win32":
+        return []
+    try:
+        r = subprocess.run(
+            ["powershell", "-NoProfile", "-Command",
+             "Get-CimInstance Win32_Process -Filter \"Name='cmd.exe'\" | "
+             "Where-Object { $_.CommandLine -match 'run_standalone[.]bat' } | "
+             "Select-Object -ExpandProperty ProcessId"],
+            capture_output=True, timeout=10, cwd=ROOT)
+        return [int(x) for x in r.stdout.decode("utf-8", "replace").split() if x.strip().isdigit()]
+    except Exception as exc:  # noqa: BLE001
+        print(f"[watchdog] launcher 查询失败 {exc!r}（本轮按无 launcher 处理）", file=sys.stderr)
+        return []
+
+
 def launch() -> None:
     # win32：新建控制台窗口，独立于看门狗；run_standalone.bat 内部已含重启循环。
+    # 2026-12-12 (A): THIS launcher is the watchdog's own previously-started run_standalone.bat.
+    # If one is still alive (its :loop already owns the relaunch responsibility), starting a
+    # second one only stacks another process that fails to bind 8099 and re-launches via its
+    # own :loop -- the restart-storm amplifier. Skip this launch; the live bat will bring the
+    # gateway back. This is the single choke point every launch() call funnels through.
+    if sys.platform == "win32":
+        live = existing_launcher_pids()
+        if live:
+            print(f"[watchdog] 8099 未监听，但已有 run_standalone.bat 在跑 PID {live}"
+                  f"（其 :loop 已负责重拉）——跳过本次拉起以免双 bat 抢端口")
+            return
     # 2026-12-01: 新控制台以最小化态启动（STARTF_USESHOWWINDOW + SW_SHOWMINIMIZED），
     # 根治看门狗每次重启 8099 都弹出抢焦点的正常显示命令行窗口；保留
     # CREATE_NEW_CONSOLE 使其独立于看门狗、不随看门狗退出而被带倒。
