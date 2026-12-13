@@ -154,6 +154,61 @@ def main() -> int:
           pm.get("shell") == "shell__exec" and pm.get("memory") == "memory__recall", pm)
     check("prefix map: multi-tool server absent (ambiguous)", "filesystem" not in pm, pm)
 
+    # ── Anthropic / Claude native call syntax (2026-12-10 星云交易系统 report) ───────
+    # A Claude-class upstream emits calls attribute-style -- <invoke name="TOOL"> + <parameter
+    # name="P"> children, wrapped in <function_calls> -- which the Qwen-shaped regexes used to
+    # DEAD-MISS: the call was neither rescued, flagged, nor cleaned, so the raw XML sat in
+    # history and was re-emitted every turn = the 说"继续"就重复 loop. These lock the fix.
+    sample = ('Now let me read that.\\n<function_calls>\\n<invoke name="shell__exec">\\n'
+              '<parameter name="command">cd /d "E:\\Strata" && python _read.py</parameter>\\n'
+              '<parameter name="timeout">20</parameter>\\n</invoke>\\n</function_calls>')
+    c, cl = text_tool_calls(sample, KNOWN)
+    check("anthropic: the screenshot call is rescued as exactly one shell__exec",
+          len(c) == 1 and c[0]["function"]["name"] == "shell__exec", c)
+    a = json.loads(c[0]["function"]["arguments"]) if c else {}
+    check("anthropic: parameters parsed incl. numeric timeout as an INT (executor-safe types)",
+          a.get("command", "").startswith("cd /d") and a.get("timeout") == 20, a)
+    check("anthropic: recovered answer carries no stray invoke/function_calls tags",
+          "invoke" not in cl and "<function_calls>" not in cl and "Now let me read that." in cl, cl)
+    # quote-permissive: single-, double- and bare-name all resolve to the same real tool
+    for _q in ('"', "'", ''):
+        _qn = (_q + "shell__exec" + _q) if _q else "shell__exec"
+        _t = '<invoke name=%s><parameter name="command">ls</parameter></invoke>' % _qn
+        _c, _ = text_tool_calls(_t, KNOWN)
+        check("anthropic: name quoting variant %r rescued" % (_q or "bare"),
+              len(_c) == 1 and _c[0]["function"]["name"] == "shell__exec", _c)
+    # NEGATIVE (prose pollution guard): an explanation that MENTIONS the format with an
+    # unknown name and NO parameter block must NOT execute and NOT be a hallucination.
+    prose = 'Claude Code writes tools as <invoke name="search_docs">...</invoke> tags.'
+    pc, _ = text_tool_calls(prose, KNOWN)
+    check("anthropic: format-explanation prose with unknown name is not executed", pc == [], pc)
+    check("anthropic: format-explanation prose is not a hallucination",
+          hallucinated_tool_call(prose, KNOWN) is False)
+    # an unknown ANTHROPIC name that DOES carry a <parameter name=> block IS an attempted action
+    hall = '<invoke name="do_the_thing"><parameter name="x">1</parameter></invoke>'
+    check("anthropic: unknown name + a parameter block = an attempted action",
+          hallucinated_tool_call(hall, KNOWN) is True)
+    # one-underscore rescue must apply to the Anthropic name too, and NOT be flagged
+    one = '<invoke name="shell_exec"><parameter name="command">ls</parameter></invoke>'
+    oc, _ = text_tool_calls(one, KNOWN)
+    check("anthropic: one-underscore name rescued to the real name",
+          len(oc) == 1 and oc[0]["function"]["name"] == "shell__exec", oc)
+    check("anthropic: a rescued name is not reported as a hallucination",
+          hallucinated_tool_call(one, KNOWN) is False)
+    # DIFFERENTIAL / DECOY (load-bearing): with the Anthropic rescue path disabled (point the
+    # regex at a never-matching pattern), the SAME worked sample drops to zero calls -- so the
+    # fix, not the fixture, is what rescues it. (text_tool_calls closes over toolcall_parse's
+    # module globals; patching the module attribute is the precise single-point disable.)
+    import toolcall_parse as _tpc
+    _saved = _tpc._INVOKE_RE
+    try:
+        _tpc._INVOKE_RE = __import__("re").compile(r"(?!x)x")
+        _old, _ = text_tool_calls(sample, KNOWN)
+    finally:
+        _tpc._INVOKE_RE = _saved
+    check("DECOY: disabling the Anthropic regex flips the worked call to a drop (load-bearing)",
+          _old == [], _old)
+
     print(f"\nTOOLCALL-FUZZ: {len(OK)} checks passed")
     return 0
 

@@ -29,11 +29,27 @@ import re
 
 _CALL_FUNC_RE = re.compile(r"<function=([A-Za-z0-9_.\-]+)\s*>(.*?)(?:</function>|\Z)", re.S)
 _CALL_PARAM_RE = re.compile(r"<parameter=([A-Za-z0-9_.\-]+)\s*>(.*?)(?:</parameter>|\Z)", re.S)
-# Bare tags only. `<function=name>` is deliberately NOT matched: that is either a call (handled
-# above) or prose about the format, and stripping it would mangle a legitimate explanation.
-_STRAY_CALL_TAG_RE = re.compile(r"</?(?:tool_call|tool_response|function|parameter)\s*>", re.I)
+# Anthropic / Claude native call syntax (2026-12-10 星云交易系统 report). A Claude-class
+# upstream emits calls attribute-style -- <invoke name="TOOL"> with <parameter name="P">VALUE
+# children, wrapped in <function_calls>. The Qwen-shaped regexes above expect `<function=NAME>`
+# / `<parameter=P>` (name as the attribute VALUE, no `name=`, no quotes) and so DEAD-MISS this
+# shape: the call was not rescued (both call regexes key off `<function=`/`<parameter=`), not
+# flagged hallucinated (same), and not cleaned (the stray regex did not list invoke /
+# function_calls) -- the raw XML then sat in history and was re-emitted every turn = the 说"继续"
+# 就重复 loop. The name= quote is optional and matched permissively; BOTH new regexes keep the
+# SAME group layout as their Qwen counterparts (group 1 = name, group 2 = body/value) so the
+# recovery + param loops below are shared verbatim between the two syntaxes.
+_INVOKE_RE = re.compile(r"<invoke\s+name=[\x27\"]?([A-Za-z0-9_.\-]+)[\x27\"]?\s*>(.*?)(?:</invoke>|\Z)", re.S)
+_INVOKE_PARAM_RE = re.compile(r"<parameter\s+name=[\x27\"]?([A-Za-z0-9_.\-]+)[\x27\"]?\s*>(.*?)(?:</parameter>|\Z)", re.S)
+# Bare tags only. `<function=name>` / `<invoke name=...>` are NOT matched here: they are either
+# a call (handled above) or prose about the format; stripping them would mangle an explanation.
+# The bare WRAPPERS/CLOSERS (tool_call, function_calls, invoke, parameter) ARE stripped.
+_STRAY_CALL_TAG_RE = re.compile(
+    r"</?(?:tool_call|tool_response|function_calls|function|invoke|parameter)\s*>", re.I)
 _ANY_CALL_MARKUP = ("<function=", "<tool_call", "</function>", "</tool_call>",
-                    "<parameter=", "</parameter>")
+                    "<parameter=", "</parameter>",
+                    "<invoke ", "<invoke\n", "<invoke\t", "<invoke/", "</invoke>",
+                    "<function_calls", "</function_calls>", "<parameter name=", "<parameter\nname=")
 
 # ---------------------------------------------------------------------------
 # Fence-name + checklist fingerprint (2026-11 report: bare plan/next-steps
@@ -104,10 +120,14 @@ def text_tool_calls(text: str, known: set | None = None):
     calls, spans = [], []
     norm_map = {_norm_tool(k): k for k in known} if known else {}
     prefix_map = _prefix_tool_map(known) if known else {}
-    for m in _CALL_FUNC_RE.finditer(text):
-        name = m.group(1).strip()
+    def _recover(m, param_re):
+        """Build one structured call from a matched call span (group 1 = name, group 2 =
+        body) whose children are matched by `param_re` (group 1 = pname, group 2 = pval).
+        Shared by the Qwen and Anthropic shapes. Returns the resolved name and appends the
+        call+span, or None (left as prose) when the name does not map to a real tool."""
+        name = (m.group(1) or "").strip()
         if not name:
-            continue
+            return None
         if known is not None and name not in known:
             # Tolerant name matching: the model sometimes writes `shell_exec` (one
             # underscore) or `shell-exec` when the real tool is `shell__exec` (the
@@ -115,15 +135,15 @@ def text_tool_calls(text: str, known: set | None = None):
             # call -- an unrun markup call is exactly what users report as "工具调不动".
             real = norm_map.get(_norm_tool(name))
             if real is None:
-                # Second tolerance layer: the model wrote only the SERVER half
-                # (`<function=shell>` for `shell__exec`). Safe only for a server that
-                # contributes exactly one tool to `known` -- no guessing involved.
+                # Second layer: the model wrote only the SERVER half (`<function=shell>` /
+                # `<invoke name="shell">` for `shell__exec`). Safe ONLY for a single-tool
+                # server -- no guessing.
                 real = prefix_map.get(_norm_tool(name))
             if real is None:
-                continue
+                return None
             name = real
         args = {}
-        for pm in _CALL_PARAM_RE.finditer(m.group(2)):
+        for pm in param_re.finditer(m.group(2)):
             pname, pval = pm.group(1).strip(), pm.group(2).strip()
             try:
                 pval = json.loads(pval)       # `true`/`3`/`{"a":1}` -> real JSON value
@@ -133,14 +153,25 @@ def text_tool_calls(text: str, known: set | None = None):
         calls.append({"function": {"name": name,
                                    "arguments": json.dumps(args, ensure_ascii=False)}})
         spans.append((m.start(), m.end()))
+        return name
+    for m in _CALL_FUNC_RE.finditer(text):
+        _recover(m, _CALL_PARAM_RE)
+    for m in _INVOKE_RE.finditer(text):
+        _recover(m, _INVOKE_PARAM_RE)
     if not calls:
-        # No call to recover. Clean orphan tags only when there is no `<function=` at all --
-        # an explanation that quotes the format is left exactly as written.
-        if "<function=" not in text:
+        # No call to recover. Clean orphan tags only when the text carries NO real call
+        # opener of EITHER syntax -- a `<function=` / `<invoke ` explanation that merely
+        # quotes the format is left exactly as written; orphan CLOSERS are still removed.
+        if "<function=" not in text and "<invoke" not in text:
             return [], _STRAY_CALL_TAG_RE.sub("", text)
         return [], text
+    order = sorted(range(len(spans)), key=lambda i: spans[i][0])   # calls <-> spans parallel
+    calls = [calls[i] for i in order]
     keep, last = [], 0
-    for s, e in spans:
+    for i in order:
+        s, e = spans[i]
+        if e <= last:
+            continue                               # a nested/dup span already consumed
         keep.append(text[last:s])
         last = e
     keep.append(text[last:])
@@ -212,6 +243,20 @@ def hallucinated_tool_call(text: str, known: set | None) -> bool:
             return True                  # fence name + checklist fingerprint = attempted action
         if _CALL_PARAM_RE.search(m.group(2)) or "</parameter>" in m.group(2):
             return True                  # unknown name + a parameter block = an attempted action
+    # Anthropic/Claude shape: same rule. An unknown <invoke name="X"> + a <parameter name=...>
+    # block is an attempted-but-dropped action the loop must RESUME, not silently break on.
+    # Names a `known`/one-underscore/bare-prefix rescue would map back were NOT dropped, so
+    # they must not be reported as a hallucination (mirrors the Qwen rescue-skip above).
+    for m in _INVOKE_RE.finditer(text):
+        name = (m.group(1) or "").strip()
+        if not name or name in known:
+            continue
+        if _norm_tool(name) in norm_known or _prefix_tool_map(known).get(_norm_tool(name)):
+            continue                     # a rescue maps it back -> it WAS recovered, not a drop
+        if name.lower() in _MD_FENCE_NAMES and _CHECKLIST_RE.search(m.group(2)):
+            return True
+        if _INVOKE_PARAM_RE.search(m.group(2)) or "</parameter>" in m.group(2):
+            return True
     return False
 
 
