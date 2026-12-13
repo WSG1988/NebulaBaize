@@ -61,6 +61,23 @@ class Step:
     final: bool = False
 
 
+# Self-limiting / resume meta-voice: the agent narrating that it ran out of tools or
+# stopped honestly, or the boilerplate that restarts an interrupted task. This is the
+# model's OWN narration, never a reusable task conclusion; distilling it and then
+# auto-recalling it makes future agents imitate the early stop (the resume self-repeat
+# loop bug). Treat rounds containing these as ephemeral (not episodic, not semantic).
+_EPHEMERAL_STOP_MARKERS = (
+    "工具调用已达上限", "已达上限", "据实停点", "据实收尾", "据实点明",
+    "尚未落地", "不谎称", "如实收尾", "提前收尾", "在停点", "我据实",
+    "继续完成刚才被打断", "继续完成刚才被压缩打断", "继续完成刚才被工具轮数",
+    "工具轮数上限", "hit the tool limit", "tool calls reached the limit",
+    "continue the interrupted task", "resume the interrupted task",
+)
+_RESUME_TASK_PREFIXES = (
+    "继续完成刚才", "接着把剩下的工作做完", "按照你的建议进行",
+    "continue the interrupted", "resume the interrupted", "go ahead with your",
+)
+
 class AgentLoop:
     def __init__(self, client: StrataClient, executor: Executor,
                  max_rounds: int = 32, on_event=None,
@@ -175,6 +192,10 @@ class AgentLoop:
         """
         if self.episodic is None and self.semantic is None:
             return
+        # Ephemeral early-stop / resume meta-voice never becomes durable memory: the
+        # guard is at the _distill entry so BOTH episodic and semantic are skipped.
+        if self._is_ephemeral_stop(user_message, final):
+            return
         tools_used = sorted({s.tool for s in trace if s.tool})
         event = (f"task: {user_message[:120]} | "
                  f"tools: {', '.join(tools_used) if tools_used else 'none'} | "
@@ -229,6 +250,19 @@ class AgentLoop:
             if self._skill_helpers().matches_trigger(meta, user_message):
                 self.on_event({"type": "skill-surface", "server": server,
                                "skill": meta.get("name", ""), "task": (user_message or "")[:120]})
+
+    @staticmethod
+    def _is_ephemeral_stop(user_message: str, final: str) -> bool:
+        """True if this round is the agent self-narrating an early stop, or the
+        resume boilerplate -- never a reusable task conclusion, so it must not be
+        distilled (would poison _auto_recall and be imitated as an early stop)."""
+        f = (final or "")
+        u = (user_message or "").strip()
+        if any(m in f for m in _EPHEMERAL_STOP_MARKERS):
+            return True
+        if any(u.startswith(p) for p in _RESUME_TASK_PREFIXES):
+            return any(m in f for m in ("尚未落地", "尚未", "已落刀", "现实测", "尚未运行"))
+        return False
 
     @staticmethod
     def _is_durable(final: str) -> bool:

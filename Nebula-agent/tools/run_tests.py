@@ -584,6 +584,7 @@ SUITES = [
     "tests/test_adversarial_llm.py",
 
     "tests/test_toolcall_fuzz.py",
+    "tests/test_distill_ephemeral_stop.py",   # 2026-12-13: AgentLoop._distill skips the model's own early-stop / resume meta-voice (no episodic, no semantic) -> kills the auto-recall self-fulfilling "5 tools -> I hit the cap" early-stop loop; behaviour + DECOY + static _distill-precedes-episodic.log lock
 
     "tests/test_stream_clean.py",
 
