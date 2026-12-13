@@ -399,3 +399,5 @@ backup-bundle 双盘防分叉：prune 不得按「各盘物理现存」各自独
 凡门禁/CI 核对的对象"按惯例只活在本地"（如 baseline tag 从不推远端）时，CI deref/读取不到属预期稳态，判据必须降级为 SKIP 而非 FAIL；本地回归网（对象可见处）才跑 load-bearing 证明，CI 退为展示通道
 诊断"CI 红/工作流失败"必须 gh run view <runId> --log-failed 读真日志定位失败发生在哪一步，再 ls-remote/读配置坐实机制，不得停留在"本机 vs CI 差异"的推断层就改代码下结论（本机跑绿≠这次真走了 CI 那条路径的同源延伸：本机跑通也不代表 CI 卡在你说的那一步）
 baseline tag 升级账本速览节的"降级旧行"技巧：旧当前行 marker 含业务词（"当前最新回滚点 = "）会在历史独立节命中 N 次不唯一；改用「marker + 反引号包住的 tag token」拼成整体作唯一锚点，一次 replace 同时完成「插入新当前行 + 把旧行 marker 改成 marker+（上一）」，比逐行锚点稳且原子
+跑 --full 复验回退点前，若工作树有「别线 tracked 漂移」（config/models.json、image_gallery.json、prompt_book.json、仓库根 fs_allowed_roots.txt 等非钩子白名单 config/mcp_servers.json 的文件），post-green 钩子 _rollback_verify.py 会 exit(2) abort 致 RED；用 `git stash push -m ...`（无 pathspec 全量）无损 stash→跑 --full→`git stash pop` 原样还原，别线内容一字不改；--full 输出重定向必须进 gitignored 目录（data/），勿进 tools/（tools/_*.txt 的 untracked 会以 `?` 前缀计入 post-green 的 -z 脏树判定致 abort）
+baseline 账本「速览最新回滚点」指针行正文绝不能含「上一」/「previous」二字（含中英），否则门禁 tools/ledger_speedview_pointer.py 的 parse_speedview_latest（按"行含上一/previous 即视为降级行跳过"）会误跳该新行、误锁历史节旧行致 S5 RED；新最新行表达"退位"语义用「退居次位」/「steps back a notch」替代
