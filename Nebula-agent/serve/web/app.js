@@ -6334,7 +6334,14 @@ async function renderStoreLines(store, scope, container) {
     const mv = destScope
       ? '<button class="st-btn st-btn--ghost st-btn--sm" data-a1-move="' + esc(rowText) + '" data-a1-scope="' + esc(scope) + '" data-a1-dest="' + esc(destScope) + '" data-a1-store="' + esc(store) + '">' + esc(t(destScope === "global" ? "mem.a1.toGlobal" : "mem.a1.toWs")) + '</button>'
       : "";
-    return '<div class="kb-source" data-mem-src="' + esc(rowText) + '"><span class="kb-source__name" title="' + esc(rowText) + '">' + esc(rowText) + '</span>' + mv + '</div>';
+    const _heat = (typeof memLineHeat === "function")
+      ? memLineHeat(rowText, (memUsage && typeof memUsage === "object") ? memUsage : {}, (typeof memTierWin === "function" ? memTierWin() : undefined))
+      : null;
+    const _hb = _heat
+      ? '<span class="mem-heat-badge ' + (_heat.hot ? 'mem-heat-badge--hot' : 'mem-heat-badge--cold') + '" title="' + esc(_heat.matched ? (t("mem.heat.score") + ": " + Math.round(_heat.score * 100) / 100) : t("mem.heat.untracked")) + '">'
+        + esc(_heat.hot ? t("mem.heat.hot", { n: _heat.hits }) : t("mem.heat.cold", { n: _heat.hits })) + '</span>'
+      : "";
+    return '<div class="mem-heat-item">' + _hb + '<div class="kb-source" data-mem-src="' + esc(rowText) + '"><span class="kb-source__name" title="' + esc(rowText) + '">' + esc(rowText) + '</span>' + mv + '</div></div>';
   }).join("");
   if (typeof memTranslateFill === "function") memTranslateFill(container);   // A2: paint translated view over data-mem-src
 }

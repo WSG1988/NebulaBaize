@@ -1793,3 +1793,14 @@ a.st-url[contenteditable="false"] { display: inline; padding: 0 1px; border-radi
 #ins-ctx-split { color: var(--st-info); }
 /* 2026-12: 上下文占用主读数(#ins-ctx-sub, 如「109k / 164k tokens」)与构成行同款 --st-info 蓝——二者同属中性上下文读数, 主人明确同色。同样用 id 特异性覆盖 .muted, 不建全局类。注: 模型未加载时该元素显示空态文案(insp.ctx.empty), 也会随色——info 属中性信息语义, 不违和。 */
 #ins-ctx-sub { color: var(--st-info); }
+
+/* B 2026-12: per-entry memory heat badge (read-only). hot = line the prompt keeps
+   verbatim (>=MEM_HOT_SCORE); cold = folded / zero-recall candidate to prune. Uses
+   theme tokens only (dark/light safe). Badge is a SIBLING of .kb-source so the A2
+   translate fill (which rewrites .kb-source textContent) never erases it. */
+.mem-heat-item { display: flex; align-items: flex-start; gap: 6px; }
+.mem-heat-item > .kb-source { flex: 1 1 auto; min-width: 0; }
+.mem-heat-badge { flex: 0 0 auto; font-size: 11px; line-height: 1.4; border-radius: var(--st-r-sm, 6px);
+  padding: 1px 6px; white-space: nowrap; }
+.mem-heat-badge--hot { color: var(--st-warn-text); background: var(--st-warn-tint); }
+.mem-heat-badge--cold { color: var(--st-muted, #888); background: color-mix(in srgb, var(--st-muted, #888) 12%, transparent); }

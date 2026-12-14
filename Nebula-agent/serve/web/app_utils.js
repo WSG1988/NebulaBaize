@@ -508,6 +508,27 @@ function _memRecScore(rec, nowMs) {
 // Compose the injected block for one store. Under budget -> full (unchanged). Over
 // budget -> per-line score; hot lines kept verbatim, cold lines folded into a counted
 // hint. No/empty ledger -> no line scores -> the EXACT old summary-only fold.
+// Display-only heat readout (B, 2026-12). Reuses _memMatchedRecs + _memRecScore (the
+// SAME primitives _memTier uses to decide hot/cold on injection), so a badge marked hot
+// is exactly a line the prompt keeps verbatim, and a cold badge is a folded line. The
+// four .md cards borrow semantic-ledger hits via text shingle matching, so untracked=0
+// means "this exact line has never been recalled" (the case the human wants to see to
+// prune zero-use noise). NO behavioural change: this is read-only.
+function memLineHeat(lineText, usage, win) {
+  var recs = _memLedgerRecs(usage || {});
+  var lineN = _memNormText(lineText);
+  if (lineN.length < 12) return { hot: false, hits: 0, score: 0, matched: false };
+  var matched = _memMatchedRecs(lineN, recs, win);
+  var nowMs = Date.now();
+  var maxScore = 0, totalHits = 0;
+  for (var m = 0; m < matched.length; m++) {
+    var sc = _memRecScore(matched[m], nowMs);
+    if (sc > maxScore) maxScore = sc;
+    totalHits += (matched[m].hits || 0);
+  }
+  return { hot: maxScore >= MEM_HOT_SCORE, hits: totalHits, score: maxScore, matched: matched.length > 0 };
+}
+
 function _memTier(label, content, usage, threshold, win, forceSummary) {
   if (!content || !content.trim()) return "";
   var trimmed = content.trim();
