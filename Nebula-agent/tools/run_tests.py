@@ -595,6 +595,7 @@ SUITES = [
     #  reads each <audit>.cold.md -> grouped {store,count,entries}; empty ws / absent file -> []; a
     #  non-dir ws -> [] (no traversal via _resolve_workspace); malformed line skipped; non-GET -> 405
     "tests/test_mem_cold_frontend.mjs",   # 2026-12 B cold-archive frontend: renderColdCard renders one
+    "tests/test_cold_restore_jsdom.mjs",   # 2026-12 cold-restore core contract: drive restoreColdEntry(store,text) as a closure-bound fn; restored line lands in LIVE first (dedupe), COLD cleanup is best-effort try/catch -> a cold-write THROW still leaves the line in LIVE (never absent from BOTH); DECOY hand-written variant with live-write AFTER the cold fsWrite strands the line on the same throw -> order is load-bearing
     #  row + a [data-cold-restore] button per archived entry + sum; DECOY (drop the data-attr) -> 0
     #  buttons (load-bearing); restoreColdEntry static order = live-store append BEFORE cold prune;
     #  index.html three-place sync (cold subtab + cold card both present)
