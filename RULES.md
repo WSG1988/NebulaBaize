@@ -403,3 +403,5 @@ baseline tag 升级账本速览节的"降级旧行"技巧：旧当前行 marker 
 baseline 账本「速览最新回滚点」指针行正文绝不能含「上一」/「previous」二字（含中英），否则门禁 tools/ledger_speedview_pointer.py 的 parse_speedview_latest（按"行含上一/previous 即视为降级行跳过"）会误跳该新行、误锁历史节旧行致 S5 RED；新最新行表达"退位"语义用「退居次位」/「steps back a notch」替代
 清"历史记忆污染"时「文本命中某措辞」不能直接当删除判据：auto-distill的续跑记录常夹带真实可复用结论(如"没有逻辑冲突""某分支已实现")，盲删违反"不误删durable学习"铁律——须dump全文人工逐条核；治本优先代码层堵源头(在写入侧过滤)而非nuke历史库
 账本速览「降级行」marker 必须含「上一」/(previous) 才会被 ledger_speedview_pointer 门禁 LATEST_RE 与关键字双重跳过；最新行正文用「退居次位」（不含上一）才安全。降级行漏掉降级关键字会被误判成第二个 latest 触发 P2 红
+凡真改用户长期记忆库的「自动淘汰」功能必须：opt-in 默认关（五处接线）+ 归档而非物理删（复用现成 .cold.md 冷归档语义、可还原）+ 判据取最严 AND（untracked 零召回本身即最安全信号）+ 敏感存储（rules）调用点与函数内双重拒绝
+接「按引用缓存 flatten 结果」的原语到行级循环时，调用点读 settings 用 __SS().field（与同作用域既有 memCompactLLM 读法一致），勿臆造 getter 名
