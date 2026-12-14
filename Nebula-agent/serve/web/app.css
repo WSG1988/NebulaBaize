@@ -1115,19 +1115,19 @@ body.ins-collapsed .st-inspector__head { justify-content: center; padding: 0; }
 /* ---------------------------------------------------------------- proposal decision cards */
 .proposals { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .proposals__title { width: 100%; font-size: var(--st-fs-xs); color: var(--st-ink-muted); }
-.proposal { border: 1px solid var(--st-border, #2a3344); border-radius: var(--st-r-card, 10px);
-  background: var(--st-surface-2, #161c26); overflow: hidden; }
+.proposal { border: 1px solid var(--st-line); border-radius: var(--st-r-card, 10px);
+  background: var(--st-surface); color: var(--st-ink); overflow: hidden; }
 .proposal__head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; cursor: pointer; list-style: none; }
 .proposal__head::-webkit-details-marker { display: none; }
-.proposal__title { font-weight: var(--st-fw-medium, 600); color: var(--st-ink, #e6edf3); }
+.proposal__title { font-weight: var(--st-fw-medium, 600); color: var(--st-accent-text); }
 .proposal__sum { color: var(--st-ink-muted, #8b98a9); font-size: var(--st-fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .proposal__badge { font-size: var(--st-fs-xs); padding: 1px 8px; border-radius: var(--st-r-pill, 999px); white-space: nowrap; }
 .proposal__badge--ok { background: color-mix(in srgb, var(--st-accent, #4f9dff) 22%, transparent); color: var(--st-accent, #4f9dff); }
 .proposal__badge--warn { background: color-mix(in srgb, var(--st-proposal-warn) 22%, transparent); color: var(--st-proposal-warn); }
 .proposal__summary { padding: 0 12px 6px; color: var(--st-ink-muted, #8b98a9); font-size: var(--st-fs-sm); }
-.proposal__body { padding: 4px 12px 12px; border-top: 1px solid var(--st-border, #2a3344); }
+.proposal__body { padding: 4px 12px 12px; border-top: 1px solid var(--st-line); }
 .proposal__opts { width: 100%; border-collapse: collapse; font-size: var(--st-fs-sm); margin: 6px 0; }
-.proposal__opts th, .proposal__opts td { border: 1px solid var(--st-border, #2a3344); padding: 5px 8px; text-align: left; vertical-align: top; }
+.proposal__opts th, .proposal__opts td { border: 1px solid var(--st-line); padding: 5px 8px; text-align: left; vertical-align: top; }
 .proposal__opts th { color: var(--st-ink-muted, #8b98a9); font-weight: var(--st-fw-medium, 600); }
 .proposal__list { margin: 0; padding-left: 16px; }
 .proposal__list li { margin: 1px 0; }
@@ -1810,3 +1810,21 @@ a.st-url[contenteditable="false"] { display: inline; padding: 0 1px; border-radi
 /* cold-archive card: each store group header row = label on the left, the per-store
    "send to Recycle Bin" button on the right (B-plan 2026-12). Theme tokens only. */
 .mem-cold-group__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+/* propose-rules/knowledge/experience fences render as a HUMAN-READABLE draft CARD, not a
+   monospace code block. They are the long-term-memory entries the human approves, so they must
+   read like prose: a LIGHT surface card with body-font bullets that wrap. We re-skin the dark
+   .st-code base (and its mono, translucent-chip .st-code__lang tag) into a readable card. The
+   raw fence text lives in a hidden .propose-card__raw <pre> so the existing [data-code-copy]
+   handler still copies the untouched original. Theme tokens only. */
+.propose-card { background: var(--st-surface); color: var(--st-ink); padding: 0 0 var(--st-s-3); }
+.propose-card .st-code__lang.propose-card__title { color: var(--st-accent-text);
+  font: 600 var(--st-fs-sm)/1.35 var(--st-font); background: none; text-transform: none;
+  letter-spacing: 0; padding: 0; }
+.propose-card .st-code__head { border-bottom: 1px solid var(--st-line); }
+.propose-card .st-code__copy { color: var(--st-ink); opacity: .55; }
+.propose-card__list { margin: var(--st-s-2) 0 0; padding: 0 0 0 var(--st-s-5);
+  list-style: disc; color: var(--st-ink); font: 400 var(--st-fs-sm)/1.6 var(--st-font); }
+.propose-card__li { margin: 0 0 var(--st-s-2); overflow-wrap: anywhere; }
+.propose-card__li:last-child { margin-bottom: 0; }
+.propose-card .propose-card__raw { display: none; }

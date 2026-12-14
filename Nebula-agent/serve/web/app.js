@@ -1399,6 +1399,33 @@ function codeBlock(lang, code) {
     `<button class="st-btn st-btn--icon st-code__copy" data-code-copy aria-label="${esc(t("ctx.copy.code"))}">${icon("copy")}</button>` +
     `</div><pre><code>${hl(code, l)}</code></pre></div>`;
 }
+// propose-rules/knowledge/experience fences are a DRAFT of entries the human approves before they
+// are injected as long-term memory. They must read like prose, not dense monospace code, so we
+// render them as a card with a Chinese title + a body-font bullet list (lines wrap; no h-scroll,
+// no code font). The raw fence text is kept in a hidden <pre> so the existing [data-code-copy]
+// handler (which reads `.st-code pre` textContent) still copies the original untouched entries.
+// Each item runs through the SAME global inline() renderer blocks() uses, so **bold**/`code` inside
+// an entry still formats. Saving/adopt is driven by raw markdown (extractMemoryProposals regex),
+// never by this DOM, so changing the render here cannot affect persistence.
+function proposeBlock(lang, code) {
+  const key = String(lang || "").trim().replace(/^propose-/, "");  // rules | knowledge | experience
+  const title = t("propose." + key);
+  const items = String(code || "").split("\n")
+    .map((s) => s.replace(/^\s*[-*+]\s+/, "").replace(/\s+$/, ""))
+    .filter((s) => s.length);
+  const lis = items.map((it) => `<li class="propose-card__li">${inline(it)}</li>`).join("");
+  const body = items.length ? (`<ul class="propose-card__list">${lis}</ul>`) : "";
+  return `<div class="st-code propose-card"><div class="st-code__head">` +
+    `<span class="st-code__lang propose-card__title">${esc(title)}</span>` +
+    `<button class="st-btn st-btn--icon st-code__copy" data-code-copy aria-label="${esc(t("ctx.copy.code"))}">${icon("copy")}</button>` +
+    `</div>${body}<pre class="propose-card__raw" hidden>${esc(code)}</pre></div>`;
+}
+// Route a fenced block to the right renderer by its language tag (propose-* cards vs code).
+function renderFenced(lang, code) {
+  const l = String(lang || "").trim();
+  if (/^propose-(rules|knowledge|experience)$/.test(l)) return proposeBlock(l, code);
+  return codeBlock(l, code);
+}
 // Defense against a known model hallucination: the model sometimes writes the ```plan``` markdown
 // checklist as a TOOL-CALL XML scaffold (<function=plan> ... </function>, <parameter=...>,
 // <tool_call>), which the action parser discards, so the raw XML tags render as English litter
@@ -1459,8 +1486,8 @@ function markdown(text, inlineFlow) {
     html += blocks(rest.slice(0, m.index), inlineFlow);
     rest = rest.slice(m.index + m[0].length);
     const end = rest.match(/(^|\n)```[ \t]*(\n|$)/);
-    if (!end) { html += codeBlock(m[2].trim(), rest); break; }         // still streaming
-    html += codeBlock(m[2].trim(), rest.slice(0, end.index));
+    if (!end) { html += renderFenced(m[2].trim(), rest); break; }      // still streaming
+    html += renderFenced(m[2].trim(), rest.slice(0, end.index));
     rest = rest.slice(end.index + end[0].length);
   }
   return html;

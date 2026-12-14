@@ -80,7 +80,11 @@ console.log("\n=== 1: streaming code-block copy button survives repaints (no reb
   check("code card rendered", !!card);
   check("head rendered", !!head);
   check("copy button rendered", !!copy);
-  check("language label rendered", !!lang && /propose-experience/i.test(lang.textContent || ""), lang && lang.textContent);
+  // 选项1 (card render) 正当 replaces the raw fence-lang label with a localized card title.
+  // Lock the NEW fact: the propose-* head carries the localized card title (NOT the raw "propose-experience").
+  check("card title localized (not raw fence lang)",
+    !!lang && /Proposed experience/i.test(lang.textContent || "") && !/^propose-experience$/i.test((lang.textContent||"").trim()),
+    lang && lang.textContent);
 
   // keep streaming MORE text: each paint rebuilds innerHTML; the copy button must SURVIVE it
   const beforeCopy = copy, beforeLang = lang;
