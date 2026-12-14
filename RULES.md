@@ -402,3 +402,4 @@ baseline tag 升级账本速览节的"降级旧行"技巧：旧当前行 marker 
 跑 --full 复验回退点前，若工作树有「别线 tracked 漂移」（config/models.json、image_gallery.json、prompt_book.json、仓库根 fs_allowed_roots.txt 等非钩子白名单 config/mcp_servers.json 的文件），post-green 钩子 _rollback_verify.py 会 exit(2) abort 致 RED；用 `git stash push -m ...`（无 pathspec 全量）无损 stash→跑 --full→`git stash pop` 原样还原，别线内容一字不改；--full 输出重定向必须进 gitignored 目录（data/），勿进 tools/（tools/_*.txt 的 untracked 会以 `?` 前缀计入 post-green 的 -z 脏树判定致 abort）
 baseline 账本「速览最新回滚点」指针行正文绝不能含「上一」/「previous」二字（含中英），否则门禁 tools/ledger_speedview_pointer.py 的 parse_speedview_latest（按"行含上一/previous 即视为降级行跳过"）会误跳该新行、误锁历史节旧行致 S5 RED；新最新行表达"退位"语义用「退居次位」/「steps back a notch」替代
 清"历史记忆污染"时「文本命中某措辞」不能直接当删除判据：auto-distill的续跑记录常夹带真实可复用结论(如"没有逻辑冲突""某分支已实现")，盲删违反"不误删durable学习"铁律——须dump全文人工逐条核；治本优先代码层堵源头(在写入侧过滤)而非nuke历史库
+账本速览「降级行」marker 必须含「上一」/(previous) 才会被 ledger_speedview_pointer 门禁 LATEST_RE 与关键字双重跳过；最新行正文用「退居次位」（不含上一）才安全。降级行漏掉降级关键字会被误判成第二个 latest 触发 P2 红
