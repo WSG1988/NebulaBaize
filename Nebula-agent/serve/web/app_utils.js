@@ -514,8 +514,22 @@ function _memRecScore(rec, nowMs) {
 // four .md cards borrow semantic-ledger hits via text shingle matching, so untracked=0
 // means "this exact line has never been recalled" (the case the human wants to see to
 // prune zero-use noise). NO behavioural change: this is read-only.
-function memLineHeat(lineText, usage, win) {
+// Flatten the ledger ONCE per identical usage REFERENCE. B's memLineHeat is called per
+// .md-card row; without this each row re-ran _memLedgerRecs over all ~2400 previews
+// (~1.24M chars through a unicode regex) x every row -> the memory page froze. This
+// mirrors how _memTier/_memTierStats flatten once per store then reuse. Keyed by object
+// identity (memUsage is a stable module reference across one render pass), so all rows in
+// one pass share one flattened array and it recomputes only when usage is replaced.
+var _memLedgerCacheSrc = null, _memLedgerCacheRecs = null;
+function _memLedgerRecsCached(usage) {
+  if (usage && typeof usage === "object" && usage === _memLedgerCacheSrc) return _memLedgerCacheRecs;
   var recs = _memLedgerRecs(usage || {});
+  _memLedgerCacheSrc = usage; _memLedgerCacheRecs = recs;
+  return recs;
+}
+
+function memLineHeat(lineText, usage, win) {
+  var recs = _memLedgerRecsCached(usage);
   var lineN = _memNormText(lineText);
   if (lineN.length < 12) return { hot: false, hits: 0, score: 0, matched: false };
   var matched = _memMatchedRecs(lineN, recs, win);
