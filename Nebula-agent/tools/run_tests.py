@@ -590,6 +590,13 @@ SUITES = [
     "tests/test_mem_heat_perf.mjs",   # 2026-12 memory-page FREEZE fix: memLineHeat now flattens the ledger ONCE per usage REFERENCE (_memLedgerRecsCached) instead of per row; perf gate feeds the real mem_usage.json and proves cached >=3x faster than the old per-row re-flatten (the freeze), IDENTICAL heat (behaviour-preserving), and cache rekeys on a new usage reference (no stale reuse)
     "tests/test_mem_prune_selector.mjs",   # 2026-12 A cold-eviction (opt-in): selectColdLines picks ONLY never-recalled+non-hot+unprotected lines; [fixed]/[pin]/[钉] protected; hot + recalled-but-used kept; cap caps cold set; RULES rejected at pruneColdStore + call-site store!=rules && memAutoPrune gate; archives to .cold.md (never deletes) + keeps prev snapshot for undo; DECOYs (empty usage, missing protection) flip eligibility proving the guards are load-bearing
     "tests/test_mem_prune_gate.mjs",   # 2026-12 A opt-in gate behavioural probe: extract the REAL `if (store!=="rules" && __SS().memAutoPrune){...pruneColdStore...}` block, flip ONE var memAutoPrune false->true and count pruneColdStore calls -> G1 default OFF = 0 calls (eviction chain inert), G2 ON = 1 (single-var differential load-bearing), G3 store=rules = 0 even when ON (rules double-reject at the gate)
+    "tests/test_mem_cold_endpoint.py",   # 2026-12 B cold-archive backend GET /api/mem-cold: fake-self
+    #  reads each <audit>.cold.md -> grouped {store,count,entries}; empty ws / absent file -> []; a
+    #  non-dir ws -> [] (no traversal via _resolve_workspace); malformed line skipped; non-GET -> 405
+    "tests/test_mem_cold_frontend.mjs",   # 2026-12 B cold-archive frontend: renderColdCard renders one
+    #  row + a [data-cold-restore] button per archived entry + sum; DECOY (drop the data-attr) -> 0
+    #  buttons (load-bearing); restoreColdEntry static order = live-store append BEFORE cold prune;
+    #  index.html three-place sync (cold subtab + cold card both present)
 
     "tests/test_stream_clean.py",
 

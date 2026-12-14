@@ -5242,6 +5242,20 @@ async function loadMemUsage() {
   } catch (e) { /* offline gateway: keep prior ledger */ }
   return memUsage;
 }
+// B (cold archive browse/restore 2026-12): the memory page shows a read-only "cold archive" card
+// listing what the opt-in auto-archival moved into <audit>.cold.md, with a per-entry Restore that
+// moves a line back into the live store. memColdStores is var (read at boot paint by renderColdCard).
+var memColdStores = [];
+async function loadMemCold(ws) {
+  memColdStores = [];
+  try {
+    const q = ws ? ("?ws=" + encodeURIComponent(ws)) : "";
+    const r = await fetch("api/mem-cold" + q, { headers: headers(true) });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok && d && d.ok && Array.isArray(d.stores)) memColdStores = d.stores;
+  } catch (e) { /* offline gateway: keep an empty listing (card shows the empty state) */ }
+  return memColdStores;
+}
 // memTierWindow (drawer setting): the shingle-match window, owner-tunable. Reads the persisted
 // settings.memTierWindow; falls back to the MEM_FIELD_SPECS default (20) when missing/invalid so a
 // stray keystroke never changes tiering behaviour. Range [6,24]: larger = needs a longer exact
@@ -6907,7 +6921,7 @@ if (!window.__memPrivateWired) {
   };
 }
 
-async function renderMemory() { renderKbCard(); renderRulesCard(); renderNotesCard(); renderPrivateCard(); renderAutoMemoryCard(); renderGlobalCard(); renderGroupCard(); memWireDisplayLang(); }
+async function renderMemory() { renderKbCard(); renderRulesCard(); renderNotesCard(); renderPrivateCard(); renderAutoMemoryCard(); renderGlobalCard(); renderGroupCard(); renderColdCard(); memWireDisplayLang(); }
 // ---- A2 (2026-12): display-layer translation ------------------------------------------
 // The on-disk store stays in its original language; the rendered view may be shown in the
 // user-chosen language via the existing LLM channel. Default = original -> no LLM call.
@@ -7568,6 +7582,54 @@ if (!window.__memGroupEditWired){
   document.addEventListener("click", (e) => {
     const gb = e.target.closest && e.target.closest("[data-group-edit]"); if (!gb) return;
     const pre = $("mem-group-body"); if (pre){ pre.dataset.editing = "1"; renderGroupCard(); }
+  });
+}
+// Cold archive card: GET /api/mem-cold for the current workspace, list each store's archived
+// entries (stamp + text), each with a Restore that moves the line out of the .cold.md back into
+// the live store (append, dedupe). rules is never archived so never shown here.
+async function renderColdCard() {
+  const list = $("mem-cold-lines"); if (!list) return;
+  const s = activeSession();
+  const base = s && s.workspace ? s.workspace.replace(/\/$/, "") : "";
+  await loadMemCold(base);
+  const total = memColdStores.reduce((a, x) => a + (x.count || 0), 0);
+  const sum = $("mem-cold-sum"); if (sum) sum.textContent = t("mem.cold.count", { n: total });
+  if (!total) { list.innerHTML = '<div class="muted small">' + esc(t("mem.cold.empty")) + '</div>'; return; }
+  list.innerHTML = memColdStores.map((sg) => {
+    const label = t("mem.cold.store." + sg.store);
+    const items = (sg.entries || []).map((en) =>
+      '<div class="mem-heat-item"><div class="kb-source"><span class="kb-source__name" title="' + esc(en.text) + '">' + esc(en.text) + '</span>' +
+      '<span class="muted small">[' + esc(en.stamp) + ']</span>' +
+      '<button class="st-btn st-btn--ghost st-btn--sm" data-cold-restore="1" data-cold-text="' + esc(en.text) + '" data-cold-store="' + esc(sg.store) + '">' + esc(t("mem.cold.restore")) + '</button></div></div>',
+    ).join("");
+    return '<div class="mem-cold-group"><div class="muted small">' + esc(label) + ' \u00b7 ' + esc(t("mem.cold.count", { n: sg.count })) + '</div>' + items + '</div>';
+  }).join("");
+}
+// Restore one archived line: pull it out of <audit>.cold.md and append it back into the live store
+// (dedupe). Core contract (the line re-enters the live store) is done FIRST; the cold-file rewrite is
+// best-effort so a cold-write failure can never strand the restored line out of both places.
+async function restoreColdEntry(store, text) {
+  const s = activeSession(); if (!s || !s.workspace) return;
+  const base = s.workspace.replace(/\/$/, "");
+  const live = storePath(store, "workspace", base, currentGroup);
+  const cold = auditPath(store, "workspace", base, currentGroup) + ".cold.md";
+  const liveTxt = (await fsRead(live)) || "";
+  const liveLines = liveTxt.split("\n").map((l) => l.trim()).filter(Boolean);
+  if (!liveLines.includes(text)) await fsWrite(live, liveLines.concat(text).join("\n") + "\n");
+  try {
+    const coldTxt = (await fsRead(cold)) || "";
+    const kept = coldTxt.split("\n").filter((l) => l.replace(/^\s*-\s*\[[^\]]*\]\s*/, "").trim() !== text);
+    await fsWrite(cold, kept.length ? kept.join("\n") + "\n" : "");
+  } catch (e) { console.warn("restoreColdEntry cold-file cleanup failed", e); }
+  setMemoryVar(store, "workspace", (await fsRead(live)).trim());
+}
+if (!window.__memColdWired) {
+  window.__memColdWired = 1;
+  document.addEventListener("click", async (e) => {
+    const btn = e.target.closest && e.target.closest("[data-cold-restore]"); if (!btn) return;
+    await restoreColdEntry(btn.dataset.coldStore, btn.dataset.coldText);
+    toast("ok", t("mem.cold.title"), t("mem.cold.restored", { s: t("mem.cold.store." + btn.dataset.coldStore) }));
+    await loadMemoryState(activeSession().workspace); renderMemory();
   });
 }
 

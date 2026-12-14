@@ -2220,6 +2220,9 @@ class GatewayHandler(BaseHTTPRequestHandler):
         if path.rstrip("/") == "/api/mem-usage":
             self._api_mem_usage(method)   # [C hot/cold step-2 2026-12] read the recall hit ledger for frontend line scoring
             return True
+        if path.rstrip("/") == "/api/mem-cold":
+            self._api_mem_cold(method)   # [A cold archive 2026-12] browse/restore the .cold.md archives
+            return True
 
         if path.rstrip("/") == "/api/private-recovery/verify-code":
             self._api_private_recovery(method)   # [前后端恢复码通用 2026-12] verify the frontend passphrase box against the shared recovery code
@@ -3509,6 +3512,48 @@ class GatewayHandler(BaseHTTPRequestHandler):
         if not isinstance(data, dict):
             data = {}
         self._json(200, {"ok": True, "usage": data})
+
+    def _api_mem_cold(self, method: str):
+        """GET /api/mem-cold?ws=<workspace>: list each per-store cold archive entries.
+
+        The opt-in cold-memory auto-archival (pruneColdStore) moves never-recalled, non-hot,
+        unprotected knowledge/experience lines out of the live store into
+        <base>/.Nebula-memory/auto-<store>.md.cold.md (one "- [STAMP] text" line each, kept &
+        restorable). rules is NEVER archived. This GET returns those entries grouped by store so
+        the memory page can show the archived count and offer a restore. GET-only: the archive is
+        written by pruneColdStore, never by the browser. Absent/corrupt file -> that store list
+        is empty (cold start). ws resolves via _resolve_workspace so a path that is not a recorded
+        workspace root is rejected to empty (no path traversal).
+        """
+        if method != "GET":
+            self._json(405, {"error": {"type": "method_not_allowed",
+                                     "message": f"{method} not allowed"}})
+            return
+        ws = (parse_qs(urlsplit(self.path).query).get("ws") or [""])[0]
+        base = _resolve_workspace(ws, ROOT)
+        if not base or not os.path.isdir(base):
+            self._json(200, {"ok": True, "stores": []})
+            return
+        out = []
+        line_re = re.compile(r"^-\s*\[([^\]]*)\]\s*(.*)$")
+        for store, audit in (("knowledge", ".Nebula-memory/auto-knowledge.md"),
+                              ("experience", ".Nebula-memory/auto-experience.md")):
+            cold = os.path.join(base, audit + ".cold.md")
+            entries = []
+            try:
+                with io.open(cold, encoding="utf-8", errors="replace") as fh:
+                    for ln in fh:
+                        ln = ln.rstrip("\r\n")
+                        if not ln.strip():
+                            continue
+                        m = line_re.match(ln)
+                        if m:
+                            entries.append({"stamp": m.group(1), "text": m.group(2)})
+            except OSError:
+                entries = []
+            if entries:
+                out.append({"store": store, "count": len(entries), "entries": entries})
+        self._json(200, {"ok": True, "stores": out})
 
     def _api_private_recovery(self, method: str):
         """前后端恢复码通用：POST {code} 校验前端私密记忆页口令框输入的明文。
