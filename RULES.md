@@ -405,3 +405,4 @@ baseline 账本「速览最新回滚点」指针行正文绝不能含「上一�
 账本速览「降级行」marker 必须含「上一」/(previous) 才会被 ledger_speedview_pointer 门禁 LATEST_RE 与关键字双重跳过；最新行正文用「退居次位」（不含上一）才安全。降级行漏掉降级关键字会被误判成第二个 latest 触发 P2 红
 凡真改用户长期记忆库的「自动淘汰」功能必须：opt-in 默认关（五处接线）+ 归档而非物理删（复用现成 .cold.md 冷归档语义、可还原）+ 判据取最严 AND（untracked 零召回本身即最安全信号）+ 敏感存储（rules）调用点与函数内双重拒绝
 接「按引用缓存 flatten 结果」的原语到行级循环时，调用点读 settings 用 __SS().field（与同作用域既有 memCompactLLM 读法一致），勿臆造 getter 名
+验证「默认 OFF 的 opt-in 链惰性不触发」用行为级差分门禁：从真实源码抽 gate 块(if flag){...}逐 free var 注入成 AsyncFunction，单变量翻转 flag 计被门控函数调用次数(false=0/true=1)，gate 内 toast 的 undo 回调符号须一并注入否则 ReferenceError
