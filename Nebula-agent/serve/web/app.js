@@ -7602,7 +7602,8 @@ async function renderColdCard() {
       '<span class="muted small">[' + esc(en.stamp) + ']</span>' +
       '<button class="st-btn st-btn--ghost st-btn--sm" data-cold-restore="1" data-cold-text="' + esc(en.text) + '" data-cold-store="' + esc(sg.store) + '">' + esc(t("mem.cold.restore")) + '</button></div></div>',
     ).join("");
-    return '<div class="mem-cold-group"><div class="muted small">' + esc(label) + ' \u00b7 ' + esc(t("mem.cold.count", { n: sg.count })) + '</div>' + items + '</div>';
+    const trashBtn = '<button class="st-btn st-btn--ghost st-btn--sm" data-cold-trash="1" data-cold-store="' + esc(sg.store) + '" title="' + esc(t("mem.cold.trash.tip")) + '">' + esc(t("mem.cold.trash")) + '</button>';
+    return '<div class="mem-cold-group"><div class="mem-cold-group__head"><span class="muted small">' + esc(label) + ' \u00b7 ' + esc(t("mem.cold.count", { n: sg.count })) + '</span>' + trashBtn + '</div>' + items + '</div>';
   }).join("");
 }
 // Restore one archived line: pull it out of <audit>.cold.md and append it back into the live store
@@ -7623,9 +7624,29 @@ async function restoreColdEntry(store, text) {
   } catch (e) { console.warn("restoreColdEntry cold-file cleanup failed", e); }
   setMemoryVar(store, "workspace", (await fsRead(live)).trim());
 }
+// Send a whole store's cold archive FILE to the Windows Recycle Bin (file-level, restorable from the Bin). This is DISTINCT from Restore (which rescues one line back into the live store): trash clears the entire <audit>.cold.md. Destructive -> askConfirm first, then /api/recycle action:"trash" (COM SendToRecycleBin, never a physical delete). An absolute workspace path is a _recycle_resolve passthrough (R3), so no path-shape mapping is involved here.
+async function coldArchiveToRecycle(store) {
+  const s = activeSession(); if (!s || !s.workspace) return;
+  const base = s.workspace.replace(/\/$/, "");
+  const cold = auditPath(store, "workspace", base, currentGroup) + ".cold.md";
+  const ok = await askConfirm(t("mem.cold.trash.confirm", { s: t("mem.cold.store." + store) }),
+    { title: t("mem.cold.trash") });
+  if (!ok) return;
+  try {
+    const r = await fetch("api/recycle", { method: "POST", headers: headers(true),
+      body: JSON.stringify({ action: "trash", workspace: base, paths: [cold] }) });
+    const j = await r.json().catch(() => ({}));
+    if (j && j.error) { toast("error", t("recycle.err"), String(j.error.message || ""), 4000); return; }
+    if (!(j && j.trashed && j.trashed.length)) { toast("error", t("recycle.err"), t("mem.cold.trash.none"), 4000); return; }
+    toast("ok", t("mem.cold.title"), t("mem.cold.trashed", { s: t("mem.cold.store." + store) }));
+    await loadMemoryState(base); renderMemory();
+  } catch (e) { toast("error", t("recycle.err"), esc(e && e.message ? e.message : String(e)), 4000); }
+}
 if (!window.__memColdWired) {
   window.__memColdWired = 1;
   document.addEventListener("click", async (e) => {
+    const tbtn = e.target.closest && e.target.closest("[data-cold-trash]");
+    if (tbtn) { await coldArchiveToRecycle(tbtn.dataset.coldStore); return; }
     const btn = e.target.closest && e.target.closest("[data-cold-restore]"); if (!btn) return;
     await restoreColdEntry(btn.dataset.coldStore, btn.dataset.coldText);
     toast("ok", t("mem.cold.title"), t("mem.cold.restored", { s: t("mem.cold.store." + btn.dataset.coldStore) }));

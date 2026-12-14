@@ -1804,3 +1804,7 @@ a.st-url[contenteditable="false"] { display: inline; padding: 0 1px; border-radi
   padding: 1px 6px; white-space: nowrap; }
 .mem-heat-badge--hot { color: var(--st-warn-text); background: var(--st-warn-tint); }
 .mem-heat-badge--cold { color: var(--st-muted, #888); background: color-mix(in srgb, var(--st-muted, #888) 12%, transparent); }
+
+/* cold-archive card: each store group header row = label on the left, the per-store
+   "send to Recycle Bin" button on the right (B-plan 2026-12). Theme tokens only. */
+.mem-cold-group__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
