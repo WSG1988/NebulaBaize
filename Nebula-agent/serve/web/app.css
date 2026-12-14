@@ -268,6 +268,8 @@ main { flex: 1; min-height: 0; display: flex; }
 .st-collapse__body.thinking > * + * { margin-top: var(--st-s-2); }
 .st-collapse__body.thinking .st-code { margin: var(--st-s-2) 0; }
 .st-collapse__body.thinking .st-code pre { max-height: 300px; }
+/* long lines in a fenced code block wrap instead of overflowing horizontally (no h-scroll bar); matches the proven .tool-call__pre/.mem-src-body pattern. Fixes wide JSON/proposal blocks that degraded to a code block requiring a horizontal drag. */
+.st-code pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .st-think[data-state="live"] > summary .st-think__title { color: var(--st-accent); }
 .st-think[data-state="live"] > summary .st-icon:first-child { animation: blink 1s steps(2) infinite; }
 .st-think[data-long="1"] { border-color: color-mix(in srgb, var(--st-accent) 32%, var(--st-line)); }
