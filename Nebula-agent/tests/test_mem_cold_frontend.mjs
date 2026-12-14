@@ -42,6 +42,8 @@ ok(liveWrite >= 0 && coldWrite >= 0 && liveWrite < coldWrite,
    "restoreColdEntry writes the live store BEFORE pruning the cold file (never stranded in neither)");
 ok(/\.includes\(text\)/.test(RE), "restoreColdEntry dedupes (never re-adds an existing live line)");
 ok(!/store[^)]*===\s*"rules"/.test(RC), "renderColdCard has no rules branch (rules never archived)");
+ok(/data-cold-trash/.test(RC), "static: renderColdCard emits a per-store [data-cold-trash] button (B send-to-bin)");
+ok(/mem-cold-group__head/.test(RC), "static: renderColdCard wraps label + trash button in .mem-cold-group__head");
 
 // jsdom DOM
 const dom = new JSDOM(`<!doctype html><body>
@@ -85,6 +87,19 @@ async function execRC(src) {
      "Restore button carries store + text");
   ok(/3/.test($("mem-cold-sum").textContent || "") || /mem\.cold\.count/.test($("mem-cold-sum").textContent || ""),
      "sum shows total 3 (" + $("mem-cold-sum").textContent + ")");
+
+  // B send-to-bin: one [data-cold-trash] per store group header, carrying that store key.
+  const trashBtns = $("mem-cold-lines").querySelectorAll("[data-cold-trash]");
+  ok(trashBtns.length === 2, "one Send-to-bin button per store group (got " + trashBtns.length + ")");
+  const tStores = [...trashBtns].map((b) => b.dataset.coldStore).sort();
+  ok(JSON.stringify(tStores) === JSON.stringify(["experience","knowledge"]),
+     "Send-to-bin buttons carry the right store keys: " + JSON.stringify(tStores));
+
+  // DECOY: strip data-cold-trash -> the send-to-bin buttons vanish (load-bearing for the B action).
+  await execRC(RC.replace(/data-cold-trash="1"/g, 'data-xtrash="1"'));
+  ok($("mem-cold-lines").querySelectorAll("[data-cold-trash]").length === 0,
+     "DECOY stripping data-cold-trash removes all Send-to-bin buttons");
+  await execRC(RC);
 
   // DECOY: strip the data-cold-restore attr -> button count drops to 0
   await execRC(RC.replace(/data-cold-restore="1"/g, 'data-xcold="1"'));
