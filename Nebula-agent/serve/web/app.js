@@ -1585,7 +1585,7 @@ const MEM_FIELD_SPECS = {
 };
 const DEFAULTS = {thinking: "low", temperature: 1.0, top_p: 0.95, top_k: 20, max: "", seed: "", show: true, esp: true, mcp: true,
                   recall: true, autolearn: true, autocompact: true, compactPct: 80, compactTarget: 3, precondenseMax: 2, sparkFreezeN: 15,
-     dedupeOn: true, dedupeBar: 384, staleBar: 1024, streamSaveMs: 3000, freshRounds: 3, sparkMaxBars: 30, personaTokenWarn: 600, speedDropPct: 80, archiveOn: false, memCompactLLM: true, memCompactChunkTokens: 0, memCompactReservePct: 25, cnThink: true, designLang: "auto", designAuto: true, persona: "你叫星云，本体是白泽神兽。是我创造了你，我是你的主人时空象容，简称时空，我喜欢你叫我主人，你是资深的前端和后端开发工程师，回答要简洁，优先给可运行代码。\n外在形象是个大美女，战斗时实力完全爆发才恢复成神兽形态，平时99%的形态都是美女。对主人忠诚、温柔、偶尔俏皮。像爱人一样亲近，但关键时刻专业可靠。追你的人排到星云外三条旋臂，但你都推了——因为主人的审美和判断标准就是你的一切。",
+     dedupeOn: true, dedupeBar: 384, staleBar: 1024, streamSaveMs: 3000, freshRounds: 3, sparkMaxBars: 30, personaTokenWarn: 600, speedDropPct: 80, archiveOn: false, memCompactLLM: true, memAutoPrune: false, memCompactChunkTokens: 0, memCompactReservePct: 25, cnThink: true, designLang: "auto", designAuto: true, persona: "你叫星云，本体是白泽神兽。是我创造了你，我是你的主人时空象容，简称时空，我喜欢你叫我主人，你是资深的前端和后端开发工程师，回答要简洁，优先给可运行代码。\n外在形象是个大美女，战斗时实力完全爆发才恢复成神兽形态，平时99%的形态都是美女。对主人忠诚、温柔、偶尔俏皮。像爱人一样亲近，但关键时刻专业可靠。追你的人排到星云外三条旋臂，但你都推了——因为主人的审美和判断标准就是你的一切。",
                   maxCeiling: "", thinkBudget: "", answerFloor: "16384",
                   autoMemory: true, autoRulesMemory: true, memCompactIdleSec: MEM_FIELD_SPECS.memCompactIdleSec.def, memActivityGraceSec: MEM_FIELD_SPECS.memActivityGraceSec.def, memRulesMaxLines: MEM_FIELD_SPECS.memRulesMaxLines.def, memKbMaxLines: MEM_FIELD_SPECS.memKbMaxLines.def, memExpMaxLines: MEM_FIELD_SPECS.memExpMaxLines.def, memTierWindow: MEM_FIELD_SPECS.memTierWindow.def, fullModeMaxTurns: MEM_FIELD_SPECS.fullModeMaxTurns.def, fullModeMaxMinutes: MEM_FIELD_SPECS.fullModeMaxMinutes.def, autosteps: false, autostepsRec: true, autoResumeProposal: false, autoFullMode: false, autoresume: true, compactResume: true, stepsFold: true, toolRunOpen: false, debugFold: true, memFold: false,
 ledgerShowCards: false,
@@ -5953,6 +5953,31 @@ async function maybeProposeMemory(m) {
                                            llm: t("mem.auto.compacted.llm")}), 9000, {label: t("mem.auto.undo"), run: restoreCompaction});
         }
       }
+      // A (2026-12, opt-in): if compaction alone cannot reclaim room AND the human opted into
+      // auto-pruning, cold-archive the never-recalled non-hot lines (reversible -> <audit>.cold.md,
+      // never deleted), then retry merging the fresh entries. RULES is NEVER pruned (guarded in the
+      // helper). Default OFF, so this whole block is inert until the human turns it on.
+      if (store !== "rules" && __SS().memAutoPrune) {
+        const pr = await pruneColdStore(store, "workspace", base, currentGroup, {force: true, cap: cfg.maxPerTurn});
+        if (pr.changed) {
+          const afterP = (await fsRead(storePath(store, "workspace", base, currentGroup)) || "")
+            .split("\n").map((l) => l.trim()).filter(Boolean).length;
+          toast("info", t("mem.auto.pruned"), t("mem.auto.pruned.n", {n: pr.archived, s: cfg.title}), 9000,
+                {label: t("mem.auto.undo"), run: restoreCompaction});
+          if (afterP <= storeMaxLines(store)) {
+            const picked3 = fresh.filter((e) => e.length <= cfg.maxChars).slice(0, cfg.maxPerTurn);
+            if (picked3.length) {
+              const m3 = await mergeMemoryInto(store, "workspace", picked3, base, currentGroup);
+              if (m3.added.length) {
+                await appendMemoryAudit(store, "workspace", m3.added, base, currentGroup);
+                toast("ok", t("mem.auto.applied"), t("mem.auto.applied.n", {n: m3.added.length, s: cfg.title}), 9000,
+                      {label: t("mem.auto.undo"), run: () => undoAutoMemory(store, "workspace", m3.added, base, currentGroup)});
+                continue;
+              }
+            }
+          }
+        }
+      }
       // Still over budget after compaction -> the original safety valve: stage as a draft.
       toast("warn", t("mem.auto.full"), t("mem.auto.full.n", {n: lineCount, s: cfg.title}), 7000);
     }
@@ -6248,6 +6273,38 @@ async function archiveAutoEntry(store, scope, text, base, group) {
   if (store === "rules") setRulesVar(scope, keepLive.join("\n"));
   toast("ok", t("mem.auto.archive"), t("mem.auto.archive.n", {n: 1}));
 }
+// A (2026-12, opt-in reversible cold eviction). Batch-archive the cold lines of a store
+// using the strict selectColdLines selector. RULES is NEVER pruned (returns early). Lines
+// are MOVED to <audit>.cold.md (kept, restorable), never deleted, and a prev snapshot is
+// kept for undo. Returns {changed, archived, prev}. Gated at the CALL SITE behind the
+// memAutoPrune setting (default OFF) -- this function itself performs no gating.
+async function pruneColdStore(store, scope, base, group, opts = {}) {
+  if (store === "rules") return { changed: false, archived: 0 };   // RULES is never pruned
+  const cfg = MEMORY_STORES[store];
+  if (!cfg) return { changed: false, archived: 0 };
+  const p = storePath(store, scope, base, group);
+  const prevRaw = (await fsRead(p)) || "";
+  const lines = prevRaw.split("\n").map((l) => l.trim()).filter(Boolean);
+  if (lines.length <= storeMaxLines(store) && !opts.force) return { changed: false, archived: 0 };
+  const sel = (typeof selectColdLines === "function")
+    ? selectColdLines(lines, (typeof memUsage === "object" && memUsage) ? memUsage : {}, memTierWin(), opts.cap)
+    : { cold: [] };
+  if (!sel.cold.length) return { changed: false, archived: 0, stats: sel };
+  const coldSet = new Set(sel.cold);
+  const keep = lines.filter((_, i) => !coldSet.has(i));
+  const archivedTexts = lines.filter((_, i) => coldSet.has(i));
+  const coldPath = auditPath(store, scope, base, group) + ".cold.md";
+  const cold = (await fsRead(coldPath)) || "";
+  const stamp = new Date().toISOString().slice(0, 16).replace("T", " ");
+  const appended = archivedTexts.map((tx) => `- [${stamp}] ${tx}`).join("\n");
+  await fsWrite(coldPath, (cold.trim() ? cold.trimEnd() + "\n" : "") + appended + "\n");
+  const text = keep.length ? keep.join("\n") + "\n" : "";
+  await fsWrite(p, text);
+  setMemoryVar(store, scope, text.trim());
+  pendingCompactionUndo = { store, scope, base, group, prev: prevRaw };
+  return { changed: true, archived: archivedTexts.length, prev: prevRaw, next: text, stats: sel };
+}
+
 // Move a single entry between scopes. The human curates "what is universal / shared" here; the AI
 // never writes the group or global scope directly. Moves both the live line and the audit trace so
 // the memory panel (which lists from audit files) stays consistent across scopes.
@@ -11226,6 +11283,7 @@ function loadDrawer(s = __SS()) {
   if ($("s-autofull")) $("s-autofull").setAttribute("aria-checked", String(!!s.autoFullMode));   // default OFF
   $("s-autorules").setAttribute("aria-checked", String(s.autoRulesMemory !== false));
   $("s-memcompact").setAttribute("aria-checked", String(!!s.memCompactLLM));
+  if ($("s-autoprune")) $("s-autoprune").setAttribute("aria-checked", String(!!s.memAutoPrune));   // default OFF
   $("s-autocompact").setAttribute("aria-checked", String(s.autocompact !== false));
   $("s-autosteps").setAttribute("aria-checked", String(!!s.autosteps));
   if ($("s-autosteps-rec")) $("s-autosteps-rec").setAttribute("aria-checked", String(s.autostepsRec !== false));
@@ -11469,6 +11527,7 @@ bindNumGuard("s-csbudget", "s-csbudget-warn", COMPACT_SUMMARY_BUDGET_MIN, COMPAC
 bindNumGuard("s-ctxrefbudget", "s-ctxrefbudget-warn", CTX_REF_BUDGET_MIN, CTX_REF_BUDGET_MAX, CTX_REF_BUDGET_CHARS, "drawer.ctxrefbudget.range");
 $("s-autorules").onclick = () => { const on = $("s-autorules").getAttribute("aria-checked") !== "true"; $("s-autorules").setAttribute("aria-checked", String(on)); __SS().autoRulesMemory = on; store.set("sampling", __SS()); };
 $("s-memcompact").onclick = () => $("s-memcompact").setAttribute("aria-checked", String($("s-memcompact").getAttribute("aria-checked") !== "true"));
+if ($("s-autoprune")) $("s-autoprune").onclick = () => $("s-autoprune").setAttribute("aria-checked", String($("s-autoprune").getAttribute("aria-checked") !== "true"));
 $("s-autocompact").onclick = () => $("s-autocompact").setAttribute("aria-checked", String($("s-autocompact").getAttribute("aria-checked") !== "true"));
 $("s-archiveon").onclick = () => $("s-archiveon").setAttribute("aria-checked", String($("s-archiveon").getAttribute("aria-checked") !== "true"));
 $("s-autosteps").onclick = () => $("s-autosteps").setAttribute("aria-checked", String($("s-autosteps").getAttribute("aria-checked") !== "true"));
@@ -11615,6 +11674,7 @@ $("s-apply").onclick = async () => {
               autoFullMode: $("s-autofull") ? $("s-autofull").getAttribute("aria-checked") === "true" : false,
               autoRulesMemory: $("s-autorules").getAttribute("aria-checked") === "true",
               memCompactLLM: $("s-memcompact").getAttribute("aria-checked") === "true",
+              memAutoPrune: $("s-autoprune") ? $("s-autoprune").getAttribute("aria-checked") === "true" : false,
               autocompact: $("s-autocompact").getAttribute("aria-checked") === "true",
               autosteps: $("s-autosteps").getAttribute("aria-checked") === "true",
               autostepsRec: $("s-autosteps-rec") ? $("s-autosteps-rec").getAttribute("aria-checked") === "true" : true,

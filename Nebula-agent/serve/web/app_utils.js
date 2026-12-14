@@ -543,6 +543,41 @@ function memLineHeat(lineText, usage, win) {
   return { hot: maxScore >= MEM_HOT_SCORE, hits: totalHits, score: maxScore, matched: matched.length > 0 };
 }
 
+// A (2026-12, opt-in reversible eviction). PURE selector: given a store's live lines
+// + the usage ledger, return the indices eligible for cold-archival. A line is eligible
+// ONLY when ALL hold: (1) it is NOT protected by a leading [fixed]/[钉]/[permanent] marker,
+// (2) memLineHeat says it was NEVER recalled (matched === false -> the semantic system has
+// literally never retrieved it), and (3) it is not hot. This is intentionally the strictest
+// AND: an untracked line is the single safest eviction target (zero evidence of use). Hot or
+// any-recalled lines are NEVER touched. The caller (pruneColdStore) archives -- never
+// deletes -- these lines, and rules are excluded at the call site (RULES is never pruned).
+var MEM_PROTECT_MARKERS = ["[fixed]", "[pin]", "[permanent]", "[钉]", "[固定]", "[永久]"];
+function _memLineProtected(lineText) {
+  var t = String(lineText || "").trim().toLowerCase();
+  for (var m = 0; m < MEM_PROTECT_MARKERS.length; m++) {
+    if (t.indexOf(MEM_PROTECT_MARKERS[m].toLowerCase()) === 0) return true;
+  }
+  return false;
+}
+// Returns {cold: [indices], protected: n, hot: n, recalled: n, total: n}.
+// cold = indices eligible for archival. Cap the returned set to `cap` coldest-by-nothing
+// (we keep insertion order; the caller archives them). win = same window as the badge.
+function selectColdLines(lines, usage, win, cap) {
+  var out = { cold: [], protected: 0, hot: 0, recalled: 0, total: (lines || []).length };
+  if (!lines || !lines.length) return out;
+  for (var i = 0; i < lines.length; i++) {
+    var lt = lines[i];
+    if (!lt || !lt.trim()) continue;
+    if (_memLineProtected(lt)) { out.protected++; continue; }
+    var h = memLineHeat(lt, usage, win);
+    if (h.hot) { out.hot++; continue; }
+    if (h.matched) { out.recalled++; continue; }   // recalled-but-not-hot: keep (it IS used)
+    out.cold.push(i);
+  }
+  if (cap && cap > 0 && out.cold.length > cap) out.cold = out.cold.slice(0, cap);
+  return out;
+}
+
 function _memTier(label, content, usage, threshold, win, forceSummary) {
   if (!content || !content.trim()) return "";
   var trimmed = content.trim();
