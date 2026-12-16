@@ -625,16 +625,25 @@ function _memLineProtected(lineText) {
 // Returns {cold: [indices], protected: n, hot: n, recalled: n, total: n}.
 // cold = indices eligible for archival. Cap the returned set to `cap` coldest-by-nothing
 // (we keep insertion order; the caller archives them). win = same window as the badge.
-function selectColdLines(lines, usage, win, cap) {
+// RL gap-closure (2026-12): fbMap is the memFeedback map; a never-recalled line is
+// cold-eligible ONLY if a HUMAN explicitly disliked it (fbMap[hash].down > 0). That
+// human 👎 is an ADDITIONAL necessary condition, never sufficient (so a 👎 alone can
+// NEVER evict), and AUTO thumbs-down is deliberately ignored here. Effect: STRICTER
+// eviction than the old untracked-only rule. rules/private never reach this store.
+function selectColdLines(lines, usage, win, cap, fbMap) {
   var out = { cold: [], protected: 0, hot: 0, recalled: 0, total: (lines || []).length };
   if (!lines || !lines.length) return out;
   for (var i = 0; i < lines.length; i++) {
     var lt = lines[i];
     if (!lt || !lt.trim()) continue;
     if (_memLineProtected(lt)) { out.protected++; continue; }
-    var h = memLineHeat(lt, usage, win);
+    var h = memLineHeat(lt, usage, win, fbMap);
     if (h.hot) { out.hot++; continue; }
     if (h.matched) { out.recalled++; continue; }   // recalled-but-not-hot: keep (it IS used)
+    // reinforcement-aware gate: a never-recalled line is cold-eligible ONLY if a HUMAN
+    // explicitly disliked it (down>0). ADDITIONAL necessary condition, never sufficient;
+    // AUTO thumbs-down (adown) is NOT considered here (only human may feed eviction).
+    if (!(h.down > 0)) continue;
     out.cold.push(i);
   }
   if (cap && cap > 0 && out.cold.length > cap) out.cold = out.cold.slice(0, cap);

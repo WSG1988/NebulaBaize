@@ -6415,7 +6415,7 @@ async function pruneColdStore(store, scope, base, group, opts = {}) {
   const lines = prevRaw.split("\n").map((l) => l.trim()).filter(Boolean);
   if (lines.length <= storeMaxLines(store) && !opts.force) return { changed: false, archived: 0 };
   const sel = (typeof selectColdLines === "function")
-    ? selectColdLines(lines, (typeof memUsage === "object" && memUsage) ? memUsage : {}, memTierWin(), opts.cap)
+    ? selectColdLines(lines, (typeof memUsage === "object" && memUsage) ? memUsage : {}, memTierWin(), opts.cap, (typeof memFeedback === "object" && memFeedback) ? memFeedback : {})
     : { cold: [] };
   if (!sel.cold.length) return { changed: false, archived: 0, stats: sel };
   const coldSet = new Set(sel.cold);
