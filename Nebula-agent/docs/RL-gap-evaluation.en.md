@@ -57,6 +57,8 @@ cold ⟸ not protected ([fixed]/[钉]/…) AND not hot AND never recalled AND hu
 
 So this gap stays recorded here as a known open item. If it is ever added, defenses against "is self-eval accurate / does it self-reinforce bias" must be designed first, then decided separately.
 
+> **Now expanded into a design draft**: five anti-self-reinforcing-bias defenses (attribution isolation / evidence gating / non-self-referential accumulation / human-always-wins + down permanently excluded / confidence-weighted & reversible) are in the [RL Gap B design draft](RL-gap-B-selfeval-design.en.md).
+
 ## Current positioning summary
 
 - "Real-time": ✅ votes/clean-end take effect immediately, no batch.
