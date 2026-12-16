@@ -317,6 +317,12 @@ SAMPLING_DEFAULTS = os.environ.get("STRATA_SAMPLING_DEFAULTS",
 SAMPLING_DEFAULTS_FALLBACK = {"sampling": "euler_a", "scheduler": "simple"}
 MEM_USAGE = os.environ.get("STRATA_MEM_USAGE",
                             os.path.join(ROOT, "data", "mem_usage.json"))
+# B-lite (2026-12): explicit human feedback ledger (thumbs up/down per .md line,
+# keyed by line text hash). The ONLY channel that turns the human's thumbs into a
+# reinforcement signal: it is folded back into _memRecScore so the next injection re-ranks
+# the line. gitignored under data/. Override with STRATA_MEM_FEEDBACK (tests isolate).
+MEM_FEEDBACK = os.environ.get("STRATA_MEM_FEEDBACK",
+                             os.path.join(ROOT, "data", "mem_feedback.json"))
 
 # 方案A（2026-11-29）：前端 UI 状态（工作区/会话/任务/采样设置等）的后端权威副本，
 # 落 data/ui_state.json（data/ 被 gitignore，含 apikey 也不进 git）。重装系统清浏览器
@@ -2220,6 +2226,9 @@ class GatewayHandler(BaseHTTPRequestHandler):
         if path.rstrip("/") == "/api/mem-usage":
             self._api_mem_usage(method)   # [C hot/cold step-2 2026-12] read the recall hit ledger for frontend line scoring
             return True
+        if path.rstrip("/") == "/api/mem-feedback":
+            self._api_mem_feedback(method)   # [B-lite 2026-12] explicit thumb ledger that reinforces the next injection
+            return True
         if path.rstrip("/") == "/api/mem-cold":
             self._api_mem_cold(method)   # [A cold archive 2026-12] browse/restore the .cold.md archives
             return True
@@ -3512,6 +3521,73 @@ class GatewayHandler(BaseHTTPRequestHandler):
         if not isinstance(data, dict):
             data = {}
         self._json(200, {"ok": True, "usage": data})
+
+    def _api_mem_feedback(self, method: str):
+        """GET /api/mem-feedback -> the whole {line_hash: {up, down}} ledger; POST
+        {"key": <line_hash>, "vote": "up"|"down"} records one explicit human vote.
+
+        B-lite reinforcement channel (2026-12). The four .md memory cards have no
+        stable semantic id, so a line is keyed by the caller-computed text hash (`key`,
+        the SAME hash the frontend feeds memLineHeat). POST is additive: an "up" bumps
+        rec["up"], a "down" bumps rec["down"], and an opposite vote toggles by decrementing
+        the other counter (floored at 0) -- one line, one current human stance, recoverable.
+        A down vote NEVER deletes or evicts here: eviction safety lives in selectColdLines
+        (rules/private never pruned). Best-effort atomic write mirrors _bump_usage.
+        """
+        if method == "GET":
+            try:
+                with io.open(MEM_FEEDBACK, encoding="utf-8") as fh:
+                    fb = json.load(fh)
+            except (OSError, ValueError):
+                fb = {}
+            if not isinstance(fb, dict):
+                fb = {}
+            self._json(200, {"ok": True, "feedback": fb})
+            return
+        if method == "POST":
+            body = self._read_json()
+            key = body.get("key") if isinstance(body, dict) else None
+            vote = body.get("vote") if isinstance(body, dict) else None
+            if not isinstance(key, str) or not key.strip() or vote not in ("up", "down"):
+                self._json(400, {"error": {"type": "invalid_request",
+                                       "message": "key (non-empty str) and vote in {up,down} required"}})
+                return
+            key = key.strip()
+            try:
+                with io.open(MEM_FEEDBACK, encoding="utf-8") as fh:
+                    fb = json.load(fh)
+                if not isinstance(fb, dict):
+                    fb = {}
+            except (OSError, ValueError):
+                fb = {}
+            rec = fb.get(key)
+            if not isinstance(rec, dict):
+                rec = {"up": 0, "down": 0}
+                fb[key] = rec
+            up = int(rec.get("up", 0) or 0)
+            down = int(rec.get("down", 0) or 0)
+            if vote == "up":
+                up += 1
+                down = max(0, down - 1)
+            else:
+                down += 1
+                up = max(0, up - 1)
+            if up == 0 and down == 0:
+                fb.pop(key, None)
+            else:
+                fb[key] = {"up": up, "down": down}
+            try:
+                tmp = MEM_FEEDBACK + ".tmp"
+                with io.open(tmp, "w", encoding="utf-8") as fh:
+                    json.dump(fb, fh, ensure_ascii=False)
+                os.replace(tmp, MEM_FEEDBACK)
+            except OSError as e:
+                self._json(500, {"error": {"type": "internal", "message": "cannot write feedback: %s" % e}})
+                return
+            self._json(200, {"ok": True, "key": key, "up": up, "down": down})
+            return
+        self._json(405, {"error": {"type": "method_not_allowed",
+                                 "message": "%s not allowed" % method}})
 
     def _api_mem_cold(self, method: str):
         """GET /api/mem-cold?ws=<workspace>: list each per-store cold archive entries.

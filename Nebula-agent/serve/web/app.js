@@ -5292,12 +5292,42 @@ function memTierWin() {
   return (Number.isFinite(v) && v >= sp.min && v <= sp.max) ? v : sp.def;
 }
 
+var memFeedback = {}; // B-lite (2026-12): explicit human vote ledger (data/mem_feedback.json),
+// keyed by _memLineHash(text); loaded from /api/mem-feedback and folded into _memTier scoring so a
+// vote re-ranks the line's injection in the NEXT prompt (the reinforcement loop).
+async function loadMemFeedback() {
+  try {
+    const r = await fetch("/api/mem-feedback", { headers: headers(false) });
+    if (r.ok) {
+      const d = await r.json();
+      if (d && d.ok && d.feedback && typeof d.feedback === "object") memFeedback = d.feedback;
+    }
+  } catch (e) { /* non-critical: absence -> no explicit feedback, scores fall back to recall-only */ }
+}
+// Record one explicit vote, optimistically mutate memFeedback, and POST to the ledger.
+async function memFeedbackVote(lineText, vote) {
+  const key = (typeof _memLineHash === "function") ? _memLineHash(lineText) : "";
+  if (!key) return null;
+  let rec = memFeedback[key];
+  if (!rec || typeof rec !== "object") rec = { up: 0, down: 0 };
+  let up = Number(rec.up) || 0, down = Number(rec.down) || 0;
+  if (vote === "up") { up += 1; down = Math.max(0, down - 1); }
+  else { down += 1; up = Math.max(0, up - 1); }
+  if (up === 0 && down === 0) delete memFeedback[key]; else memFeedback[key] = { up: up, down: down };
+  try {
+    const r = await fetch("/api/mem-feedback", { method: "POST", headers: headers(true),
+      body: JSON.stringify({ key: key, vote: vote }) });
+    const j = await r.json();
+    if (j && j.ok) { memFeedback[key] = { up: j.up, down: j.down }; if (!j.up && !j.down) delete memFeedback[key]; }
+    return j;
+  } catch (e) { return null; }
+}
 function _memInject(label, content) {
   // C hot/cold tiering: delegate to _memTier (app_utils.js global). It keeps
   // recently-recalled lines (score >= MEM_HOT_SCORE) verbatim and folds only
   // the cold remainder. With no/empty ledger nothing is hot, so it reproduces
   // the old whole-store fold byte-for-byte -> zero regression until hit data grows.
-  return _memTier(label, content, (memUsage && typeof memUsage === "object") ? memUsage : {}, LAZY_MEM_THRESHOLD, memTierWin());
+  return _memTier(label, content, (memUsage && typeof memUsage === "object") ? memUsage : {}, LAZY_MEM_THRESHOLD, memTierWin(), false, (memFeedback && typeof memFeedback === "object") ? memFeedback : {});
 }
 
 var privateUnlocked = false;
@@ -5431,7 +5461,7 @@ function _computeWorkspaceSystem(ws) {
   // => surface as a forced summary). When closed, emit nothing (no plaintext leak).
   if (privateMemory && privateMemory.trim() && !privateGateClosed()) {
     txt += _memTier("\u79c1\u5bc6\u8bb0\u5fc6\uff08\u4ec5\u4e3b\u4eba\u53ef\u89c1\uff09", privateMemory,
-      (memUsage && typeof memUsage === "object") ? memUsage : {}, LAZY_MEM_THRESHOLD, memTierWin(), true);
+      (memUsage && typeof memUsage === "object") ? memUsage : {}, LAZY_MEM_THRESHOLD, memTierWin(), true, (memFeedback && typeof memFeedback === "object") ? memFeedback : {});
   }
   // Design-doc language: keep filename + body language consistent with the chosen policy.
   const _dl = __SS().designLang || "auto";
@@ -5824,6 +5854,7 @@ async function loadMemoryState(ws) {
   // Cross-project global tier (applies to every workspace; the human promotes entries here).
   globalRules = await fsRead(`${GLOBAL_ROOT}/RULES.md`);
   await loadMemUsage();   // hot/cold tiering: refresh the recall hit ledger before stores are scored
+  await loadMemFeedback();   // B-lite: refresh explicit human vote ledger (data/mem_feedback.json)
   globalKnowledge = await fsRead(`${GLOBAL_ROOT}/knowledge.md`);
   globalExperience = await fsRead(`${GLOBAL_ROOT}/experience.md`);
   // Dedupe: when this workspace IS the global-memory root parent, the
@@ -6433,13 +6464,28 @@ async function renderStoreLines(store, scope, container) {
       ? '<button class="st-btn st-btn--ghost st-btn--sm" data-a1-move="' + esc(rowText) + '" data-a1-scope="' + esc(scope) + '" data-a1-dest="' + esc(destScope) + '" data-a1-store="' + esc(store) + '">' + esc(t(destScope === "global" ? "mem.a1.toGlobal" : "mem.a1.toWs")) + '</button>'
       : "";
     const _heat = (typeof memLineHeat === "function")
-      ? memLineHeat(rowText, (memUsage && typeof memUsage === "object") ? memUsage : {}, (typeof memTierWin === "function" ? memTierWin() : undefined))
+      ? memLineHeat(rowText, (memUsage && typeof memUsage === "object") ? memUsage : {}, (typeof memTierWin === "function" ? memTierWin() : undefined), (memFeedback && typeof memFeedback === "object") ? memFeedback : {})
       : null;
     const _hb = _heat
       ? '<span class="mem-heat-badge ' + (_heat.hot ? 'mem-heat-badge--hot' : 'mem-heat-badge--cold') + '" title="' + esc(_heat.matched ? (t("mem.heat.score") + ": " + Math.round(_heat.score * 100) / 100) : t("mem.heat.untracked")) + '">'
         + esc(_heat.hot ? t("mem.heat.hot", { n: _heat.hits }) : t("mem.heat.cold", { n: _heat.hits })) + '</span>'
       : "";
-    return '<div class="mem-heat-item">' + _hb + '<div class="kb-source" data-mem-src="' + esc(rowText) + '"><span class="kb-source__name" title="' + esc(rowText) + '">' + esc(rowText) + '</span>' + mv + '</div></div>';
+    // B-lite: explicit 👍/👎 affordance. data-fb-key is the stable text-hash the backend
+    // ledger + _memFbFactor key on; data-fb-line carries the original line for re-voting.
+    // Shown for every store; it is load-bearing for knowledge/experience/private (those are
+    // the stores _memTier actually tier-injects) and a harmless preference marker on rules.
+    var _fbk = _heat ? _heat.fbKey : "";
+    var _fb = "";
+    if (_fbk) {
+      var _u = _heat.up || 0, _d = _heat.down || 0;
+      var _upCls = "st-btn st-btn--ghost st-btn--sm mem-fb" + (_u ? " mem-fb--on" : "");
+      var _dnCls = "st-btn st-btn--ghost st-btn--sm mem-fb" + (_d ? " mem-fb--off" : "");
+      _fb = '<span class="mem-fb-group">'
+        + '<button type="button" class="' + _upCls + '" data-fb-up data-fb-key="' + esc(_fbk) + '" data-fb-line="' + esc(rowText) + '" title="' + esc(t("mem.fb.up.tip")) + '">\u{1F44D}' + (_u ? " " + _u : "") + '</button>'
+        + '<button type="button" class="' + _dnCls + '" data-fb-down data-fb-key="' + esc(_fbk) + '" data-fb-line="' + esc(rowText) + '" title="' + esc(t("mem.fb.down.tip")) + '">\u{1F44E}' + (_d ? " " + _d : "") + '</button>'
+        + '</span>';
+    }
+    return '<div class="mem-heat-item">' + _hb + '<div class="kb-source" data-mem-src="' + esc(rowText) + '"><span class="kb-source__name" title="' + esc(rowText) + '">' + esc(rowText) + '</span>' + _fb + mv + '</div></div>';
   }).join("");
   if (typeof memTranslateFill === "function") memTranslateFill(container);   // A2: paint translated view over data-mem-src
 }
@@ -6455,6 +6501,20 @@ if (!window.__memA1Wired) {
     await moveMemoryEntry(btn.dataset.a1Store, btn.dataset.a1Move, btn.dataset.a1Scope, btn.dataset.a1Dest, base, currentGroup);
     await loadMemoryState(s.workspace);
     renderMemory();
+  });
+}
+
+// B-lite: 👍/👎 vote handler. Re-voting the same stance is idempotent on the server (the
+// ledger floors at 0 and toggles), so a double 👍 just re-increments -- harmless. After the
+// optimistic POST we re-render the open cards so the badge (hot/cold) reflects the new score.
+if (!window.__memFbWired) {
+  window.__memFbWired = 1;
+  document.addEventListener("click", async (e) => {
+    const b = e.target.closest && e.target.closest("[data-fb-up],[data-fb-down]");
+    if (!b) return;
+    const vote = b.hasAttribute("data-fb-up") ? "up" : "down";
+    await memFeedbackVote(b.dataset.fbLine, vote);
+    renderMemory();   // re-score badges + injection hot/cold with the updated memFeedback
   });
 }
 
@@ -7083,6 +7143,9 @@ async function renderKbCard() {
       '<pre class="mem-src-body" hidden></pre></div>';
   }).join("");
   restoreMemExpand("mem-kb-list", memExpanded.kb);
+  // D-lite: also render knowledge.md line-by-line so each injected line shows a heat badge
+  // and a 👍/👎 affordance that feeds _memTier (these ARE the lines the injector tiers).
+  if (typeof renderStoreLines === "function") { try { await renderStoreLines("knowledge", "workspace", $("mem-kb-lines")); } catch (e) { /* container absent -- non-critical */ } }
   if (rows.length > showRows.length) {
     const more = document.createElement("button");
     more.type = "button";
@@ -7501,6 +7564,8 @@ async function renderNotesCard() {
       '<pre class="mem-src-body" hidden></pre></div>';
   }).join("");
   restoreMemExpand("mem-notes-list", memExpanded.notes);
+  // D-lite: experience.md line-by-line with heat badge + 👍/👎 feeding _memTier injection order.
+  if (typeof renderStoreLines === "function") { try { await renderStoreLines("experience", "workspace", $("mem-exp-lines")); } catch (e) { /* container absent -- non-critical */ } }
 }
 $("mem-notes-list").addEventListener("click", async (e) => {
   const view = e.target.closest("[data-note-view]"); const del = e.target.closest("[data-note-del]");

@@ -1806,6 +1806,11 @@ a.st-url[contenteditable="false"] { display: inline; padding: 0 1px; border-radi
   padding: 1px 6px; white-space: nowrap; }
 .mem-heat-badge--hot { color: var(--st-warn-text); background: var(--st-warn-tint); }
 .mem-heat-badge--cold { color: var(--st-muted, #888); background: color-mix(in srgb, var(--st-muted, #888) 12%, transparent); }
+.mem-fb-group { flex: 0 0 auto; display: inline-flex; gap: 2px; margin-left: 4px; vertical-align: middle; }
+.mem-fb { font-size: 13px; line-height: 1; padding: 2px 5px; border-radius: var(--st-r-sm, 6px); opacity: .55; transition: opacity .12s, background .12s; }
+.mem-fb:hover { opacity: 1; }
+.mem-fb--on { opacity: 1; background: var(--st-ok-tint, rgba(40,160,90,.15)); }
+.mem-fb--off { opacity: 1; background: var(--st-warn-tint, rgba(200,120,40,.15)); }
 
 /* cold-archive card: each store group header row = label on the left, the per-store
    "send to Recycle Bin" button on the right (B-plan 2026-12). Theme tokens only. */

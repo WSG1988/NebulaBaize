@@ -505,6 +505,41 @@ function _memRecScore(rec, nowMs) {
   return decay * (1 + Math.log(1 + rec.hits));
 }
 
+// ---- B-lite explicit human feedback (2026-12): the reinforcement channel. ----
+// The four .md cards have no stable semantic id (they borrow semantic-ledger hits via
+// text shingles), so a line is keyed by a deterministic FNV-1a hash of its NORMALIZED
+// text. The SAME _memLineHash is fed to the /api/mem-feedback ledger (key) AND used to
+// look a line's up/down tally up when scoring, so a human's thumbs-up/down re-ranks the
+// line in the NEXT injection -- the reward -> policy-update loop. Tunables live here as
+// the single source; down is a DEMOTION with a hard floor, never a kill.
+var MEM_FB_UP_W = 0.5;      // each explicit up multiplies the score by (1 + this)
+var MEM_FB_DOWN_W = 0.5;    // each explicit down multiplies by (1 - this), floored below
+var MEM_FB_DOWN_FLOOR = 0.25; // a down-voted line never drops below 25% of its earned score (never a kill)
+function _memLineHash(lineText) {
+  var s = _memNormText(lineText);
+  if (!s) return "";
+  var h = 0x811c9dc5;                       // FNV-1a 32-bit
+  for (var i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = (h + ((h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24))) >>> 0;
+  }
+  return "fb:" + h.toString(16);
+}
+// Net multiplicative factor from explicit votes for one line hash. Up boosts unbounded;
+// down demotes but NEVER past MEM_FB_DOWN_FLOOR (so a line the human disliked still keeps
+// a quarter of its recall-earned weight -> weaker in injection order, never force-folded
+// or evicted on a human thumb). Returns 1 when no feedback exists.
+function _memFbFactor(fbMap, lineHash) {
+  if (!fbMap || typeof fbMap !== "object" || !lineHash) return 1;
+  var r = fbMap[lineHash];
+  if (!r || typeof r !== "object") return 1;
+  var up = Number(r.up) || 0, down = Number(r.down) || 0;
+  if (up === 0 && down === 0) return 1;
+  var upF = 1 + MEM_FB_UP_W * up;
+  var downF = Math.max(MEM_FB_DOWN_FLOOR, 1 - MEM_FB_DOWN_W * down);
+  return upF * downF;
+}
+
 // Compose the injected block for one store. Under budget -> full (unchanged). Over
 // budget -> per-line score; hot lines kept verbatim, cold lines folded into a counted
 // hint. No/empty ledger -> no line scores -> the EXACT old summary-only fold.
@@ -528,10 +563,14 @@ function _memLedgerRecsCached(usage) {
   return recs;
 }
 
-function memLineHeat(lineText, usage, win) {
+function memLineHeat(lineText, usage, win, fbMap) {
   var recs = _memLedgerRecsCached(usage);
   var lineN = _memNormText(lineText);
-  if (lineN.length < 12) return { hot: false, hits: 0, score: 0, matched: false };
+  var hash = _memLineHash(lineText);
+  var fbRec = (fbMap && typeof fbMap === "object" && hash) ? fbMap[hash] : null;
+  var up = (fbRec && typeof fbRec === "object") ? (Number(fbRec.up) || 0) : 0;
+  var down = (fbRec && typeof fbRec === "object") ? (Number(fbRec.down) || 0) : 0;
+  if (lineN.length < 12) return { hot: false, hits: 0, score: 0, matched: false, fbKey: hash, up: up, down: down };
   var matched = _memMatchedRecs(lineN, recs, win);
   var nowMs = Date.now();
   var maxScore = 0, totalHits = 0;
@@ -540,7 +579,12 @@ function memLineHeat(lineText, usage, win) {
     if (sc > maxScore) maxScore = sc;
     totalHits += (matched[m].hits || 0);
   }
-  return { hot: maxScore >= MEM_HOT_SCORE, hits: totalHits, score: maxScore, matched: matched.length > 0 };
+  // B-lite: fold the human thumbs into the SAME score that decides hot/cold, so a
+  // thumbs-up can pull a borderline line into the kept set and a thumbs-down pushes it
+  // toward fold -- but the down floor means a disliked line still keeps >=25% of its
+  // recall-earned weight (demotion, never a kill).
+  maxScore = maxScore * _memFbFactor(fbMap, hash);
+  return { hot: maxScore >= MEM_HOT_SCORE, hits: totalHits, score: maxScore, matched: matched.length > 0, fbKey: hash, up: up, down: down };
 }
 
 // A (2026-12, opt-in reversible eviction). PURE selector: given a store's live lines
@@ -578,7 +622,7 @@ function selectColdLines(lines, usage, win, cap) {
   return out;
 }
 
-function _memTier(label, content, usage, threshold, win, forceSummary) {
+function _memTier(label, content, usage, threshold, win, forceSummary, fbMap) {
   if (!content || !content.trim()) return "";
   var trimmed = content.trim();
   var budget = (typeof threshold === "number" && threshold > 0) ? threshold : 3000;
@@ -597,8 +641,9 @@ function _memTier(label, content, usage, threshold, win, forceSummary) {
     var hot = false;
     if (recs.length) {
       var matched = _memMatchedRecs(_memNormText(l), recs, win);
+      var _fbf = _memFbFactor(fbMap, _memLineHash(l));   // B-lite: human thumbs re-rank this line too
       for (var m = 0; m < matched.length; m++) {
-        if (_memRecScore(matched[m], nowMs) >= MEM_HOT_SCORE) { hot = true; break; }
+        if (_memRecScore(matched[m], nowMs) * _fbf >= MEM_HOT_SCORE) { hot = true; break; }
       }
     }
     if (hot) kept.push(l); else cold++;
@@ -628,7 +673,7 @@ function estimateTokens(s) {
 // Mirror of _memTier's keep/fold decision WITHOUT building the string, so the panel can
 // show the SAME hot/cold counts + the exact chars the injector spares. Decision logic must
 // stay byte-identical to _memTier: same helpers, same thresholds, same summary fold branch.
-function _memTierStats(label, content, usage, threshold, win, forceSummary) {
+function _memTierStats(label, content, usage, threshold, win, forceSummary, fbMap) {
   var empty = { underBudget: true, hot: 0, cold: 0, lines: 0, savedChars: 0, savedTokens: 0, tokens: 0 };
   if (!content || !content.trim()) return empty;
   var trimmed = content.trim();
@@ -646,8 +691,9 @@ function _memTierStats(label, content, usage, threshold, win, forceSummary) {
     var isHot = false;
     if (recs.length) {
       var matched = _memMatchedRecs(_memNormText(l), recs, win);
+      var _fbf = _memFbFactor(fbMap, _memLineHash(l));   // B-lite: mirror _memTier exactly
       for (var m = 0; m < matched.length; m++) {
-        if (_memRecScore(matched[m], nowMs) >= MEM_HOT_SCORE) { isHot = true; break; }
+        if (_memRecScore(matched[m], nowMs) * _fbf >= MEM_HOT_SCORE) { isHot = true; break; }
       }
     }
     if (isHot) { hot++; kept.push(l); } else cold++;

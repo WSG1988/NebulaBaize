@@ -23,7 +23,7 @@ const doc = dom.window.document;
 
 // real primitives from app_utils (pure, no DOM)
 const usrc = fs.readFileSync(AUTIL, "utf8").replace(/"use strict";?/, "");
-const box0 = new Function(usrc + "; return { memLineHeat, MEM_HOT_SCORE };")();
+const box0 = new Function(usrc + "; return { memLineHeat, MEM_HOT_SCORE, _memLineHash };")();
 ok(typeof box0.memLineHeat === "function", "memLineHeat is a function");
 
 // grab the REAL renderStoreLines body
@@ -45,6 +45,8 @@ const deps = {
   memLineHeat: box0.memLineHeat,
   memTierWin: () => 12,
   memUsage: { "sem:1": { hits: 12, first_ts: nowS - 1, last_ts: nowS, t: HOTLINE } },
+  memFeedback: {},   // B-lite: explicit vote ledger (empty for R1-R3; R4 mutates it)
+
   esc, t,
   activeSession: () => ({ workspace: "E:/ws" }),
   currentGroup: null,
@@ -75,6 +77,21 @@ const rsl = new AsyncFn(...argNames, inner);
     for (const el of srcs) el.textContent = "TRANSLATED-ONLY";
     ok(box.querySelector(".mem-heat-badge--hot") && hot.textContent === badgeText,
        "R3 after translate rewrite of .kb-source, the sibling badge span survives with text intact");
+  }
+  // R4 (B-lite load-bearing): an explicit thumbs-up on the HOTLINE -> the vote button renders,
+  // shows its count, carries the on-state class, and data-fb-key is the exact line hash the
+  // backend ledger + _memFbFactor key on. The same run WITHOUT the vote (R1-R3 above) renders
+  // NO on-state button, so these assertions only pass because the vote is folded in -> load-bearing.
+  const _fbKey = box0._memLineHash(HOTLINE);
+  ok(!!_fbKey, "R4 _memLineHash returns a key for the line");
+  deps.memFeedback[_fbKey] = { up: 2, down: 0 };
+  await rsl.apply(null, argVals);   // re-render WITH the explicit vote (innerHTML rebuilt)
+  const upBtn = box.querySelector("[data-fb-up]");
+  ok(!!upBtn, "R4 vote-up button present (data-fb-up)");
+  if (upBtn) {
+    ok(/2/.test(upBtn.textContent), "R4 vote-up button shows the vote count");
+    ok(/mem-fb--on/.test(upBtn.className), "R4 vote-up button carries mem-fb--on (voted state)");
+    ok(upBtn.dataset.fbKey === _fbKey, "R4 vote-up button data-fb-key == the line hash (load-bearing for the POST)");
   }
   console.log("\nMEM-HEAT-RUNTIME:", FAIL.length ? "FAIL " + JSON.stringify(FAIL) : "ALL GREEN");
   process.exit(FAIL.length ? 1 : 0);
