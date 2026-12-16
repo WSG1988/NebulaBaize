@@ -332,6 +332,14 @@ MEM_FEEDBACK = os.environ.get("STRATA_MEM_FEEDBACK",
 # gitignored under data/. Override with STRATA_MEM_SELFEVAL (tests isolate).
 MEM_SELFEVAL = os.environ.get("STRATA_MEM_SELFEVAL",
                               os.path.join(ROOT, "data", "mem_selfeval.json"))
+# 注入清单分轮快照（2026-12-16，RL Gap B 可观察增强）：每轮把「本轮注入的知识/经验记忆行」
+# 的 hash + 原文 + 证据判定落进环形账本，保留最近 MEM_INJECT_LOG_KEEP 轮。结构上只含
+# knowledge/experience 行（private 走 _memTier(forceSummary) 不 arm capture、rules 走全文注入
+# 不经 _memInject，故二者永不进此账本 —— 由构造保证敏感/规则不外泄）。纯只读观测、不参与
+# 任何淘汰或注入打分。落 data/mem_inject_log.json（gitignore）。Override STRATA_MEM_INJECT_LOG。
+MEM_INJECT_LOG = os.environ.get("STRATA_MEM_INJECT_LOG",
+                                os.path.join(ROOT, "data", "mem_inject_log.json"))
+MEM_INJECT_LOG_KEEP = 50
 
 # 方案A（2026-11-29）：前端 UI 状态（工作区/会话/任务/采样设置等）的后端权威副本，
 # 落 data/ui_state.json（data/ 被 gitignore，含 apikey 也不进 git）。重装系统清浏览器
@@ -2241,6 +2249,9 @@ class GatewayHandler(BaseHTTPRequestHandler):
         if path.rstrip("/") == "/api/mem-selfeval":
             self._api_mem_selfeval(method)   # [RL Gap B 2026-12] agent self-eval attribution ledger (physically separate from votes)
             return True
+        if path.rstrip("/") == "/api/mem-inject-log":
+            self._api_mem_inject_log(method)   # [inject-replay 2026-12] per-turn injected-memory snapshot ring buffer (read-only; lines/text; private+rules never appear)
+            return True
         if path.rstrip("/") == "/api/mem-cold":
             self._api_mem_cold(method)   # [A cold archive 2026-12] browse/restore the .cold.md archives
             return True
@@ -3608,6 +3619,92 @@ class GatewayHandler(BaseHTTPRequestHandler):
                 self._json(500, {"error": {"type": "internal", "message": "cannot write selfeval: %s" % e}})
                 return
             self._json(200, {"ok": True, "selfeval": se.get(key)})
+            return
+        self._json(405, {"error": {"type": "method_not_allowed", "message": "GET or POST required"}})
+
+    def _api_mem_inject_log(self, method: str):
+        """注入清单分轮快照（2026-12-16，RL Gap B 可观察增强）：回答「每一轮我到底注入了哪些记忆」。
+
+        GET  /api/mem-inject-log -> {"ok": True, "entries": [ {"at": <epoch秒>, "turn": <id>,
+               "lines": [ {"key": <行hash>, "text": <行原文>, "evidence": cited|copied|absent,
+               "aid": used|..., "conf": 0..1}, ... ] }, ... ]}，按时间升序，最多最近
+               MEM_INJECT_LOG_KEEP 轮（环形，超界即丢最旧）。
+        POST {"turn": <id>, "lines": [ {"key","text","evidence","aid","conf"}, ... ]}
+               追加一整轮快照，写后按环形裁剪到 KEEP 轮。
+
+        这是纯只读观测账本：它绝不参与淘汰、绝不参与注入打分（与 mem_feedback / mem_selfeval
+        完全独立）。内容天然只含 knowledge/experience 行 —— 由前端构造保证：private 走
+        _memTier(forceSummary=true) 从不 arm capture、rules 走全文注入不经 _memInject，二者永不
+        进入 _wsInjectedHashes，因此永不写进本账本（结构护栏，非事后过滤）。原子写镜像
+        _api_mem_selfeval。测试用 STRATA_MEM_INJECT_LOG 隔离落盘。
+        """
+        if method == "GET":
+            try:
+                with io.open(MEM_INJECT_LOG, encoding="utf-8") as fh:
+                    entries = json.load(fh)
+            except (OSError, ValueError):
+                entries = []
+            if not isinstance(entries, list):
+                entries = []
+            self._json(200, {"ok": True, "entries": entries})
+            return
+        if method == "POST":
+            body = self._read_json()
+            if not isinstance(body, dict):
+                self._json(400, {"error": {"type": "invalid_request", "message": "json object required"}})
+                return
+            lines = body.get("lines")
+            if not isinstance(lines, list):
+                self._json(400, {"error": {"type": "invalid_request", "message": "lines (array) required"}})
+                return
+            turn = body.get("turn")
+            turn = turn if isinstance(turn, str) else ""
+            snap = []
+            for ln in lines:
+                if not isinstance(ln, dict):
+                    continue
+                key = ln.get("key")
+                if not isinstance(key, str) or not key.strip():
+                    continue
+                text = ln.get("text")
+                if not isinstance(text, str):
+                    text = ""
+                ev = ln.get("evidence")
+                if ev not in ("cited", "copied", "absent"):
+                    ev = "absent"
+                aid = ln.get("aid")
+                if aid not in ("used", "unused", "harmful", "unclear"):
+                    aid = "unclear"
+                try:
+                    conf = float(ln.get("conf", 0) or 0)
+                except (TypeError, ValueError):
+                    conf = 0.0
+                conf = max(0.0, min(1.0, conf))
+                snap.append({"key": key.strip(), "text": text, "evidence": ev, "aid": aid, "conf": conf})
+            try:
+                with io.open(MEM_INJECT_LOG, encoding="utf-8") as fh:
+                    entries = json.load(fh)
+                if not isinstance(entries, list):
+                    entries = []
+            except (OSError, ValueError):
+                entries = []
+            entries.append({"at": int(time.time()), "turn": turn, "lines": snap})
+            # ring buffer: keep only the most recent MEM_INJECT_LOG_KEEP turns (drop oldest).
+            if len(entries) > MEM_INJECT_LOG_KEEP:
+                entries = entries[-MEM_INJECT_LOG_KEEP:]
+            try:
+                tmp = MEM_INJECT_LOG + ".tmp"
+                d = os.path.dirname(MEM_INJECT_LOG)
+                if d and not os.path.isdir(d):
+                    os.makedirs(d, exist_ok=True)
+                with io.open(tmp, "w", encoding="utf-8") as fh:
+                    json.dump(entries, fh, ensure_ascii=False)
+                    fh.flush(); os.fsync(fh.fileno())
+                os.replace(tmp, MEM_INJECT_LOG)
+            except OSError as e:
+                self._json(500, {"error": {"type": "internal", "message": "cannot write inject log: %s" % e}})
+                return
+            self._json(200, {"ok": True, "count": len(entries)})
             return
         self._json(405, {"error": {"type": "method_not_allowed", "message": "GET or POST required"}})
 

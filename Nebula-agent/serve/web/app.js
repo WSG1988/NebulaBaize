@@ -5353,6 +5353,7 @@ async function selfEvalTurn(turnText) {
   // "used" is set ONLY when the line body was quoted/cited verbatim into the reply
   // (selfEvidenceVerdict). Never evicts: selectColdLines never reads this ledger.
   if (!_wsInjectedHashes || !_wsInjectedHashes.length) return;
+  var _injectSnap = [];   // per-turn injected-memory snapshot (knowledge/experience lines ONLY -- see backend _api_mem_inject_log)
   var mode = (typeof __SS === "function" && __SS().memSelfEvalMode) || "off";
   if (mode === "off") return;
   if (!turnText) return;
@@ -5364,12 +5365,24 @@ async function selfEvalTurn(turnText) {
     var ev = (typeof selfEvidenceVerdict === "function") ? selfEvidenceVerdict(line, turnText) : "absent";
     var aid = (typeof selfAidFromEvidence === "function") ? selfAidFromEvidence(ev, ev !== "absent") : "unclear";
     var conf = ev === "cited" ? 0.8 : (ev === "copied" ? 0.9 : 0.2);
+    _injectSnap.push({ key: h, text: line, evidence: ev, aid: aid, conf: conf });
     try {
       var resp = await fetch("/api/mem-selfeval", { method: "POST", headers: headers(true),
         body: JSON.stringify({ key: h, aid: aid, conf: conf, evidence: ev, turn: "" }) });
       var jj = await resp.json();
       if (jj && jj.ok) memSelfEval[h] = { aid: aid, conf: conf, evidence: ev, turn: "", at: Math.floor(Date.now()/1000) };
     } catch (e) { /* best-effort: self-eval is never worth blocking a turn */ }
+  }
+  // 注入清单分轮快照（2026-12-16）：把本轮注入的 knowledge/experience 行（含原文+证据判定）
+  // 整轮 POST 进环形账本，记忆页「注入回放」卡片据此回放「每一轮注入了哪些记忆」。与自评同步
+  // 触发（mode!=off），纯只读、绝不影响注入或淘汰。turn 取当前会话 id 供回放归属。best-effort。
+  if (_injectSnap.length) {
+    var _sid = "";
+    try { var _as = (typeof activeSession === "function") ? activeSession() : null; _sid = (_as && _as.id) ? String(_as.id) : ""; } catch (e) {}
+    try {
+      await fetch("/api/mem-inject-log", { method: "POST", headers: headers(true),
+        body: JSON.stringify({ turn: _sid, lines: _injectSnap }) });
+    } catch (e) { /* best-effort: the inject-replay ledger is read-only and never worth blocking a turn */ }
   }
 }
 async function autoVoteInjected(vote) {
@@ -7099,7 +7112,7 @@ if (!window.__memPrivateWired) {
   };
 }
 
-async function renderMemory() { renderKbCard(); renderRulesCard(); renderNotesCard(); renderPrivateCard(); renderAutoMemoryCard(); renderGlobalCard(); renderGroupCard(); renderColdCard(); memWireDisplayLang(); }
+async function renderMemory() { renderKbCard(); renderRulesCard(); renderNotesCard(); renderPrivateCard(); renderAutoMemoryCard(); renderGlobalCard(); renderGroupCard(); renderColdCard(); renderInjectReplayCard(); memWireDisplayLang(); }
 // ---- A2 (2026-12): display-layer translation ------------------------------------------
 // The on-disk store stays in its original language; the rendered view may be shown in the
 // user-chosen language via the existing LLM channel. Default = original -> no LLM call.
@@ -7835,6 +7848,37 @@ if (!window.__memColdWired) {
     toast("ok", t("mem.cold.title"), t("mem.cold.restored", { s: t("mem.cold.store." + btn.dataset.coldStore) }));
     await loadMemoryState(activeSession().workspace); renderMemory();
   });
+}
+
+// 注入回放卡片（2026-12-16，RL Gap B 可观察增强）：回答「每一轮到底注入了哪些记忆」。
+// 数据来自 /api/mem-inject-log（环形账本，最近 50 轮）。结构上只含 knowledge/experience 行
+// —— private/rules 由构造永不入账（见后端 _api_mem_inject_log 护栏），故此处无需再过滤。
+// 每轮显示：时刻 + 会话短 id + 注入行数，逐行显示原文 + 证据判定（cited/copied/absent）。
+async function renderInjectReplayCard() {
+  const list = $("mem-inject-replay-lines"); if (!list) return;
+  const sum = $("mem-inject-replay-sum");
+  let entries = [];
+  try {
+    const r = await fetch("/api/mem-inject-log", { headers: headers(true) });
+    const j = await r.json();
+    if (j && j.ok && Array.isArray(j.entries)) entries = j.entries;
+  } catch (e) { /* read-only view: a ledger blip never breaks the memory page */ }
+  const turns = entries.length;
+  if (sum) sum.textContent = t("mem.inject.count", { n: turns });
+  if (!turns) { list.innerHTML = '<div class="muted small">' + esc(t("mem.inject.empty")) + '</div>'; return; }
+  // most-recent first so the latest turn is on top
+  list.innerHTML = entries.slice().reverse().map((turn, ti) => {
+    const ts = (turn.at ? new Date(turn.at * 1000).toLocaleString() : "");
+    const sid = turn.turn ? esc(String(turn.turn).slice(0, 8)) : "";
+    const items = (turn.lines || []).map((ln) => {
+      const evc = ln.evidence === "cited" ? "mem-inject-ev--cited" : (ln.evidence === "copied" ? "mem-inject-ev--copied" : "mem-inject-ev--absent");
+      return '<div class="mem-heat-item"><div class="kb-source"><span class="kb-source__name" title="' + esc(ln.text) + '">' + esc(ln.text) + '</span>' +
+        '<span class="mem-inject-ev ' + evc + '">' + esc(t("mem.inject.ev." + ln.evidence)) + '</span></div></div>';
+    }).join("");
+    const head = '<div class="mem-cold-group__head"><span class="muted small">#' + (turns - ti) + ' \u00b7 ' + esc(ts) +
+      (sid ? (' \u00b7 ' + sid) : "") + ' \u00b7 ' + esc(t("mem.inject.lines.n", { n: (turn.lines || []).length })) + '</span></div>';
+    return '<div class="mem-cold-group">' + head + '<div>' + (items || ('<div class="muted small">' + esc(t("mem.inject.nolines")) + '</div>')) + '</div></div>';
+  }).join("");
 }
 
 // their results (as the model read them), then the rest - so the next question can build on what the tools found.
