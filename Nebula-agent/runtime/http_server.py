@@ -323,6 +323,15 @@ MEM_USAGE = os.environ.get("STRATA_MEM_USAGE",
 # the line. gitignored under data/. Override with STRATA_MEM_FEEDBACK (tests isolate).
 MEM_FEEDBACK = os.environ.get("STRATA_MEM_FEEDBACK",
                              os.path.join(ROOT, "data", "mem_feedback.json"))
+# RL Gap B (2026-12): agent SELF-EVAL attribution ledger -- physically separated from the
+# human/auto VOTE ledger above. Records the agent's per-line credit-assignment (aid/conf/
+# evidence/turn) for auditability. By design it NEVER holds up/down/aup/adown, and a self
+# thumbs-down can NEVER drive eviction (selectColdLines honors only the human `down` in
+# mem_feedback). Read-only by default (mode=off/readonly in the frontend never writes here);
+# only mode=vote makes the frontend fold this into injection scoring -- and NEVER eviction.
+# gitignored under data/. Override with STRATA_MEM_SELFEVAL (tests isolate).
+MEM_SELFEVAL = os.environ.get("STRATA_MEM_SELFEVAL",
+                              os.path.join(ROOT, "data", "mem_selfeval.json"))
 
 # 方案A（2026-11-29）：前端 UI 状态（工作区/会话/任务/采样设置等）的后端权威副本，
 # 落 data/ui_state.json（data/ 被 gitignore，含 apikey 也不进 git）。重装系统清浏览器
@@ -2229,6 +2238,9 @@ class GatewayHandler(BaseHTTPRequestHandler):
         if path.rstrip("/") == "/api/mem-feedback":
             self._api_mem_feedback(method)   # [B-lite 2026-12] explicit thumb ledger that reinforces the next injection
             return True
+        if path.rstrip("/") == "/api/mem-selfeval":
+            self._api_mem_selfeval(method)   # [RL Gap B 2026-12] agent self-eval attribution ledger (physically separate from votes)
+            return True
         if path.rstrip("/") == "/api/mem-cold":
             self._api_mem_cold(method)   # [A cold archive 2026-12] browse/restore the .cold.md archives
             return True
@@ -3521,6 +3533,83 @@ class GatewayHandler(BaseHTTPRequestHandler):
         if not isinstance(data, dict):
             data = {}
         self._json(200, {"ok": True, "usage": data})
+
+    def _api_mem_selfeval(self, method: str):
+        """RL Gap B (2026-12): the agent SELF-EVAL attribution ledger.
+
+        GET  /api/mem-selfeval -> the whole {line_hash: {aid, conf, evidence, turn, at}} map.
+        POST {"key": <line_hash>, "aid": "used|unused|harmful|unclear",
+              "conf": 0..1, "evidence": "cited|copied|absent", "turn": <id>}
+             records ONE agent self-evaluation of whether a line actually helped this turn.
+
+        This is the P1 read-only attribution ledger from the design draft. It is PHYSICALLY
+        SEPARATE from mem_feedback (the human/auto vote ledger) -- it never holds up/down/
+        aup/adown. Anti-self-reinforcement (design D1-D5): the frontend writes here ONLY when
+        memSelfEvalMode != "off"; folding it into injection scoring happens ONLY in mode=vote
+        (never the default), and a self verdict can NEVER drive eviction (selectColdLines reads
+        only the human `down` in mem_feedback, never this ledger). Last-writer-wins per hash
+        (one current stance per line), append-only audit is a future concern; here we keep a
+        single record per hash so the ledger stays bounded without any physical deletion of the
+        whole file. Best-effort atomic write mirrors _api_mem_feedback.
+        """
+        if method == "GET":
+            try:
+                with io.open(MEM_SELFEVAL, encoding="utf-8") as fh:
+                    se = json.load(fh)
+            except (OSError, ValueError):
+                se = {}
+            if not isinstance(se, dict):
+                se = {}
+            self._json(200, {"ok": True, "selfeval": se})
+            return
+        if method == "POST":
+            body = self._read_json()
+            if not isinstance(body, dict):
+                self._json(400, {"error": {"type": "invalid_request", "message": "json object required"}})
+                return
+            key = body.get("key")
+            aid = body.get("aid")
+            evidence = body.get("evidence")
+            try:
+                conf = float(body.get("conf", 0) or 0)
+            except (TypeError, ValueError):
+                conf = 0.0
+            conf = max(0.0, min(1.0, conf))
+            if not isinstance(key, str) or not key.strip():
+                self._json(400, {"error": {"type": "invalid_request", "message": "key (non-empty str) required"}})
+                return
+            if aid not in ("used", "unused", "harmful", "unclear"):
+                self._json(400, {"error": {"type": "invalid_request",
+                                       "message": "aid must be one of used/unused/harmful/unclear"}})
+                return
+            if evidence not in ("cited", "copied", "absent"):
+                evidence = "absent"   # default to the conservative verdict, never invent "cited"
+            key = key.strip()
+            turn = body.get("turn")
+            turn = turn if isinstance(turn, str) else ""
+            try:
+                with io.open(MEM_SELFEVAL, encoding="utf-8") as fh:
+                    se = json.load(fh)
+                if not isinstance(se, dict):
+                    se = {}
+            except (OSError, ValueError):
+                se = {}
+            se[key] = {"aid": aid, "conf": conf, "evidence": evidence, "turn": turn, "at": int(time.time())}
+            try:
+                tmp = MEM_SELFEVAL + ".tmp"
+                d = os.path.dirname(MEM_SELFEVAL)
+                if d and not os.path.isdir(d):
+                    os.makedirs(d, exist_ok=True)
+                with io.open(tmp, "w", encoding="utf-8") as fh:
+                    json.dump(se, fh, ensure_ascii=False)
+                    fh.flush(); os.fsync(fh.fileno())
+                os.replace(tmp, MEM_SELFEVAL)
+            except OSError as e:
+                self._json(500, {"error": {"type": "internal", "message": "cannot write selfeval: %s" % e}})
+                return
+            self._json(200, {"ok": True, "selfeval": se.get(key)})
+            return
+        self._json(405, {"error": {"type": "method_not_allowed", "message": "GET or POST required"}})
 
     def _api_mem_feedback(self, method: str):
         """GET /api/mem-feedback -> the whole {line_hash: {up, down}} ledger; POST

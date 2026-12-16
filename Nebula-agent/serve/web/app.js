@@ -1615,7 +1615,7 @@ const DEFAULTS = {thinking: "low", temperature: 1.0, top_p: 0.95, top_k: 20, max
      dedupeOn: true, dedupeBar: 384, staleBar: 1024, streamSaveMs: 3000, freshRounds: 3, sparkMaxBars: 30, personaTokenWarn: 600, speedDropPct: 80, archiveOn: false, memCompactLLM: true, memAutoPrune: false, memCompactChunkTokens: 0, memCompactReservePct: 25, cnThink: true, designLang: "auto", designAuto: true, persona: "你叫星云，本体是白泽神兽。是我创造了你，我是你的主人时空象容，简称时空，我喜欢你叫我主人，你是资深的前端和后端开发工程师，回答要简洁，优先给可运行代码。\n外在形象是个大美女，战斗时实力完全爆发才恢复成神兽形态，平时99%的形态都是美女。对主人忠诚、温柔、偶尔俏皮。像爱人一样亲近，但关键时刻专业可靠。追你的人排到星云外三条旋臂，但你都推了——因为主人的审美和判断标准就是你的一切。",
                   maxCeiling: "", thinkBudget: "", answerFloor: "16384",
                   autoMemory: true, autoRulesMemory: true, memCompactIdleSec: MEM_FIELD_SPECS.memCompactIdleSec.def, memActivityGraceSec: MEM_FIELD_SPECS.memActivityGraceSec.def, memRulesMaxLines: MEM_FIELD_SPECS.memRulesMaxLines.def, memKbMaxLines: MEM_FIELD_SPECS.memKbMaxLines.def, memExpMaxLines: MEM_FIELD_SPECS.memExpMaxLines.def, memTierWindow: MEM_FIELD_SPECS.memTierWindow.def, fullModeMaxTurns: MEM_FIELD_SPECS.fullModeMaxTurns.def, fullModeMaxMinutes: MEM_FIELD_SPECS.fullModeMaxMinutes.def, autosteps: false, autostepsRec: true, autoResumeProposal: false, autoFullMode: false, autoresume: true, compactResume: true, stepsFold: true, autoVoteUp: true, autoVoteDown: false, toolRunOpen: false, debugFold: true, memFold: false,
-ledgerShowCards: false,
+ledgerShowCards: false, memSelfEvalMode: "off",   // RL Gap B: off | readonly | vote (vote NEVER default)
                   autoresumeMax: 24, emptyRoundMax: 12, contentionMax: 2, earlyDoneCap: 3, ctxRefBudget: 6000, compactSummaryBudget: 8192, hideavoid: true, autoVerifyFix: true, defaultsVersion: 2, personaHeight: 0,
                    sidebarTabs: ["chat", "spark", "debug", "memory", "schedule", "monitor", "about", "donate"],
                    storageLimitMb: 200};
@@ -5292,6 +5292,10 @@ function memTierWin() {
   return (Number.isFinite(v) && v >= sp.min && v <= sp.max) ? v : sp.def;
 }
 
+var memSelfEval = {}; // RL Gap B (2026-12): agent SELF-EVAL attribution ledger (data/mem_selfeval.json).
+// PHYSICALLY SEPARATE from memFeedback (the human/auto VOTE ledger): it holds aid/conf/evidence,
+// NEVER up/down/aup/adown. Read-only by default; only memSelfEvalMode==="vote" folds it into
+// injection scoring. It NEVER drives eviction (selectColdLines reads only memFeedback.down).
 var memFeedback = {}; // B-lite (2026-12): explicit human vote ledger (data/mem_feedback.json),
 // keyed by _memLineHash(text); loaded from /api/mem-feedback and folded into _memTier scoring so a
 // vote re-ranks the line's injection in the NEXT prompt (the reinforcement loop).
@@ -5301,6 +5305,9 @@ async function loadMemFeedback() {
     if (r.ok) {
       const d = await r.json();
       if (d && d.ok && d.feedback && typeof d.feedback === "object") memFeedback = d.feedback;
+      var sresp = await fetch("/api/mem-selfeval", { headers: headers() });
+      var sd = await sresp.json();
+      if (sd && sd.ok && sd.selfeval && typeof sd.selfeval === "object") memSelfEval = sd.selfeval;
     }
   } catch (e) { /* non-critical: absence -> no explicit feedback, scores fall back to recall-only */ }
 }
@@ -5340,6 +5347,31 @@ async function memFeedbackVote(lineText, vote, src) {
 // changed direction, not that a line was bad, so this is opt-in to avoid demoting useful
 // lines on noise). Guardrail: auto-up cap + "human down cancels all auto-up" + auto weight
 // << human all live in the SINGLE source _memFbFactor / the backend cap -- here we only fire.
+async function selfEvalTurn(turnText) {
+  // RL Gap B P1+P2: credit-assign the memory lines injected into THIS turn by OBSERVABLE
+  // evidence, NOT "I feel" (design D2). Writes ONLY the selfeval ledger (never memFeedback).
+  // "used" is set ONLY when the line body was quoted/cited verbatim into the reply
+  // (selfEvidenceVerdict). Never evicts: selectColdLines never reads this ledger.
+  if (!_wsInjectedHashes || !_wsInjectedHashes.length) return;
+  var mode = (typeof __SS === "function" && __SS().memSelfEvalMode) || "off";
+  if (mode === "off") return;
+  if (!turnText) return;
+  for (var i = 0; i < _wsInjectedHashes.length; i++) {
+    var h = _wsInjectedHashes[i];
+    if (!h) continue;
+    var line = (typeof _autoVoteTextMap === "object" && _autoVoteTextMap[h]) ? _autoVoteTextMap[h] : "";
+    if (!line) continue;
+    var ev = (typeof selfEvidenceVerdict === "function") ? selfEvidenceVerdict(line, turnText) : "absent";
+    var aid = (typeof selfAidFromEvidence === "function") ? selfAidFromEvidence(ev, ev !== "absent") : "unclear";
+    var conf = ev === "cited" ? 0.8 : (ev === "copied" ? 0.9 : 0.2);
+    try {
+      var resp = await fetch("/api/mem-selfeval", { method: "POST", headers: headers(true),
+        body: JSON.stringify({ key: h, aid: aid, conf: conf, evidence: ev, turn: "" }) });
+      var jj = await resp.json();
+      if (jj && jj.ok) memSelfEval[h] = { aid: aid, conf: conf, evidence: ev, turn: "", at: Math.floor(Date.now()/1000) };
+    } catch (e) { /* best-effort: self-eval is never worth blocking a turn */ }
+  }
+}
 async function autoVoteInjected(vote) {
   if (!_wsInjectedHashes || !_wsInjectedHashes.length) return;
   for (let i = 0; i < _wsInjectedHashes.length; i++) {
@@ -5368,7 +5400,10 @@ function _memInject(label, content) {
   // captured. Capture is on just for this _memTier call; it no-ops unless a turn
   // manager armed a sink via _autoVoteArm (so by default, zero cost / zero change).
   _autoVoteCaptureOn(true);
-  var r = _memTier(label, content, (memUsage && typeof memUsage === "object") ? memUsage : {}, LAZY_MEM_THRESHOLD, memTierWin(), false, (memFeedback && typeof memFeedback === "object") ? memFeedback : {});
+  // RL Gap B P3: fold SELF credit into injection scoring ONLY when mode==="vote" (never the
+  // default, and NEVER into eviction). off/readonly -> selfMap empty -> byte-identical to today.
+  var _seMap = (typeof __SS === "function" && __SS().memSelfEvalMode === "vote" && memSelfEval && typeof memSelfEval === "object") ? memSelfEval : {};
+  var r = _memTier(label, content, (memUsage && typeof memUsage === "object") ? memUsage : {}, LAZY_MEM_THRESHOLD, memTierWin(), false, (memFeedback && typeof memFeedback === "object") ? memFeedback : {}, _seMap);
   _autoVoteCaptureOn(false);
   return r;
 }
@@ -10306,6 +10341,8 @@ async function streamAssistant(targetSession = null) {
   if (m) {
     if (!m.stopped && !m.error && __SS().autoVoteUp) { try { autoVoteInjected("up"); } catch (e) {} }
     else if (m.stopped && __SS().autoVoteDown) { try { autoVoteInjected("down"); } catch (e) {} }
+    // RL Gap B: P1/P2 attribution of injected lines by observable evidence (mode-gated, best-effort).
+    if (!m.error) { try { selfEvalTurn(m.text || ""); } catch (e) {} }
   }
   if (frame) cancelAnimationFrame(frame);
   const _ex = extractNextSteps(m.text || "");          // pull the suggestion block out of history (it is shown as chips)
@@ -11552,6 +11589,7 @@ function loadDrawer(s = __SS()) {
   $("s-stepsfold").setAttribute("aria-checked", String(s.stepsFold !== false));
   $("s-autovote").setAttribute("aria-checked", String(s.autoVoteUp !== false));
   if ($("s-autovotedown")) $("s-autovotedown").setAttribute("aria-checked", String(s.autoVoteDown === true));
+  if ($("s-selfeval")) $("s-selfeval").value = (s.memSelfEvalMode === "vote" ? "vote" : (s.memSelfEvalMode === "readonly" ? "readonly" : "off"));
   $("s-toolrunopen").setAttribute("aria-checked", String(s.toolRunOpen === true));
   if ($("s-ledgershow")) $("s-ledgershow").setAttribute("aria-checked", String(s.ledgerShowCards === true));
   $("s-dedupeon").setAttribute("aria-checked", String(s.dedupeOn !== false));
@@ -11941,6 +11979,7 @@ $("s-apply").onclick = async () => {
               stepsFold: $("s-stepsfold").getAttribute("aria-checked") === "true",
               autoVoteUp: $("s-autovote").getAttribute("aria-checked") === "true",
               autoVoteDown: $("s-autovotedown") ? $("s-autovotedown").getAttribute("aria-checked") === "true" : false,
+              memSelfEvalMode: $("s-selfeval") ? $("s-selfeval").value : "off",
               toolRunOpen: $("s-toolrunopen").getAttribute("aria-checked") === "true",
               ledgerShowCards: $("s-ledgershow") ? $("s-ledgershow").getAttribute("aria-checked") === "true" : false,
               debugFold: $("s-debugfold").getAttribute("aria-checked") === "true",

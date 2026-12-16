@@ -537,24 +537,84 @@ function _memLineHash(lineText) {
 // down demotes but NEVER past MEM_FB_DOWN_FLOOR (so a line the human disliked still keeps
 // a quarter of its recall-earned weight -> weaker in injection order, never force-folded
 // or evicted on a human thumb). Returns 1 when no feedback exists.
-function _memFbFactor(fbMap, lineHash) {
-  if (!fbMap || typeof fbMap !== "object" || !lineHash) return 1;
-  var r = fbMap[lineHash];
-  if (!r || typeof r !== "object") return 1;
-  var up = Number(r.up) || 0, down = Number(r.down) || 0;
-  var aup = Number(r.aup) || 0, adown = Number(r.adown) || 0;
-  if (up === 0 && down === 0 && aup === 0 && adown === 0) return 1;
+// RL Gap B (2026-12) SELF-EVAL constants (see docs/RL-gap-B-selfeval-design.md). These fold
+// the agent's self attribution into INJECTION scoring ONLY when the frontend passes a non-empty
+// selfMap (mode=vote). They NEVER feed eviction: selectColdLines reads only memFeedback.down.
+// Self-up weight is deliberately tiny (a whisper below the 0.1 auto weight) so a self-judgment
+// can never out-rank a human or even a clean-turn auto nudge on its own -- defense D5.
+var MEM_FB_SELF_UP_W = 0.04;     // conf-weighted self credit, 2.5x weaker than an auto nudge
+var MEM_FB_SELF_CITE_CONF = 0.6; // a self-up only counts if conf >= this AND evidence is cited/copied
+function selfEvidenceVerdict(lineText, turnText) {
+  // P2 evidence extraction (design D2: ban "I feel"). CONSERVATIVE by default (design Q2): only a
+  // sufficiently long CONTIGUOUS fragment of the line's body appearing verbatim in the turn text
+  // counts as "cited"; a shorter exact line match counts "copied"; otherwise "absent" (no credit).
+  var body = _memLineBody(lineText);
+  if (!body || !turnText) return "absent";
+  var hay = String(turnText).toLowerCase();
+  var needle = body.toLowerCase();
+  if (hay.indexOf(needle) >= 0) return "copied";          // whole line body quoted verbatim
+  // a distinctive contiguous chunk: >= SELF_CITE_MINLEN chars, must be a real substring
+  var SELF_CITE_MINLEN = 24;
+  if (needle.length >= SELF_CITE_MINLEN) {
+    // take the longest run that survives as a substring: try the head, then tail windows
+    for (var w = needle.length; w >= SELF_CITE_MINLEN; w -= 4) {
+      if (hay.indexOf(needle.slice(0, w)) >= 0) return "cited";
+    }
+  }
+  return "absent";
+}
+function _memLineBody(lineText) {
+  // strip a leading markdown bullet / tag brackets so evidence matching uses the substantive text
+  if (!lineText) return "";
+  var s = String(lineText).trim();
+  s = s.replace(/^[-*+> ]+/, "");
+  var m = s.match(/^\[[^\]]*\]\s*/);   // [fixed]/[钉]/[sensitive] style prefixes
+  if (m) s = s.slice(m[0].length);
+  return s.trim();
+}
+function selfAidFromEvidence(evidence, used) {
+  // P2->P1 mapping: NO verbatim evidence => NEVER a positive attribution (D2). Only "cited"/"copied"
+  // may yield "used"; everything else is "unclear" (recorded, but generates no up credit).
+  if ((evidence === "cited" || evidence === "copied") && used) return "used";
+  return "unclear";
+}
+function _memFbFactor(fbMap, lineHash, selfMap) {
+  if (!lineHash) return 1;
+  var up = 0, down = 0, aup = 0, adown = 0, hasFb = false;
+  if (fbMap && typeof fbMap === "object") {
+    var r = fbMap[lineHash];
+    if (r && typeof r === "object") {
+      up = Number(r.up) || 0; down = Number(r.down) || 0;
+      aup = Number(r.aup) || 0; adown = Number(r.adown) || 0;
+      if (up || down || aup || adown) hasFb = true;
+    }
+  }
+  // RL Gap B P3 (2026-12): fold the agent SELF credit FIRST -- it must apply EVEN when the line
+  // has no human/auto votes at all, which is the COMMON case (a memory the agent cited this turn
+  // that nobody ever voted on). selfMap is supplied ONLY when memSelfEvalMode === "vote". A human
+  // down>0 zeroes the self credit (defense D4: human always wins, mirroring effAup).
+  var selfUpF = 1;
+  if (selfMap && typeof selfMap === "object") {
+    var sr = selfMap[lineHash];
+    if (sr && typeof sr === "object" && sr.aid === "used"
+        && (sr.evidence === "cited" || sr.evidence === "copied")
+        && (Number(sr.conf) || 0) >= MEM_FB_SELF_CITE_CONF
+        && down === 0) {  // human-down (down>0) zeroes self credit (D4)
+      selfUpF = 1 + MEM_FB_SELF_UP_W * (Number(sr.conf) || 0);
+    }
+  }
+  if (!hasFb) return selfUpF;   // no human/auto votes -> only the (possibly-1) self factor applies
   // human factor (UNCHANGED weights -> human stays dominant)
   var humanUpF = 1 + MEM_FB_UP_W * up;
   var humanDownF = Math.max(MEM_FB_DOWN_FLOOR, 1 - MEM_FB_DOWN_W * down);
-  // GUARDRAIL: a human DOWN cancels ALL auto-up credit for that line (a human 👎 always
-  // wins over a machine's 👍). auto-up is a nudge and is fully overridden by an explicit
-  // human dislike. This is the load-bearing "human 👎 dominates any auto 👍" invariant.
+  // GUARDRAIL: a human DOWN cancels ALL auto-up credit for that line (a human thumbs-down always
+  // wins over a machine thumbs-up). auto-up is a nudge, fully overridden by an explicit human
+  // dislike. This is the load-bearing "human down dominates any auto up" invariant.
   var effAup = (down > 0) ? 0 : aup;
   var autoUpF = 1 + MEM_FB_AUTO_UP_W * effAup;
   // auto-down floored ABOVE the human floor -> an auto demotion is never harsher than a human one
   var autoDownF = Math.max(MEM_FB_AUTO_DOWN_FLOOR, 1 - MEM_FB_AUTO_DOWN_W * adown);
-  return humanUpF * humanDownF * autoUpF * autoDownF;
+  return humanUpF * humanDownF * autoUpF * autoDownF * selfUpF;
 }
 
 // Compose the injected block for one store. Under budget -> full (unchanged). Over
@@ -659,15 +719,18 @@ function selectColdLines(lines, usage, win, cap, fbMap) {
 // structurally impossible to auto-vote (guardrail: private never auto-voted). No-op when
 // the sink is null (default). This is the SINGLE capture point mirroring _memTier exactly.
 var _autoVoteSink = null;
+// RL Gap B (2026-12): hash -> source line text, captured alongside the auto-vote sink so the
+// self-evaluator (selfEvalTurn) can run verbatim-evidence extraction over the injected lines.
+var _autoVoteTextMap = {};
 var _autoVoteCapture = false;
 function _autoVoteArm(sink) { _autoVoteSink = sink || null; }
 function _autoVoteCaptureOn(on) { _autoVoteCapture = !!on && !!_autoVoteSink; }
 function _autoVotePush(lineText) {
   if (!_autoVoteCapture || !_autoVoteSink) return;
   var h = _memLineHash(lineText);
-  if (h) _autoVoteSink.push(h);
+  if (h) { _autoVoteSink.push(h); _autoVoteTextMap[h] = lineText; }
 }
-function _memTier(label, content, usage, threshold, win, forceSummary, fbMap) {
+function _memTier(label, content, usage, threshold, win, forceSummary, fbMap, selfMap) {
   if (!content || !content.trim()) return "";
   var trimmed = content.trim();
   var budget = (typeof threshold === "number" && threshold > 0) ? threshold : 3000;
@@ -695,7 +758,7 @@ function _memTier(label, content, usage, threshold, win, forceSummary, fbMap) {
     var hot = false;
     if (recs.length) {
       var matched = _memMatchedRecs(_memNormText(l), recs, win);
-      var _fbf = _memFbFactor(fbMap, _memLineHash(l));   // B-lite: human thumbs re-rank this line too
+      var _fbf = _memFbFactor(fbMap, _memLineHash(l), selfMap);   // B-lite re-rank + RL Gap B self credit (vote only)
       for (var m = 0; m < matched.length; m++) {
         if (_memRecScore(matched[m], nowMs) * _fbf >= MEM_HOT_SCORE) { hot = true; break; }
       }
@@ -727,7 +790,7 @@ function estimateTokens(s) {
 // Mirror of _memTier's keep/fold decision WITHOUT building the string, so the panel can
 // show the SAME hot/cold counts + the exact chars the injector spares. Decision logic must
 // stay byte-identical to _memTier: same helpers, same thresholds, same summary fold branch.
-function _memTierStats(label, content, usage, threshold, win, forceSummary, fbMap) {
+function _memTierStats(label, content, usage, threshold, win, forceSummary, fbMap, selfMap) {
   var empty = { underBudget: true, hot: 0, cold: 0, lines: 0, savedChars: 0, savedTokens: 0, tokens: 0 };
   if (!content || !content.trim()) return empty;
   var trimmed = content.trim();
@@ -745,7 +808,7 @@ function _memTierStats(label, content, usage, threshold, win, forceSummary, fbMa
     var isHot = false;
     if (recs.length) {
       var matched = _memMatchedRecs(_memNormText(l), recs, win);
-      var _fbf = _memFbFactor(fbMap, _memLineHash(l));   // B-lite: mirror _memTier exactly
+      var _fbf = _memFbFactor(fbMap, _memLineHash(l), selfMap);   // mirror _memTier (vote-only self credit)
       for (var m = 0; m < matched.length; m++) {
         if (_memRecScore(matched[m], nowMs) * _fbf >= MEM_HOT_SCORE) { isHot = true; break; }
       }
