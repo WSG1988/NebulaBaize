@@ -332,13 +332,23 @@ function splitForCompact(msgs, budget) {
   return chunks;
 }
 
+// stripMemFences: 发往上游的 assistant content 里剥离 ```propose-{rules,knowledge,experience} 沉淀围栏。
+// 沉淀围栏是「落盘/撤销/历史重建卡片」的唯一数据源，那些都读【完整 m.text】，绝不能从 m.text 剥。
+// 这里只在【发往上游那一刻】的切片上剥——模型无需在每轮 prefill 里重读已落盘的记忆原文（记忆系统会按需重注入），
+// 与 ```proposal 决策卡 extractProposalsFromText 的 zero-bloat 同构，但作用于切片而非 m.text 本体（保 pos 边界/撤销/重建）。
+// 仅剥整段独占围栏（marker 行独占 + 闭合 ``` 独占行），不碰正文里普通 ``` 代码块。
+function stripMemFences(s) {
+  if (!s) return "";
+  return s.replace(/```propose-(?:rules|knowledge|experience)[^\n]*\n[\s\S]*?\n```[ \t]*\n?/g, "")
+          .replace(/[ \t]*\n[ \t]*\n[ \t]*\n+/g, "\n\n");
+}
 function assistantMessages(m) {
   const ran = (m.tools || []).filter((t) => t.round != null && t.result != null && t.state !== "skipped");
   // #1392: a turn with no answer text (only reasoning, a stop before the first content token, or an error) still goes
   // back as an assistant turn, so the history keeps alternating and a reasoning model sees that it already answered.
   // The server leaves such a turn out of the prompt itself (serve/frontend.py, #843); reasoning_content rides along.
   if (!ran.length) {
-    const msg = {role: "assistant", content: m.text || ""};
+    const msg = {role: "assistant", content: stripMemFences(m.text) || ""};
     if (!m.text && m.reasoning) msg.reasoning_content = m.reasoning;
     return [msg];
   }
@@ -347,12 +357,12 @@ function assistantMessages(m) {
   for (const r of [...new Set(ran.map((t) => t.round))]) {
     const calls = ran.filter((t) => t.round === r);
     const at = Math.min(Math.max(pos, calls[0].at || 0), m.text.length);
-    out.push({role: "assistant", content: m.text.slice(pos, at).trim(),
+    out.push({role: "assistant", content: stripMemFences(m.text.slice(pos, at)).trim(),
               tool_calls: calls.map((t) => ({id: t.id, type: "function", function: {name: t.name, arguments: JSON.stringify(t.arguments || {})}}))});
     for (const t of calls) out.push({role: "tool", tool_call_id: t.id, content: toolResultText(t.result)});
     pos = at;
   }
-  const rest = m.text.slice(pos).trim();
+  const rest = stripMemFences(m.text.slice(pos)).trim();
   if (rest) out.push({role: "assistant", content: rest});
   return out;
 }
