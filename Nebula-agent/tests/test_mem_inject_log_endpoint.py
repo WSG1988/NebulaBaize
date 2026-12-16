@@ -105,4 +105,23 @@ ok(idx.count('data-mem="injectreplay"') == 2, "subtab button + panel both presen
 # DECOY on frontend: stripping the POST fetch would flip the first lock red.
 ok(app.count('fetch("/api/mem-inject-log"') == 2, "exactly one POST (selfEvalTurn) + one GET (renderInjectReplayCard) = 2 fetches")
 
+# ---------- 按证据过滤 (helped/cited/copied/absent) wiring locks ----------
+ok("function evPass" in app and 'filt === "helped"' in app and
+   'return e === "cited" || e === "copied"' in app,
+   "evidence filter evPass present; helped == cited OR copied (load-bearing: helped must accept BOTH, not just cited)")
+ok("var injectFilterWired = false;" in app and
+   'injectFilterWired = true; fEl.addEventListener("change"' in app,
+   "filter change is wired via a one-shot flag + addEventListener (no inline handler, no duplicate binding per render)")
+ok("shown.slice().reverse().map" in app and
+   "return keep.length ? { at: turn.at, turn: turn.turn, lines: keep } : null;" in app,
+   "filter rewrites per-turn lines (keep matching only) and drops turns with no match -> filter is load-bearing on the rendered set")
+ok("mem.inject.emptyFilter" in app,
+   "empty-filter distinct empty-state key referenced (distinguishes no-data vs filtered-out)")
+# index.html: real <select> with the 5 evidence options, NO inline onchange (no-inline-handler rule)
+ok('id="mem-inject-filter"' in idx, "filter select present in index.html")
+for _v in ["all", "helped", "cited", "copied", "absent"]:
+    ok(('value="%s"' % _v) in idx, "filter option value=%s present" % _v)
+ok("onchange" not in idx.split('id="mem-inject-filter"', 1)[1].split("</select>", 1)[0],
+   "filter select has NO inline onchange handler (wiring lives in app.js; DECOY: an inline onchange would flip this red)")
+
 print("MEM-INJECT-LOG-ENDPOINT: ALL %d CHECKS PASSED" % checks)

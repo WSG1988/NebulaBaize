@@ -7854,6 +7854,7 @@ if (!window.__memColdWired) {
 // 数据来自 /api/mem-inject-log（环形账本，最近 50 轮）。结构上只含 knowledge/experience 行
 // —— private/rules 由构造永不入账（见后端 _api_mem_inject_log 护栏），故此处无需再过滤。
 // 每轮显示：时刻 + 会话短 id + 注入行数，逐行显示原文 + 证据判定（cited/copied/absent）。
+var injectFilterWired = false;   // one-shot change wiring for the evidence filter (no inline handler)
 async function renderInjectReplayCard() {
   const list = $("mem-inject-replay-lines"); if (!list) return;
   const sum = $("mem-inject-replay-sum");
@@ -7863,11 +7864,22 @@ async function renderInjectReplayCard() {
     const j = await r.json();
     if (j && j.ok && Array.isArray(j.entries)) entries = j.entries;
   } catch (e) { /* read-only view: a ledger blip never breaks the memory page */ }
-  const turns = entries.length;
+  // 按证据过滤（2026-12-16）：只看真正帮上忙的记忆（cited/copied）或单一证据类。
+  // change 用一次性 flag 接线（无 inline handler，防每次渲染重复 addEventListener）。
+  var fEl = $("mem-inject-filter"); var filt = fEl ? (fEl.value || "all") : "all";
+  if (fEl && !injectFilterWired) { injectFilterWired = true; fEl.addEventListener("change", function () { renderInjectReplayCard(); }); }
+  function evPass(e) { if (filt === "all") return true; if (filt === "helped") return e === "cited" || e === "copied"; return e === filt; }
+  // 过滤每轮的注入行，丢弃过滤后无匹配行的轮次（让过滤视图只含真正相关轮次）
+  var shown = entries.map(function (turn) {
+    var keep = (turn.lines || []).filter(function (ln) { return evPass(ln.evidence); });
+    return keep.length ? { at: turn.at, turn: turn.turn, lines: keep } : null;
+  }).filter(function (t2) { return t2 !== null; });
+  var turns = shown.length;
   if (sum) sum.textContent = t("mem.inject.count", { n: turns });
-  if (!turns) { list.innerHTML = '<div class="muted small">' + esc(t("mem.inject.empty")) + '</div>'; return; }
+  if (!entries.length) { list.innerHTML = '<div class="muted small">' + esc(t("mem.inject.empty")) + '</div>'; return; }
+  if (!turns) { list.innerHTML = '<div class="muted small">' + esc(t("mem.inject.emptyFilter")) + '</div>'; return; }
   // most-recent first so the latest turn is on top
-  list.innerHTML = entries.slice().reverse().map((turn, ti) => {
+  list.innerHTML = shown.slice().reverse().map((turn, ti) => {
     const ts = (turn.at ? new Date(turn.at * 1000).toLocaleString() : "");
     const sid = turn.turn ? esc(String(turn.turn).slice(0, 8)) : "";
     const items = (turn.lines || []).map((ln) => {

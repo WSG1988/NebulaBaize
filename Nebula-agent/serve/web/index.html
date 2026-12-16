@@ -939,7 +939,15 @@
       </div>
       <div class="st-card mem-tabpanel" data-mem="injectreplay">
         <div class="req-head"><span class="card-title" data-i18n="mem.inject.title">Injection replay</span>
-          <span class="muted small" id="mem-inject-replay-sum"></span></div>
+          <span class="muted small" id="mem-inject-replay-sum"></span>
+          <label class="mem-inject-filter"><span class="muted small" data-i18n="mem.inject.filter.label">Evidence</span>
+          <select id="mem-inject-filter" class="st-input" data-i18n-attr="aria-label:mem.inject.filter.label">
+            <option value="all" data-i18n="mem.inject.filter.all">All</option>
+            <option value="helped" data-i18n="mem.inject.filter.helped">Helped (cited/copied)</option>
+            <option value="cited" data-i18n="mem.inject.filter.cited">Cited only</option>
+            <option value="copied" data-i18n="mem.inject.filter.copied">Copied only</option>
+            <option value="absent" data-i18n="mem.inject.filter.absent">Not verbatim only</option>
+          </select></label></div>
         <p class="muted small" data-i18n="mem.inject.note"></p>
         <div class="kb-panel__list" id="mem-inject-replay-lines"></div>
       </div>
