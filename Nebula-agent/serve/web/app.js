@@ -1409,7 +1409,11 @@ function codeBlock(lang, code) {
 // never by this DOM, so changing the render here cannot affect persistence.
 function proposeBlock(lang, code) {
   const key = String(lang || "").trim().replace(/^propose-/, "");  // rules | knowledge | experience
-  const title = t("propose." + key);
+  // 标题随 auto-write gate 动态化：ON 时条目其实已直接落盘(可一键撤销、有审计)，标题须诚实说明
+  // 「已自动写入」；只有 gate 关(OFF)才真进草稿待审批。autoWriteOn 按 store 区分(rules 用 autoRulesMemory
+  // 默认 ON；knowledge/experience 用 autoMemory 主开关)，与 maybeProposeMemory 的落盘判定同源，防文案漂移。
+  const _autoOn = (typeof autoWriteOn === "function") && autoWriteOn(key);
+  const title = t(_autoOn ? ("propose." + key + ".auto") : ("propose." + key));
   const items = String(code || "").split("\n")
     .map((s) => s.replace(/^\s*[-*+]\s+/, "").replace(/\s+$/, ""))
     .filter((s) => s.length);
