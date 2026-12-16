@@ -515,6 +515,14 @@ function _memRecScore(rec, nowMs) {
 var MEM_FB_UP_W = 0.5;      // each explicit up multiplies the score by (1 + this)
 var MEM_FB_DOWN_W = 0.5;    // each explicit down multiplies by (1 - this), floored below
 var MEM_FB_DOWN_FLOOR = 0.25; // a down-voted line never drops below 25% of its earned score (never a kill)
+// AUTO-vote weights (2026-12, opt-in auto-vote). Guardrail: auto signals are ALWAYS weaker
+// than human so a human thumb dominates, AND an auto-down can never push a line lower than
+// the human floor (auto floor 0.5 > human floor 0.25) -- an auto demotion is gentler than a
+// human demotion. These are the SINGLE source of the auto weighting; the backend only caps
+// aup so a clean turn that injects many lines can't wash out the human signal.
+var MEM_FB_AUTO_UP_W = 0.1;       // auto-up is a nudge, 5x weaker than a human up
+var MEM_FB_AUTO_DOWN_W = 0.2;     // auto-down is a soft hint, gentler than a human down
+var MEM_FB_AUTO_DOWN_FLOOR = 0.5; // an auto-down never drops a line below 50% (never harsher than a human down)
 function _memLineHash(lineText) {
   var s = _memNormText(lineText);
   if (!s) return "";
@@ -534,10 +542,19 @@ function _memFbFactor(fbMap, lineHash) {
   var r = fbMap[lineHash];
   if (!r || typeof r !== "object") return 1;
   var up = Number(r.up) || 0, down = Number(r.down) || 0;
-  if (up === 0 && down === 0) return 1;
-  var upF = 1 + MEM_FB_UP_W * up;
-  var downF = Math.max(MEM_FB_DOWN_FLOOR, 1 - MEM_FB_DOWN_W * down);
-  return upF * downF;
+  var aup = Number(r.aup) || 0, adown = Number(r.adown) || 0;
+  if (up === 0 && down === 0 && aup === 0 && adown === 0) return 1;
+  // human factor (UNCHANGED weights -> human stays dominant)
+  var humanUpF = 1 + MEM_FB_UP_W * up;
+  var humanDownF = Math.max(MEM_FB_DOWN_FLOOR, 1 - MEM_FB_DOWN_W * down);
+  // GUARDRAIL: a human DOWN cancels ALL auto-up credit for that line (a human 👎 always
+  // wins over a machine's 👍). auto-up is a nudge and is fully overridden by an explicit
+  // human dislike. This is the load-bearing "human 👎 dominates any auto 👍" invariant.
+  var effAup = (down > 0) ? 0 : aup;
+  var autoUpF = 1 + MEM_FB_AUTO_UP_W * effAup;
+  // auto-down floored ABOVE the human floor -> an auto demotion is never harsher than a human one
+  var autoDownF = Math.max(MEM_FB_AUTO_DOWN_FLOOR, 1 - MEM_FB_AUTO_DOWN_W * adown);
+  return humanUpF * humanDownF * autoUpF * autoDownF;
 }
 
 // Compose the injected block for one store. Under budget -> full (unchanged). Over
@@ -570,7 +587,9 @@ function memLineHeat(lineText, usage, win, fbMap) {
   var fbRec = (fbMap && typeof fbMap === "object" && hash) ? fbMap[hash] : null;
   var up = (fbRec && typeof fbRec === "object") ? (Number(fbRec.up) || 0) : 0;
   var down = (fbRec && typeof fbRec === "object") ? (Number(fbRec.down) || 0) : 0;
-  if (lineN.length < 12) return { hot: false, hits: 0, score: 0, matched: false, fbKey: hash, up: up, down: down };
+  var aup = (fbRec && typeof fbRec === "object") ? (Number(fbRec.aup) || 0) : 0;
+  var adown = (fbRec && typeof fbRec === "object") ? (Number(fbRec.adown) || 0) : 0;
+  if (lineN.length < 12) return { hot: false, hits: 0, score: 0, matched: false, fbKey: hash, up: up, down: down, aup: aup, adown: adown };
   var matched = _memMatchedRecs(lineN, recs, win);
   var nowMs = Date.now();
   var maxScore = 0, totalHits = 0;
@@ -584,7 +603,7 @@ function memLineHeat(lineText, usage, win, fbMap) {
   // toward fold -- but the down floor means a disliked line still keeps >=25% of its
   // recall-earned weight (demotion, never a kill).
   maxScore = maxScore * _memFbFactor(fbMap, hash);
-  return { hot: maxScore >= MEM_HOT_SCORE, hits: totalHits, score: maxScore, matched: matched.length > 0, fbKey: hash, up: up, down: down };
+  return { hot: maxScore >= MEM_HOT_SCORE, hits: totalHits, score: maxScore, matched: matched.length > 0, fbKey: hash, up: up, down: down, aup: aup, adown: adown };
 }
 
 // A (2026-12, opt-in reversible eviction). PURE selector: given a store's live lines
@@ -622,11 +641,37 @@ function selectColdLines(lines, usage, win, cap) {
   return out;
 }
 
+// AUTO-VOTE capture sink (2026-12, opt-in). While `_autoVoteCapture` is true, every
+// memory line that _memTier actually keeps verbatim in the prefill is pushed (by its
+// line hash) into `_autoVoteSink`, so the turn-finalizer can credit those lines with an
+// auto thumb (clean turn -> auto-up, interrupted/edited turn -> auto-down). The flag is
+// set ONLY by _memInject in app.js (knowledge/experience stores) -- private stores call
+// _memTier directly with forceSummary=true and NEVER arm the sink, so a private line is
+// structurally impossible to auto-vote (guardrail: private never auto-voted). No-op when
+// the sink is null (default). This is the SINGLE capture point mirroring _memTier exactly.
+var _autoVoteSink = null;
+var _autoVoteCapture = false;
+function _autoVoteArm(sink) { _autoVoteSink = sink || null; }
+function _autoVoteCaptureOn(on) { _autoVoteCapture = !!on && !!_autoVoteSink; }
+function _autoVotePush(lineText) {
+  if (!_autoVoteCapture || !_autoVoteSink) return;
+  var h = _memLineHash(lineText);
+  if (h) _autoVoteSink.push(h);
+}
 function _memTier(label, content, usage, threshold, win, forceSummary, fbMap) {
   if (!content || !content.trim()) return "";
   var trimmed = content.trim();
   var budget = (typeof threshold === "number" && threshold > 0) ? threshold : 3000;
-  if (!forceSummary && trimmed.length <= budget) return "\n\n\u3010" + label + "\u3011\n" + trimmed;
+  if (!forceSummary && trimmed.length <= budget) {
+    if (_autoVoteCapture) {
+      var _fl = trimmed.split("\n");
+      for (var _fi = 0; _fi < _fl.length; _fi++) {
+        var _ft = _fl[_fi].trim();
+        if (_ft && !/^#/.test(_ft)) _autoVotePush(_fl[_fi]);
+      }
+    }
+    return "\n\n\u3010" + label + "\u3011\n" + trimmed;
+  }
   // sensitive/private stores pass forceSummary=true: NEVER inject full text even when
   // under budget, so on-disk private entries are kept as a one-line summary only and
   // surface solely via explicit memory__recall hits (Plan A, 2026-12).
@@ -646,7 +691,7 @@ function _memTier(label, content, usage, threshold, win, forceSummary, fbMap) {
         if (_memRecScore(matched[m], nowMs) * _fbf >= MEM_HOT_SCORE) { hot = true; break; }
       }
     }
-    if (hot) kept.push(l); else cold++;
+    if (hot) { kept.push(l); _autoVotePush(l); } else cold++;
   }
 
   var anyKept = kept.some(function(x){ return x.trim() && !/^#/.test(x.trim()); });

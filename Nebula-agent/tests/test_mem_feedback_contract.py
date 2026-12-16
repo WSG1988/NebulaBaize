@@ -63,14 +63,14 @@ def run():
 
     # A2 POST up -> up1 down0 + on-disk valid JSON
     f = Fake({"key": "fb:abc", "vote": "up"}); fn(f, "POST")
-    ok(f.last[0] == 200 and f.last[1] == {"ok": True, "key": "fb:abc", "up": 1, "down": 0},
+    ok(f.last[0] == 200 and f.last[1] == {"ok": True, "key": "fb:abc", "up": 1, "down": 0, "aup": 0, "adown": 0, "src": "human"},
        "A2 POST up -> up1 down0")
     with io.open(MEMF, encoding="utf-8") as fh: disk = json.load(fh)
-    ok(disk.get("fb:abc") == {"up": 1, "down": 0}, "A2 on-disk valid JSON has fb:abc up1")
+    ok(disk.get("fb:abc") == {"up": 1, "down": 0, "aup": 0, "adown": 0}, "A2 on-disk valid JSON has fb:abc up1")
 
     # A3 opposite-vote TOGGLE: up then down -> up retract 0, down 1; extra down floor never negative
     f = Fake({"key": "fb:abc", "vote": "down"}); fn(f, "POST")
-    ok(f.last[1] == {"ok": True, "key": "fb:abc", "up": 0, "down": 1},
+    ok(f.last[1] == {"ok": True, "key": "fb:abc", "up": 0, "down": 1, "aup": 0, "adown": 0, "src": "human"},
        "A3 up->down toggles up to 0, down=1")
     f = Fake({"key": "fb:abc", "vote": "down"}); fn(f, "POST")
     ok(f.last[1]["down"] == 2 and f.last[1]["up"] == 0, "A3 extra down: down=2, up stays 0 (no negative)")
@@ -103,6 +103,27 @@ def run():
     with io.open(MEMF, encoding="utf-8") as fh: disk = json.load(fh)
     ok("fb:keep" in disk and disk["fb:keep"]["down"] >= 1,
        "A8 lone down keeps the record present (a down demotes, never erases)")
+
+    # A10 auto-vote (2026-12): src="auto" bumps aup/adown, NEVER touches human up/down.
+    fresh(MEMF)
+    f = Fake({"key": "fb:auto", "vote": "up", "src": "auto"}); fn(f, "POST")
+    ok(f.last[1] == {"ok": True, "key": "fb:auto", "up": 0, "down": 0, "aup": 1, "adown": 0, "src": "auto"},
+       "A10 auto up bumps aup only, human up/down untouched")
+
+    # A11 auto-up CAP: many clean turns must NOT wash out the human signal -- aup caps at 5.
+    fresh(MEMF)
+    for _ in range(8):
+        f = Fake({"key": "fb:cap", "vote": "up", "src": "auto"}); fn(f, "POST")
+    ok(f.last[1]["aup"] == 5, "A11 auto-up capped at 5 (8 votes -> aup=5)")
+
+    # A12 human/auto counters are INDEPENDENT: an auto-up does not retract a human down, and
+    # vice-versa (the "human down cancels all auto-up" rule is enforced in the SCORE fn,
+    # _memFbFactor -- not here in storage; storage keeps both counts intact).
+    fresh(MEMF)
+    f = Fake({"key": "fb:ind", "vote": "down", "src": "human"}); fn(f, "POST")
+    f = Fake({"key": "fb:ind", "vote": "up", "src": "auto"}); fn(f, "POST")
+    ok(f.last[1]["down"] == 1 and f.last[1]["aup"] == 1 and f.last[1]["up"] == 0,
+       "A12 human down + auto up coexist; auto up does not erase human down in storage")
 
     # A9 unsupported method -> 405
     f = Fake(); fn(f, "DELETE")

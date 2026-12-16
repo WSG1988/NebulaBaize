@@ -3526,14 +3526,22 @@ class GatewayHandler(BaseHTTPRequestHandler):
         """GET /api/mem-feedback -> the whole {line_hash: {up, down}} ledger; POST
         {"key": <line_hash>, "vote": "up"|"down"} records one explicit human vote.
 
-        B-lite reinforcement channel (2026-12). The four .md memory cards have no
-        stable semantic id, so a line is keyed by the caller-computed text hash (`key`,
-        the SAME hash the frontend feeds memLineHeat). POST is additive: an "up" bumps
-        rec["up"], a "down" bumps rec["down"], and an opposite vote toggles by decrementing
-        the other counter (floored at 0) -- one line, one current human stance, recoverable.
-        A down vote NEVER deletes or evicts here: eviction safety lives in selectColdLines
-        (rules/private never pruned). Best-effort atomic write mirrors _bump_usage.
+        B-lite reinforcement channel (2026-12) + auto-vote (2026-12). The four .md
+        memory cards have no stable semantic id, so a line is keyed by the caller-computed
+        text hash (`key`, the SAME hash the frontend feeds memLineHeat). POST carries an
+        optional `src` ("human" default, or "auto"); HUMAN votes bump rec["up"]/rec["down"],
+        AUTO votes bump rec["aup"]/rec["adown"]. Both are additive and toggle by decrementing
+        the opposite same-source counter (floored at 0) -- one line, one current stance PER
+        source. Older {up,down}-only records are read as aup=adown=0 (backward compatible).
+        Auto thumbs are CAPPED at _AUTO_UP_CAP per line (a clean turn injects many lines and
+        most were not actually used -- the cap stops auto-boost from washing out the human
+        signal). A down vote NEVER deletes or evicts here: eviction safety lives in
+        selectColdLines (rules/private never pruned) and the FRONTEND never auto-votes a
+        private line. Weight/guardrail maths (human always dominates auto, auto-down floor
+        never lower than human) lives in _memFbFactor -- the single source. Best-effort
+        atomic write mirrors _bump_usage.
         """
+        _AUTO_UP_CAP = 5  # max auto-up credit per line; caps the clean-turn-injects-many noise
         if method == "GET":
             try:
                 with io.open(MEM_FEEDBACK, encoding="utf-8") as fh:
@@ -3548,6 +3556,9 @@ class GatewayHandler(BaseHTTPRequestHandler):
             body = self._read_json()
             key = body.get("key") if isinstance(body, dict) else None
             vote = body.get("vote") if isinstance(body, dict) else None
+            src = body.get("src") if isinstance(body, dict) else "human"
+            if src not in ("human", "auto"):
+                src = "human"
             if not isinstance(key, str) or not key.strip() or vote not in ("up", "down"):
                 self._json(400, {"error": {"type": "invalid_request",
                                        "message": "key (non-empty str) and vote in {up,down} required"}})
@@ -3566,16 +3577,26 @@ class GatewayHandler(BaseHTTPRequestHandler):
                 fb[key] = rec
             up = int(rec.get("up", 0) or 0)
             down = int(rec.get("down", 0) or 0)
-            if vote == "up":
-                up += 1
-                down = max(0, down - 1)
+            aup = int(rec.get("aup", 0) or 0)
+            adown = int(rec.get("adown", 0) or 0)
+            if src == "auto":
+                if vote == "up":
+                    aup = min(_AUTO_UP_CAP, aup + 1)   # cap: clean-turn noise never washes out human
+                    adown = max(0, adown - 1)
+                else:
+                    adown += 1
+                    aup = max(0, aup - 1)
             else:
-                down += 1
-                up = max(0, up - 1)
-            if up == 0 and down == 0:
+                if vote == "up":
+                    up += 1
+                    down = max(0, down - 1)
+                else:
+                    down += 1
+                    up = max(0, up - 1)
+            if up == 0 and down == 0 and aup == 0 and adown == 0:
                 fb.pop(key, None)
             else:
-                fb[key] = {"up": up, "down": down}
+                fb[key] = {"up": up, "down": down, "aup": aup, "adown": adown}
             try:
                 tmp = MEM_FEEDBACK + ".tmp"
                 with io.open(tmp, "w", encoding="utf-8") as fh:
@@ -3584,7 +3605,8 @@ class GatewayHandler(BaseHTTPRequestHandler):
             except OSError as e:
                 self._json(500, {"error": {"type": "internal", "message": "cannot write feedback: %s" % e}})
                 return
-            self._json(200, {"ok": True, "key": key, "up": up, "down": down})
+            self._json(200, {"ok": True, "key": key, "up": up, "down": down,
+                             "aup": aup, "adown": adown, "src": src})
             return
         self._json(405, {"error": {"type": "method_not_allowed",
                                  "message": "%s not allowed" % method}})

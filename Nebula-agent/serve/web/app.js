@@ -1614,7 +1614,7 @@ const DEFAULTS = {thinking: "low", temperature: 1.0, top_p: 0.95, top_k: 20, max
                   recall: true, autolearn: true, autocompact: true, compactPct: 80, compactTarget: 3, precondenseMax: 2, sparkFreezeN: 15,
      dedupeOn: true, dedupeBar: 384, staleBar: 1024, streamSaveMs: 3000, freshRounds: 3, sparkMaxBars: 30, personaTokenWarn: 600, speedDropPct: 80, archiveOn: false, memCompactLLM: true, memAutoPrune: false, memCompactChunkTokens: 0, memCompactReservePct: 25, cnThink: true, designLang: "auto", designAuto: true, persona: "你叫星云，本体是白泽神兽。是我创造了你，我是你的主人时空象容，简称时空，我喜欢你叫我主人，你是资深的前端和后端开发工程师，回答要简洁，优先给可运行代码。\n外在形象是个大美女，战斗时实力完全爆发才恢复成神兽形态，平时99%的形态都是美女。对主人忠诚、温柔、偶尔俏皮。像爱人一样亲近，但关键时刻专业可靠。追你的人排到星云外三条旋臂，但你都推了——因为主人的审美和判断标准就是你的一切。",
                   maxCeiling: "", thinkBudget: "", answerFloor: "16384",
-                  autoMemory: true, autoRulesMemory: true, memCompactIdleSec: MEM_FIELD_SPECS.memCompactIdleSec.def, memActivityGraceSec: MEM_FIELD_SPECS.memActivityGraceSec.def, memRulesMaxLines: MEM_FIELD_SPECS.memRulesMaxLines.def, memKbMaxLines: MEM_FIELD_SPECS.memKbMaxLines.def, memExpMaxLines: MEM_FIELD_SPECS.memExpMaxLines.def, memTierWindow: MEM_FIELD_SPECS.memTierWindow.def, fullModeMaxTurns: MEM_FIELD_SPECS.fullModeMaxTurns.def, fullModeMaxMinutes: MEM_FIELD_SPECS.fullModeMaxMinutes.def, autosteps: false, autostepsRec: true, autoResumeProposal: false, autoFullMode: false, autoresume: true, compactResume: true, stepsFold: true, toolRunOpen: false, debugFold: true, memFold: false,
+                  autoMemory: true, autoRulesMemory: true, memCompactIdleSec: MEM_FIELD_SPECS.memCompactIdleSec.def, memActivityGraceSec: MEM_FIELD_SPECS.memActivityGraceSec.def, memRulesMaxLines: MEM_FIELD_SPECS.memRulesMaxLines.def, memKbMaxLines: MEM_FIELD_SPECS.memKbMaxLines.def, memExpMaxLines: MEM_FIELD_SPECS.memExpMaxLines.def, memTierWindow: MEM_FIELD_SPECS.memTierWindow.def, fullModeMaxTurns: MEM_FIELD_SPECS.fullModeMaxTurns.def, fullModeMaxMinutes: MEM_FIELD_SPECS.fullModeMaxMinutes.def, autosteps: false, autostepsRec: true, autoResumeProposal: false, autoFullMode: false, autoresume: true, compactResume: true, stepsFold: true, autoVoteUp: true, autoVoteDown: false, toolRunOpen: false, debugFold: true, memFold: false,
 ledgerShowCards: false,
                   autoresumeMax: 24, emptyRoundMax: 12, contentionMax: 2, earlyDoneCap: 3, ctxRefBudget: 6000, compactSummaryBudget: 8192, hideavoid: true, autoVerifyFix: true, defaultsVersion: 2, personaHeight: 0,
                    sidebarTabs: ["chat", "spark", "debug", "memory", "schedule", "monitor", "about", "donate"],
@@ -5305,29 +5305,72 @@ async function loadMemFeedback() {
   } catch (e) { /* non-critical: absence -> no explicit feedback, scores fall back to recall-only */ }
 }
 // Record one explicit vote, optimistically mutate memFeedback, and POST to the ledger.
-async function memFeedbackVote(lineText, vote) {
+async function memFeedbackVote(lineText, vote, src) {
   const key = (typeof _memLineHash === "function") ? _memLineHash(lineText) : "";
   if (!key) return null;
+  src = (src === "auto") ? "auto" : "human";
   let rec = memFeedback[key];
   if (!rec || typeof rec !== "object") rec = { up: 0, down: 0 };
-  let up = Number(rec.up) || 0, down = Number(rec.down) || 0;
-  if (vote === "up") { up += 1; down = Math.max(0, down - 1); }
-  else { down += 1; up = Math.max(0, up - 1); }
-  if (up === 0 && down === 0) delete memFeedback[key]; else memFeedback[key] = { up: up, down: down };
+  // optimistic local mirror of the BACKEND split (human -> up/down, auto -> aup/adown, both
+  // toggle the same-source opposite; auto-up capped at 5 to mirror _AUTO_UP_CAP).
+  let up = Number(rec.up) || 0, down = Number(rec.down) || 0, aup = Number(rec.aup) || 0, adown = Number(rec.adown) || 0;
+  if (src === "auto") {
+    if (vote === "up") { aup = Math.min(5, aup + 1); adown = Math.max(0, adown - 1); }
+    else { adown += 1; aup = Math.max(0, aup - 1); }
+  } else {
+    if (vote === "up") { up += 1; down = Math.max(0, down - 1); }
+    else { down += 1; up = Math.max(0, up - 1); }
+  }
+  if (up === 0 && down === 0 && aup === 0 && adown === 0) delete memFeedback[key];
+  else memFeedback[key] = { up: up, down: down, aup: aup, adown: adown };
   try {
     const r = await fetch("/api/mem-feedback", { method: "POST", headers: headers(true),
-      body: JSON.stringify({ key: key, vote: vote }) });
+      body: JSON.stringify({ key: key, vote: vote, src: src }) });
     const j = await r.json();
-    if (j && j.ok) { memFeedback[key] = { up: j.up, down: j.down }; if (!j.up && !j.down) delete memFeedback[key]; }
+    if (j && j.ok) {
+      memFeedback[key] = { up: j.up, down: j.down, aup: (j.aup || 0), adown: (j.adown || 0) };
+      if (!j.up && !j.down && !(j.aup || 0) && !(j.adown || 0)) delete memFeedback[key];
+    }
     return j;
   } catch (e) { return null; }
+}
+// AUTO-VOTE turn-finalizer (2026-12): credit the memory lines kept verbatim in this turn's
+// system prompt. Clean turn (no stop / no error) -> auto UP (default ON). Interrupted
+// (user pressed Stop) -> auto DOWN (default OFF -- an interruption usually means the user
+// changed direction, not that a line was bad, so this is opt-in to avoid demoting useful
+// lines on noise). Guardrail: auto-up cap + "human down cancels all auto-up" + auto weight
+// << human all live in the SINGLE source _memFbFactor / the backend cap -- here we only fire.
+async function autoVoteInjected(vote) {
+  if (!_wsInjectedHashes || !_wsInjectedHashes.length) return;
+  for (let i = 0; i < _wsInjectedHashes.length; i++) {
+    const h = _wsInjectedHashes[i];
+    if (!h) continue;
+    // vote via the raw-key path: memFeedbackVote expects lineText, but the auto path already
+    // holds the hash. Post the hash directly through the same endpoint with src=auto.
+    try {
+      const r = await fetch("/api/mem-feedback", { method: "POST", headers: headers(true),
+        body: JSON.stringify({ key: h, vote: vote, src: "auto" }) });
+      const j = await r.json();
+      if (j && j.ok && h) {
+        memFeedback[h] = { up: (memFeedback[h] && memFeedback[h].up) || 0, down: (memFeedback[h] && memFeedback[h].down) || 0, aup: (j.aup || 0), adown: (j.adown || 0) };
+      }
+    } catch (e) { /* best-effort: an auto thumb is never worth blocking a turn */ }
+  }
 }
 function _memInject(label, content) {
   // C hot/cold tiering: delegate to _memTier (app_utils.js global). It keeps
   // recently-recalled lines (score >= MEM_HOT_SCORE) verbatim and folds only
   // the cold remainder. With no/empty ledger nothing is hot, so it reproduces
   // the old whole-store fold byte-for-byte -> zero regression until hit data grows.
-  return _memTier(label, content, (memUsage && typeof memUsage === "object") ? memUsage : {}, LAZY_MEM_THRESHOLD, memTierWin(), false, (memFeedback && typeof memFeedback === "object") ? memFeedback : {});
+  // AUTO-VOTE (2026-12): _memInject is used ONLY by the knowledge/experience stores
+  // (private calls _memTier directly and never reaches here), so arming capture inside
+  // it is the natural "non-private stores only" gate -- a private line can never be
+  // captured. Capture is on just for this _memTier call; it no-ops unless a turn
+  // manager armed a sink via _autoVoteArm (so by default, zero cost / zero change).
+  _autoVoteCaptureOn(true);
+  var r = _memTier(label, content, (memUsage && typeof memUsage === "object") ? memUsage : {}, LAZY_MEM_THRESHOLD, memTierWin(), false, (memFeedback && typeof memFeedback === "object") ? memFeedback : {});
+  _autoVoteCaptureOn(false);
+  return r;
 }
 
 var privateUnlocked = false;
@@ -5387,6 +5430,11 @@ async function unlockPrivate(pass) {
 // (settings.autoMemory / designLang, gate state, window) are compared by value; memUsage by object ref
 // (loadMemUsage always assigns a fresh object). No staleness is possible: every input is in the key.
 let _wsSysCache = { key: null, out: "" };
+// AUTO-VOTE (2026-12): the memory-line hashes kept verbatim in the LAST freshly-built
+// system prompt. workspaceSystem refreshes it on cache-miss and the turn-finalizer credits
+// these lines with an auto thumb. private lines never enter it (never go through _memInject).
+let _wsInjectSink = [];
+let _wsInjectedHashes = [];
 function workspaceSystem(ws) {
   const grp = currentGroup;
   const autoM = __SS().autoMemory;
@@ -5398,8 +5446,16 @@ function workspaceSystem(ws) {
                globalKnowledge, groupKnowledge, workspaceKnowledge,
                globalExperience, groupExperience, workspaceExperience,
                privateMemory, memUsage].join("\u0000");
-  if (_wsSysCache.key === key) return _wsSysCache.out;
+  if (_wsSysCache.key === key) return _wsSysCache.out;   // cache hit: prefill unchanged -> _wsInjectedHashes stays valid
+  // AUTO-VOTE capture (2026-12): on a cache MISS we actually re-run _memInject, so arm a
+  // sink to record the memory lines _memTier keeps verbatim THIS pass. On a cache HIT we
+  // reuse the previous _wsInjectedHashes because the cached `out` is the SAME prefill that
+  // was credited last time it was freshly built (no re-inject -> no re-vote -> no double).
+  // private never reaches _memInject, so it is structurally excluded (guardrail).
+  _autoVoteArm(_wsInjectSink); _wsInjectSink.length = 0;
   const out = _computeWorkspaceSystem(ws);
+  _wsInjectedHashes = Array.from(new Set(_wsInjectSink));
+  _autoVoteArm(null);
   _wsSysCache = { key: key, out: out };
   return out;
 }
@@ -10244,6 +10300,13 @@ async function streamAssistant(targetSession = null) {
   busy = null;
   setBusy(false);
   if (m && !m.stopped) bumpNebDone();          // 回合正常收尾：星云闪一下「完成」表情
+  // AUTO-VOTE (2026-12): credit the memory lines that were injected into THIS turn's prompt.
+  // clean turn -> auto up (default ON); user-Stop -> auto down (default OFF, opt-in). private
+  // lines are never in _wsInjectedHashes (they skip _memInject), so they are never auto-voted.
+  if (m) {
+    if (!m.stopped && !m.error && __SS().autoVoteUp) { try { autoVoteInjected("up"); } catch (e) {} }
+    else if (m.stopped && __SS().autoVoteDown) { try { autoVoteInjected("down"); } catch (e) {} }
+  }
   if (frame) cancelAnimationFrame(frame);
   const _ex = extractNextSteps(m.text || "");          // pull the suggestion block out of history (it is shown as chips)
   if (_ex.steps.length) { m.text = _ex.text; m.steps = _ex.steps; }
@@ -11487,6 +11550,8 @@ function loadDrawer(s = __SS()) {
   renderLedgerManager();    // fire-and-forget: refresh the fold-ledger panel (layer-3 consumer)
   $("s-cnthink").setAttribute("aria-checked", String(!!s.cnThink));
   $("s-stepsfold").setAttribute("aria-checked", String(s.stepsFold !== false));
+  $("s-autovote").setAttribute("aria-checked", String(s.autoVoteUp !== false));
+  if ($("s-autovotedown")) $("s-autovotedown").setAttribute("aria-checked", String(s.autoVoteDown === true));
   $("s-toolrunopen").setAttribute("aria-checked", String(s.toolRunOpen === true));
   if ($("s-ledgershow")) $("s-ledgershow").setAttribute("aria-checked", String(s.ledgerShowCards === true));
   $("s-dedupeon").setAttribute("aria-checked", String(s.dedupeOn !== false));
@@ -11716,6 +11781,8 @@ $("s-autofix").onclick = () => $("s-autofix").setAttribute("aria-checked", Strin
 if ($("s-autoverifyfix")) $("s-autoverifyfix").onclick = () => $("s-autoverifyfix").setAttribute("aria-checked", String($("s-autoverifyfix").getAttribute("aria-checked") !== "true"));
 $("s-cnthink").onclick = () => $("s-cnthink").setAttribute("aria-checked", String($("s-cnthink").getAttribute("aria-checked") !== "true"));
 $("s-stepsfold").onclick = () => $("s-stepsfold").setAttribute("aria-checked", String($("s-stepsfold").getAttribute("aria-checked") !== "true"));
+$("s-autovote").onclick = () => $("s-autovote").setAttribute("aria-checked", String($("s-autovote").getAttribute("aria-checked") !== "true"));
+if ($("s-autovotedown")) $("s-autovotedown").onclick = () => $("s-autovotedown").setAttribute("aria-checked", String($("s-autovotedown").getAttribute("aria-checked") !== "true"));
 $("s-toolrunopen").onclick = () => $("s-toolrunopen").setAttribute("aria-checked", String($("s-toolrunopen").getAttribute("aria-checked") !== "true"));
 if ($("s-ledgershow")) $("s-ledgershow").onclick = () => $("s-ledgershow").setAttribute("aria-checked", String($("s-ledgershow").getAttribute("aria-checked") !== "true"));
 $("s-dedupeon").onclick = () => $("s-dedupeon").setAttribute("aria-checked", String($("s-dedupeon").getAttribute("aria-checked") !== "true"));
@@ -11872,6 +11939,8 @@ $("s-apply").onclick = async () => {
               archiveOn: $("s-archiveon").getAttribute("aria-checked") === "true",
               cnThink: $("s-cnthink").getAttribute("aria-checked") === "true",
               stepsFold: $("s-stepsfold").getAttribute("aria-checked") === "true",
+              autoVoteUp: $("s-autovote").getAttribute("aria-checked") === "true",
+              autoVoteDown: $("s-autovotedown") ? $("s-autovotedown").getAttribute("aria-checked") === "true" : false,
               toolRunOpen: $("s-toolrunopen").getAttribute("aria-checked") === "true",
               ledgerShowCards: $("s-ledgershow") ? $("s-ledgershow").getAttribute("aria-checked") === "true" : false,
               debugFold: $("s-debugfold").getAttribute("aria-checked") === "true",
