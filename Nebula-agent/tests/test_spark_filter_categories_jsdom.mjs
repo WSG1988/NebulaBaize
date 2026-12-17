@@ -100,16 +100,32 @@ const main = async () => {
 
   // C6 (DECOY / static anchors): the two new sparkVisible branches are present (load-bearing).
   const appSrc = fs.readFileSync(path.join(WEB, "app.js"), "utf8");
-  check("C6 sparkVisible has __pending__ branch (static anchor)",
-        appSrc.indexOf('if (sparkFilter === "__pending__") return !sparkIsExecuted(s);') !== -1);
-  check("C6 sparkVisible has __executed__ branch (static anchor)",
-        appSrc.indexOf('if (sparkFilter === "__executed__") return sparkIsExecuted(s);') !== -1);
+  check("C6 sparkVisible has __pending__ branch (static anchor, fav-exclusive)",
+        appSrc.indexOf('if (sparkFilter === "__pending__") return !sparkIsExecuted(s) && !s.fav;') !== -1);
+  check("C6 sparkVisible has __executed__ branch (static anchor, fav-exclusive)",
+        appSrc.indexOf('if (sparkFilter === "__executed__") return sparkIsExecuted(s) && !s.fav;') !== -1);
 
   // C7: switching to 全部 restores all 4.
   const allChip = [...doc.querySelectorAll("#spark-filters .spark-filter")].find((c) => c.dataset.filter === "all");
   allChip.click();
   const allVis = doc.querySelectorAll("#spark-list .spark-item").length;
   check("C7 全部 restores all 4 notes", allVis === 4, `visible=${allVis}`);
+
+  // C8 [常用独占 2026-12-18] a 常用 note graduates OUT of 未执行/已执行: it shows
+  // ONLY in 常用 (and in 全部, which stays the full superset). Mark one unexecuted
+  // note as 常用, then assert it is absent from 未执行 and present in 常用.
+  const pOne = sparks().find((s) => s.text === "p-one");
+  win.__store.set("spark", sparks().map((s) => s.id === pOne.id ? { ...s, fav: true } : s));
+  await new Promise((r) => setTimeout(r, 30));
+  const pendChip2 = [...doc.querySelectorAll("#spark-filters .spark-filter")].find((c) => c.dataset.filter === "__pending__");
+  pendChip2.click();
+  const visPend2 = [...doc.querySelectorAll("#spark-list .spark-item")].map((n) => n.dataset.id);
+  check("C8 常用 note is ABSENT from 未执行 (graduated out)",
+        !visPend2.includes(pOne.id), `pOne=${pOne.id} in 未执行=${visPend2.includes(pOne.id)}`);
+  const favChip = [...doc.querySelectorAll("#spark-filters .spark-filter")].find((c) => c.dataset.filter === "__fav__");
+  favChip.click();
+  const visFav = [...doc.querySelectorAll("#spark-list .spark-item")].map((n) => n.dataset.id);
+  check("C8 常用 note IS present in 常用", visFav.includes(pOne.id), `visFav=${visFav.join(",")}`);
 
   console.log();
   if (FAILURES.length) {

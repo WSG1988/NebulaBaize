@@ -8406,8 +8406,8 @@ function fmtSparkTime(ts) {
 function sparkVisible(s) {
   if (s.archived) return false;
   if (sparkFilter === "__fav__") return !!s.fav;
-  if (sparkFilter === "__pending__") return !sparkIsExecuted(s);
-  if (sparkFilter === "__executed__") return sparkIsExecuted(s);
+  if (sparkFilter === "__pending__") return !sparkIsExecuted(s) && !s.fav;
+  if (sparkFilter === "__executed__") return sparkIsExecuted(s) && !s.fav;
   if (sparkFilter === "all") return true;
   return (s.tags || []).includes(sparkFilter);
 }
@@ -8518,8 +8518,8 @@ function renderSparkFilters() {
   if (!box) return;
   const tags = [...new Set(getSparks().filter((s) => !s.archived && s.tags).flatMap((s) => s.tags))].sort();
   const favCount = getSparks().filter((s) => !s.archived && s.fav).length;
-  const pendCount = getSparks().filter((s) => !s.archived && !sparkIsExecuted(s)).length;
-  const execCount = getSparks().filter((s) => !s.archived && sparkIsExecuted(s)).length;
+  const pendCount = getSparks().filter((s) => !s.archived && !sparkIsExecuted(s) && !s.fav).length;
+  const execCount = getSparks().filter((s) => !s.archived && sparkIsExecuted(s) && !s.fav).length;
   const chips = ["__fav__", "__pending__", "__executed__", "all", ...tags];
   const cnt = (n) => n ? " <span class=\"spark-filter__count\">" + n + "</span>" : "";
   const label = (tg) => tg === "__fav__" ? esc(t("spark.filter.fav")) + cnt(favCount)
