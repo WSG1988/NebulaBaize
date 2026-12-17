@@ -126,9 +126,9 @@ console.log("\n=== autoDriveProposal: picks the 推荐 option, dismisses the car
   const mk = () => {
     const arr = [];
     const m = { proposals:[{dismissed:false, title:"选方案", options:[
-      {label:"方案A", verdict:"不推荐"},
-      {label:"方案B", verdict:"推荐"},
-      {label:"方案C", verdict:""}
+      {label:"方案A原文", verdict:"不推荐"},
+      {label:"方案B原文", verdict:"推荐"},
+      {label:"方案C原文", verdict:""}
     ]}]};
     arr.push(m);
     return {arr, m};
@@ -140,8 +140,8 @@ console.log("\n=== autoDriveProposal: picks the 推荐 option, dismisses the car
   const { m } = mk();
   const res = h.run(m);
   check("sends an adopt turn (human=false)", res.sent === false, "sent=" + res.sent);
-  check("adopt wording names the recommended option 方案B", !!res.inputText && res.inputText.includes("方案B"), "txt=" + JSON.stringify(res.inputText));
-  check("adopt wording does NOT pick the 不推荐 option", !!res.inputText && !res.inputText.includes("选 方案A"), "txt=" + JSON.stringify(res.inputText));
+  check("adopt sends the recommended option as PURE 原文 (exact label, no wrapper)", res.inputText === "方案B原文", "txt=" + JSON.stringify(res.inputText));
+  check("adopt wrapper removed: no 采纳建议/选/下一步 phrasing", !!res.inputText && res.inputText.indexOf("采纳建议")<0 && res.inputText.indexOf("下一步")<0, "txt=" + JSON.stringify(res.inputText));
   check("the card is marked dismissed (consumed, not left hanging)", m.proposals[0].dismissed === true);
   check("auto-drive pill shown for the visible beat before send", res.pillOn === true, "pill=" + res.pillOn);
 }

@@ -266,6 +266,7 @@ SUITES = [
     "tests/test_nav_tabs_level.mjs",   # 2026-10-30: 8 top-bar tabs + 8 view panels stay same-level siblings with the aria pairing + showTab-whitelist bijection intact (guards future tab additions)
 
     "tests/test_proposal_card.mjs",
+    "tests/test_proposal_adopt_oi.py",   # 2026-12-17 决策卡 adopt 点第N行采第N条 oi 路由运行时门禁(抽 handleProposalAction 真身喂 act=adopt+各oi): 点第N行采第N条纯原文label + oi=null兜底推荐项 + 去包装句 + DECOY去oi路由令点第1行错采推荐项翻红(load-bearing)
 
     "tests/test_tool_progress_label.mjs",   # 2026-10-27: tool-card title must be three-state (running/progress = neutral, ok===false = red, ok===true = result) -- locks the live-progress-shown-as-error bug from the screenshot
 

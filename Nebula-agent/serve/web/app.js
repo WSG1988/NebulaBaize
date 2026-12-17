@@ -3430,10 +3430,8 @@ function autoDriveProposal(m, targetSession = null) {
   const opt = (p.options && (p.options.find((o) => o.verdict === "推荐" || o.verdict === t("nextsteps.badge"))
     || p.options.find((o) => o.verdict !== "不推荐" && o.verdict !== t("nextsteps.avoid.badge"))
     || p.options[0])) || null;
-  const label = opt ? opt.label : "";
-  const verdict = (opt && opt.verdict) ? `（${opt.verdict}）` : "";
-  const next = p.next ? `\n下一步：${p.next}` : "";
-  const text = `采纳建议：「${p.title}」选 ${label}${verdict}。${next}`;
+  // 纯 option 原文照搬：发送的就是该 option 原文(label)，与建议条同构、去掉包装句。
+  const text = (opt && opt.label) || "";
   p.dismissed = true;                                // consumed: the card is answered, not left hanging
   const host = $("chat").querySelector(`.st-msg[data-i="${messages.indexOf(m)}"]`);
   if (host) renderProposals(host, m);
@@ -3536,10 +3534,8 @@ async function handleProposalAction(host, mm, p, act, oi) {
   if (act === "adopt") {
     const opt = (oi != null && p.options && p.options[oi]) ? p.options[oi]
       : (p.options ? (p.options.find((o) => o.verdict === "推荐") || p.options.find((o) => o.verdict !== "不推荐") || p.options[0]) : null);
-    const label = opt ? opt.label : "";
-    const verdict = (opt && opt.verdict) ? `（${opt.verdict}）` : "";
-    const next = p.next ? `\n下一步：${p.next}` : "";
-    ceSetText($("input"), `采纳建议：「${p.title}」选 ${label}${verdict}。${next}`); $("input").focus();
+    // 纯 option 原文照搬(更贴近建议条的轻盈感)：填进输入框的就是该 option 的原文(label)，不再包「采纳建议…」句。
+    ceSetText($("input"), (opt && opt.label) || ""); $("input").focus();
     return;
   }
   if (act === "save") {
