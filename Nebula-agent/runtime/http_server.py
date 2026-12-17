@@ -79,8 +79,9 @@ from urllib.parse import parse_qs, unquote, urlsplit
 # so the Web/direct path no longer diverges. The model sees the executor-capped output this
 # turn; the stored history entry is head/tail truncated with the full text saved for recall.
 from memory.session import cap_tool_result
-from cremator import fold_view as _cremator_fold_view, net_saved_bytes as _cremator_saved
+from cremator import fold_view as _cremator_fold_view, net_saved_bytes as _cremator_saved, fold_saved as _cremator_fold_saved
 from ledger_cap import ledger_cap_bytes as _ledger_cap_bytes, CAP_BYTES_DEF as _LEDGER_CAP_BYTES_DEF
+import ledger_acc as _ledger_acc   # [per-session cumulative fold-savings 2026-12-18]
 
 from registry import RegistryError
 
@@ -3121,6 +3122,13 @@ class GatewayHandler(BaseHTTPRequestHandler):
         path = LEDGER
         if method == "POST":
             body = self._read_json()
+            # [per-session cumulative 2026-12-18] owner-triggered 重置: zero ONE conversation's
+            # cumulative accumulator back to 0 (never automatic; clearing/rotating the fold ledger
+            # does NOT do this -- only this explicit reset does). Must precede the entry-validate 400.
+            if isinstance(body, dict) and "reset_sid" in body:
+                _ledger_acc.reset(body.get("reset_sid"))
+                self._json(200, {"ok": True, "acc": _ledger_acc.get(body.get("reset_sid"))})
+                return
             entry = body.get("entry") if isinstance(body, dict) else None
             if not isinstance(entry, dict) or not entry.get("id"):
                 self._json(400, {"error": {"type": "invalid_request",
@@ -3141,6 +3149,9 @@ class GatewayHandler(BaseHTTPRequestHandler):
             except OSError as e:
                 self._json(500, {"error": {"type": "internal", "message": f"cannot write ledger: {e}"}})
                 return
+            # [per-session cumulative 2026-12-18] monotonic per-conversation saving, keyed by sid.
+            # A brand-new sid has no bucket -> its cumulative starts at 0 (新会话清0). add() never raises.
+            _ledger_acc.add(rec.get("sid", ""), _cremator_fold_saved(rec), 1)
             self._json(200, {"ok": True, "id": rec["id"]})
             return
         if method == "DELETE":

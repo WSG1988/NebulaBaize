@@ -46,6 +46,19 @@ except ImportError:
     except Exception:
         _ledger_cap_bytes = lambda path=None: 8 * 1024 * 1024
 
+try:
+    import ledger_acc as _ledger_acc
+except ImportError:
+    try:
+        import importlib.util as _ilu2
+        _ap = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ledger_acc.py")
+        _aspec = _ilu2.spec_from_file_location("ledger_acc", _ap)
+        _amod = _ilu2.module_from_spec(_aspec)
+        _aspec.loader.exec_module(_amod)
+        _ledger_acc = _amod
+    except Exception:
+        _ledger_acc = None
+
 # ---- layer-1 tunables (mirror app.js DEDUP_BAR_BYTES_* / dedupeBarBytes) ----
 BAR_BYTES_DEF = 384          # bodies at/over this many bytes are fold candidates
 BAR_BYTES_MIN = 64
@@ -238,21 +251,20 @@ def fold_view(messages, sink=None, bar=None):
     return folded, folds
 
 
+def fold_saved(rec):
+    """Single-source net bytes a single fold record took off the wire (elided body minus the
+    fixed-shape placeholder that replaced it). net_saved_bytes and the per-session accumulator
+    both use this so their 'saved' figures never drift apart."""
+    if not isinstance(rec, dict):
+        return 0
+    body = rec.get("body") if isinstance(rec.get("body"), str) else json.dumps(rec.get("body", ""), ensure_ascii=False)
+    ph = 165 if rec.get("kind") == "seal" else 210   # [sealed] / [dedup] placeholder length
+    return max(0, len(body.encode("utf-8")) - ph)
+
+
 def net_saved_bytes(folds):
-    """Honest net bytes saved across a fold list: the elided original minus the fixed-shape
-    placeholder that replaced it (per record). Mirrors the ledger accounting so the panel's
-    '累计省' matches what was truly taken off the wire."""
-    total = 0
-    for f in folds:
-        if not isinstance(f, dict):
-            continue
-        orig = f.get("body") if isinstance(f.get("body"), str) else json.dumps(f.get("body", ""), ensure_ascii=False)
-        if f.get("kind") == "seal":
-            ph = 165            # [sealed] ... (args≈4 + json quotes) ... restore it.
-        else:
-            ph = 210            # [dedup] ... restore it.
-        total += max(0, len(orig.encode("utf-8")) - ph)
-    return total
+    """Honest net bytes saved across a fold list (sum of fold_saved per record)."""
+    return sum(fold_saved(f) for f in folds)
 
 
 def park_folds(path: str, folds, cap_bytes: int = None) -> None:  # [snapshot-driven 2026-12-17: None -> live cap from the sampling snapshot (single source: ledger_cap)]
@@ -275,6 +287,10 @@ def park_folds(path: str, folds, cap_bytes: int = None) -> None:  # [snapshot-dr
                                      "body": (f.get("body") if isinstance(f.get("body"), str)
                                               else json.dumps(f.get("body", ""), ensure_ascii=False))},
                                     ensure_ascii=False) + "\n")
+                # [per-session cumulative 2026-12-18] monotonic bucket keyed by conversation sid
+                # (this loop-chain has no sid -> falls into the "" bucket). Best-effort; add() never raises.
+                if _ledger_acc is not None:
+                    _ledger_acc.add(str(f.get("sid", "") or ""), fold_saved(f), 1)
         try:
             if os.path.getsize(path) > cap_bytes:
                 lines = open(path, "r", encoding="utf-8", errors="replace").readlines()

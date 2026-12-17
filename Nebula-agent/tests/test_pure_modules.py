@@ -18,6 +18,7 @@
   serve/exceptions    - the engine / session exception hierarchy (inheritance + status/retry_after)
   runtime/cremator    - CREMATOR reversible context subtraction (dedup / seal / fold id / saved bytes)
   runtime/ledger_cap  - fold-ledger rotation-cap reader (snapshot-driven single source)
+  runtime/ledger_acc   - per-session cumulative fold-savings accumulator (monotonic, never rolled back by clear/rotate)
 
 These are PURE functions (no engine / session / I/O state), so each behaviour can be
 locked with a direct call + a load-bearing differential (the branch that MUST be taken).
@@ -1147,6 +1148,38 @@ def test_cremator_park_folds_snapshot_cap():
     print("CREMATOR park_folds: honours live snapshot cap (rotate at 1MB; none at 1024MB)")
 
 
+def _load_ledger_acc():
+    import os, importlib.util
+    rt = os.path.join(ROOT, "runtime")
+    spec = importlib.util.spec_from_file_location("ledger_acc", os.path.join(rt, "ledger_acc.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_ledger_acc_contract():
+    import os, json, tempfile
+    A = _load_ledger_acc()
+    acc = os.path.join(tempfile.mkdtemp(), "acc.json")
+    # new sid -> zeros; add is monotonic; get never decreases
+    assert A.get("s", path=acc) == {"saved_bytes": 0, "count": 0}, "new sid zeros"
+    A.add("s", 100, 1, path=acc)
+    A.add("s", 50, 2, path=acc)
+    assert A.get("s", path=acc) == {"saved_bytes": 150, "count": 3}, "monotonic accumulate"
+    # negative saved must NOT lower a bucket (never-decrease contract)
+    A.add("s", -9999, -5, path=acc)
+    assert A.get("s", path=acc) == {"saved_bytes": 150, "count": 3}, "negative cannot decrease"
+    # reset zeroes ONE bucket; others intact
+    A.add("t", 7, 1, path=acc)
+    A.reset("s", path=acc)
+    assert A.get("s", path=acc) == {"saved_bytes": 0, "count": 0}, "reset zeroes s"
+    assert A.get("t", path=acc) == {"saved_bytes": 7, "count": 1}, "reset left t intact"
+    # a corrupt acc file is treated as empty (never raises)
+    io.open(acc, "w", encoding="utf-8").write("{ broken")
+    assert A.get("s", path=acc) == {"saved_bytes": 0, "count": 0}, "corrupt -> empty"
+    print("LEDGER_ACC: monotonic / never-decrease / per-sid reset / corrupt-safe")
+
+
 def main():
     test_wire_openai_text_and_reasoning()
     test_wire_openai_tool_merge_and_bad_json_dropped()
@@ -1196,6 +1229,7 @@ def main():
     test_cremator_fold_view_copy_and_idempotent()
     test_cremator_net_saved_bytes()
     test_ledger_cap_reader_contract()
+    test_ledger_acc_contract()
     test_cremator_park_folds_snapshot_cap()
     print("PURE-MODULES TEST PASSED")
     return 0

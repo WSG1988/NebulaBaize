@@ -191,4 +191,39 @@ for _i in range(60):   # ~12MB of appends, far past the old 8MB constant
 ok((not os.path.exists(_bak)) and os.path.getsize(_tmp) > _before,
    "DECOY: snapshot cap 1024MB suppresses rotation past 8MB (cap is live snapshot, not hardcoded)")
 
+# L12 [per-session cumulative 2026-12-18] the per-sid accumulator (ledger_acc) is a SEPARATE
+#   monotonic ledger keyed by conversation sid. Isolate it via STRATA_LEDGER_ACC (add/get read
+#   this override every call). Differential locks: new-sid starts 0; monotonic-up; clearing the
+#   fold ledger does NOT roll it back; reset zeroes ONLY that bucket (per-sid isolation decoy).
+_acc = os.path.join(os.path.dirname(_tmp), "ledger_acc.json")
+os.environ["STRATA_LEDGER_ACC"] = _acc
+_ACC = hs._ledger_acc
+_SID = "sessL12"
+_OTHER = "otherSid"
+# (0) a brand-new sid has no bucket -> zeros (新会话清0)
+ok(_ACC.get(_SID) == {"saved_bytes": 0, "count": 0}, "new conversation cumulative starts at 0 (L12a)")
+# (1) monotonic: two folds for the SAME sid accumulate; count + saved never decrease
+call("POST", {"entry": {"id": "a1", "kind": "dedup", "sid": _SID, "body": "X" * 4000}})
+_g1 = _ACC.get(_SID)
+call("POST", {"entry": {"id": "a2", "kind": "dedup", "sid": _SID, "body": "Y" * 4000}})
+_g2 = _ACC.get(_SID)
+ok(_g1["count"] == 1 and _g2["count"] == 2 and _g2["saved_bytes"] > _g1["saved_bytes"],
+   "monotonic-up: same-sid folds accumulate, count+saved grow (L12b load-bearing)")
+# seed a second bucket BEFORE reset so the per-sid isolation decoy is real
+call("POST", {"entry": {"id": "b1", "kind": "dedup", "sid": _OTHER, "body": "Z" * 4000}})
+_o1 = _ACC.get(_OTHER)
+# (2) clearing the fold ledger does NOT roll the accumulator back (acc is a separate file).
+for _c in (_tmp, _bak):
+    if os.path.exists(_c): os.remove(_c)
+ok(_ACC.get(_SID) == _g2 and _ACC.get(_OTHER) == _o1,
+   "ledger clear does NOT reset the cumulative accumulator (separate file, L12c)")
+# (3) owner-triggered reset zeroes EXACTLY that one bucket to 0, leaving the other intact
+code, p = call("POST", {"reset_sid": _SID})
+ok(code == 200 and p.get("acc") == {"saved_bytes": 0, "count": 0},
+   "reset_sid zeroes the conversation cumulative to 0 (L12d)")
+ok(_ACC.get(_SID) == {"saved_bytes": 0, "count": 0}, "reset persisted to acc file (L12d)")
+# DECOY differential: reset of _SID left _OTHER untouched -> proves reset is per-sid, not global
+ok(_ACC.get(_OTHER) == _o1 and _ACC.get(_OTHER)["saved_bytes"] > 0,
+   "DECOY: reset of sessL12 left otherSid bucket intact (per-sid isolation load-bearing)")
+
 print("LEDGER-ENDPOINT: ALL %d CHECKS PASSED" % checks)
