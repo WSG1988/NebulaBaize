@@ -9,12 +9,16 @@ finished turn with nothing in it and no explanation.
 The test pins four things:
   1. the FIRST thinking-only round triggers an auto-nudge (continue working) -- the
      user never sees a notice; the model gets another chance and produces a real answer,
-  2. a SECOND consecutive empty round within the same request stops with a notice
-     (non-resumable, asks for a setting change) -- another nudge would burn a round,
+  2. empty rounds up to the BUDGET (drawer emptyRoundMax forwarded as empty_round_max, the
+     single source of truth -- NOT a hardcoded 2) stop with a RESUMABLE notice, so the
+     frontend empty lane can auto-carry it up to its own chain instead of stranding the user,
   3. a normal answer still finalizes without any invented notice, and
   4. the composer's sampling settings (temperature/top_p/top_k) reach `_llm_stream`
      instead of being dropped -- at the engine default 1.0 a reasoning model wanders
-     and produces exactly this empty round.
+     and produces exactly this empty round,
+  5. [planA 2026-12-15] a brand-new request clears the per-session empty-round streak at
+     stream entry, so a prior request that stopped mid-task cannot make this one hard-stop
+     on its first empty round (the cross-request 600s-window carry-over bug).
 Pure standard library, no network, no model.
 """
 import io
@@ -55,10 +59,12 @@ class StubExecutor:
 
 
 class FakeHandler:
-    def __init__(self, state, sequences, session=None):
+    def __init__(self, state, sequences, session=None, empty_round_max=None):
         body = {"messages": [{"role": "user", "content": "go"}], "temperature": 0.6,
                 "top_p": 0.95, "top_k": 20, "max_tokens": 4096,
                 "strata_session": session}
+        if empty_round_max is not None:
+            body["empty_round_max"] = empty_round_max
         self.state = state
         self.body = body
         self.rfile = io.BytesIO(json.dumps(body).encode("utf-8"))
@@ -165,8 +171,8 @@ def parse(handler):
     return events
 
 
-def run(state, sequences, session=None):
-    h = FakeHandler(state, sequences, session)
+def run(state, sequences, session=None, empty_round_max=None):
+    h = FakeHandler(state, sequences, session, empty_round_max)
     GatewayHandler._agent_stream(h, body=h.body)
     return h, parse(h)
 
@@ -195,14 +201,16 @@ def main() -> int:
         check("no bogus error chunk", not any(isinstance(e, dict) and e.get("error") for e in ev))
 
         # ── 2) two consecutive thinking-only rounds within ONE request -> stop with notice ──
-        # First round: empty -> auto-nudge (continue). Second round: still empty -> streak=2
-        # -> STOP with a non-resumable notice (asks for a setting change).
+        # [planA 2026-12-15] the stop threshold is now the drawer budget emptyRoundMax
+        # forwarded per-request as empty_round_max (single source of truth), NOT a hardcoded
+        # 2. With budget 2: 1st empty round -> nudge; 2nd -> streak=2 >= cap -> STOP notice that
+        # IS resumable (the frontend empty lane auto-carries it up to its own chain).
         print("\n=== 2: two consecutive empty rounds -> stop with non-resumable notice ===")
-        _h2, ev2 = run(state, [thinking_only(), thinking_only()], "s2")
+        _h2, ev2 = run(state, [thinking_only(), thinking_only()], "s2", empty_round_max=2)
         notices = [e["strata_notice"] for e in ev2 if isinstance(e, dict) and e.get("strata_notice")]
         check("exactly one notice (the stop notice)", len(notices) == 1, notices)
         check("code is empty_round", notices[0].get("code") == "empty_round", notices[0])
-        check("it is NOT resumable", notices[0].get("resumable") is False, notices[0])
+        check("it IS resumable (empty lane can auto-carry it)", notices[0].get("resumable") is True, notices[0])
         check("it reports the streak", notices[0].get("streak") == 2, notices[0])
         check("it asks for a setting change",
               "温度" in (notices[0].get("text") or ""), notices[0])
@@ -239,6 +247,20 @@ def main() -> int:
             check(f"diagnostic has {key}", key in rec, rec)
         check("reasoning length recorded",
               rec["reasoning_chars"] > 0 and rec["content_chars"] == 0, rec)
+
+        # 6) [planA core] a NEW request must NOT inherit the previous turn streak
+        # A prior request ended on a stop notice, leaving streak==cap on the session.
+        # Without clear_empty_streak() at stream entry, this next request would resume at
+        # streak=cap and HARD-STOP on its first empty round (the "stops after almost
+        # nothing" bug). With the clear, it gets a fresh nudge.
+        print("\n=== 6: cross-request empty-round streak is reset on stream entry ===")
+        run(state, [thinking_only(), thinking_only()], "s6", empty_round_max=2)
+        _h6, ev6 = run(state, [thinking_only(), thinking_only()], "s6", empty_round_max=2)
+        n6 = [e["strata_notice"] for e in ev6 if isinstance(e, dict) and e.get("strata_notice")]
+        check("fresh request re-earned a nudge (one notice, not an instant stop)",
+              len(n6) == 1, n6)
+        check("streak reset to 1 then re-reached cap 2 (NOT carried over as 3+)",
+              bool(n6) and n6[0].get("streak") == 2, n6)
 
         print(f"\nEMPTY-ROUND: {len(OK)} checks passed")
         return 0

@@ -10179,6 +10179,7 @@ async function streamAssistant(targetSession = null) {
   noteSeedUsed(turnSeed, seedPinned);   // the drawer's "this turn" line updates at send, not at the end
   if (__SS().max) body.max_tokens = +__SS().max;
   if (__SS().maxCeiling) body.max_ceiling = +__SS().maxCeiling;
+body.empty_round_max = (__SS().emptyRoundMax >= 0 ? +__SS().emptyRoundMax : 12);   // [empty-round budget 2026-12-15 planA] backend reads this as the stop threshold
   if (projectionLoaded()) body.experimental_speed_projection = !!__SS().esp;
   // per-model capability (symmetric to the vision gate): the user's "tools" checkbox on this
   // model decides whether the server may run MCP tools for it. Absent entry/flag => allow,

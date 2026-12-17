@@ -4721,6 +4721,29 @@ class GatewayHandler(BaseHTTPRequestHandler):
         # Session id (frontend activeId) so context occupancy is tracked PER CONVERSATION, never leaked
         # across tasks/workspaces (see GatewayState.prompt_tokens_for).
         session_id = body.get("strata_session") if isinstance(body, dict) else None
+        # [empty-round budget 2026-12-15 planA] single source of truth for the
+        # empty-round stop threshold = the frontend drawer field emptyRoundMax,
+        # passed per-request in the body (missing/invalid -> default 12). It was
+        # previously hardcoded to >=2, decoupled from the drawer budget, so a user
+        # who set 12 still hit a hard stop on the 2nd thinking-only round.
+        # empty_round_max semantics mirror the frontend empty lane:
+        #   >=1  -> that many in-request nudges before the stop notice
+        #   ==0  -> never drag an empty round: stop on the FIRST empty round (cap 1)
+        #   missing/invalid -> default 12
+        _raw_cap = (body or {}).get("empty_round_max")
+        if _raw_cap is None:
+            _empty_cap = 12
+        else:
+            try:
+                _empty_cap = max(1, int(_raw_cap))
+            except (TypeError, ValueError):
+                _empty_cap = 12
+        # A fresh user message must NOT inherit the previous turn empty-round streak:
+        # the streak is a PER-REQUEST anti-spin guard, and a cross-request 600s-window
+        # carry-over meant every new message could hard-stop on its first empty round
+        # (the "it stops after almost nothing" report).
+        if session_id:
+            self.state.clear_empty_streak(session_id)
         # A compaction request (frontend sets this when compactConversation() fires). The proactive 92%
         # guard below must NOT stop it -- otherwise the compaction that would fix an overflowing context
         # can never run, wedging the chat permanently. We reset the tracked occupancy for this session
@@ -5165,11 +5188,11 @@ class GatewayHandler(BaseHTTPRequestHandler):
                             "usage": acc.get("usage"), "sampling": sampling,
                             "reasoning_effort": effort, "empty_streak": empty_rounds,
                         })
-                        if empty_rounds >= 2:
-                            # Two empty rounds in a row within this request: another nudge
+                        if empty_rounds >= _empty_cap:
+                            # Empty-round budget exhausted within this request: another nudge
                             # would burn a round the same way, so STOP and ask for a setting
                             # change rather than invite a blind retry.
-                            notice("empty_round", resumable=False, rounds=rnd,
+                            notice("empty_round", resumable=True, rounds=rnd,
                                    finish=acc.get("finish"), streak=empty_rounds,
                                    text="连续两轮模型只产出思考，没有正文也没有工具调用，已停止以免空转。"
                                         "建议把温度降到 0.6、思考强度改为「中」后，再点「继续」重试。")
