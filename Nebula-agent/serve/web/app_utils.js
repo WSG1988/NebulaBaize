@@ -546,7 +546,8 @@ var MEM_FB_SELF_UP_W = 0.04;     // conf-weighted self credit, 2.5x weaker than 
 var MEM_FB_SELF_CITE_CONF = 0.6; // a self-up only counts if conf >= this AND evidence is cited/copied
 var MEM_FB_SELF_UP_MAX = 1.3; // HARD CAP on selfUpF (2026-12-17): even a repeatedly self-cited line
                               // gets at most +30% injection score -> no domination / no over-fitting
-function selfEvidenceVerdict(lineText, turnText) {
+var _selfUpMaxOverride = null; // 2026-12-17 owner-tunable cap; app.js sets settings.memSelfUpMax/10; null => MEM_FB_SELF_UP_MAX
+function selfEvidenceVerdict(lineText, turnText, minLen) {
   // P2 evidence extraction (design D2: ban "I feel"). CONSERVATIVE by default (design Q2): only a
   // sufficiently long CONTIGUOUS fragment of the line's body appearing verbatim in the turn text
   // counts as "cited"; a shorter exact line match counts "copied"; otherwise "absent" (no credit).
@@ -556,7 +557,7 @@ function selfEvidenceVerdict(lineText, turnText) {
   var needle = body.toLowerCase();
   if (hay.indexOf(needle) >= 0) return "copied";          // whole line body quoted verbatim
   // a distinctive contiguous chunk: >= SELF_CITE_MINLEN chars, must be a real substring
-  var SELF_CITE_MINLEN = 12;   // RL Gap B run-hot (2026-12-17): 24->12 so self-citation actually fires; verbatim-contiguous semantics unchanged
+  var SELF_CITE_MINLEN = (Number.isFinite(minLen) && minLen >= 6) ? Math.round(minLen) : 12;   // owner-tunable (drawer.selfcitelen); default 12
   if (needle.length >= SELF_CITE_MINLEN) {
     // take the longest run that survives as a substring: try the head, then tail windows
     for (var w = needle.length; w >= SELF_CITE_MINLEN; w -= 4) {
@@ -580,7 +581,7 @@ function selfAidFromEvidence(evidence, used) {
   if ((evidence === "cited" || evidence === "copied") && used) return "used";
   return "unclear";
 }
-function _memFbFactor(fbMap, lineHash, selfMap) {
+function _memFbFactor(fbMap, lineHash, selfMap, upMax) {
   if (!lineHash) return 1;
   var up = 0, down = 0, aup = 0, adown = 0, hasFb = false;
   if (fbMap && typeof fbMap === "object") {
@@ -607,7 +608,7 @@ function _memFbFactor(fbMap, lineHash, selfMap) {
       // cited memory never dominates injection nor over-fits to recent preference. D4 (down==0) still gates.
       var _sh = Number(sr.hits) || 0;
       var _amp = 1 + Math.log(1 + _sh);   // hits=0 ->1.0 (byte-identical to today), grows sub-linearly
-      selfUpF = Math.min(1 + MEM_FB_SELF_UP_W * (Number(sr.conf) || 0) * _amp, MEM_FB_SELF_UP_MAX);
+      selfUpF = Math.min(1 + MEM_FB_SELF_UP_W * (Number(sr.conf) || 0) * _amp, (Number.isFinite(upMax) && upMax >= 1.0) ? upMax : (_selfUpMaxOverride != null ? _selfUpMaxOverride : MEM_FB_SELF_UP_MAX));
     }
   }
   if (!hasFb) return selfUpF;   // no human/auto votes -> only the (possibly-1) self factor applies

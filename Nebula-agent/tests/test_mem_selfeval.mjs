@@ -20,7 +20,7 @@ const FAIL = [];
 const ok = (c, m) => { if (c) console.log("  ok:", m); else { console.log("  FAIL:", m); FAIL.push(m); } };
 
 const utils = fs.readFileSync(AUTIL, "utf8").replace(/"use strict";?/, "");
-const box = new Function(utils + "; return { selfEvidenceVerdict, selfAidFromEvidence, _memLineBody, _memFbFactor, _memLineHash, selectColdLines, MEM_FB_SELF_CITE_CONF };")();
+const box = new Function(utils + "; return { selfEvidenceVerdict, selfAidFromEvidence, _memLineBody, _memFbFactor, _memLineHash, selectColdLines, MEM_FB_SELF_CITE_CONF, MEM_FB_SELF_UP_MAX, MEM_FB_SELF_UP_W, setOverride: function (v) { _selfUpMaxOverride = v; } };")();
 for (const f of ["selfEvidenceVerdict", "selfAidFromEvidence", "_memFbFactor", "selectColdLines"])
   ok(typeof box[f] === "function", f + " is a function");
 
@@ -67,6 +67,46 @@ ok(Math.abs(humanDownSelf - humanDownOnly) < 1e-9,
 // OFF byte-equivalence: no selfMap arg === empty selfMap (off/readonly byte-for-byte today)
 ok(box._memFbFactor(fbHumanDown, H) === box._memFbFactor(fbHumanDown, H, {}),
    "OFF equivalence: _memFbFactor(fb,h) === _memFbFactor(fb,h,{}) (readonly/off unchanged)");
+
+// ---------- 2026-12-17 RL run-hot: lowered cite threshold (24->12) + self-cite hit accumulation + tunable cap ----------
+// P2b (item-2): SELF_CITE_MINLEN lowered 24->12. Same contiguous-substring semantics; a 16-char quote is now
+// cited (old 24 gate would reject), an 11-char fragment stays absent (threshold lowered, NOT disabled).
+const head16 = body.slice(0, 16);
+ok(head16.length >= 13, "P2b fixture: 16-char quote >=13");
+ok(box.selfEvidenceVerdict(LINE, "prefix:" + head16) === "cited", "P2b: a 16-char contiguous quote is cited (lowered gate fires)");
+ok(box.selfEvidenceVerdict(LINE, "x " + body.slice(0, 11) + " y") === "absent", "P2b guard: an 11-char fragment (<12) NOT cited (anti-false-positive floor intact)");
+ok(box.selfEvidenceVerdict(LINE, "z " + body.slice(0, 12)) === "cited", "P2b boundary: exactly 12-char quote is cited");
+// owner-tunable: pass an explicit minLen that is HIGHER than a fragment -> that fragment falls back to absent.
+ok(box.selfEvidenceVerdict(LINE, "q " + body.slice(0, 16), 20) === "absent", "P2b tunable: with minLen=20 a 16-char fragment is NOT cited (drawer threshold honored)");
+
+// P3b (item-3): self credit AMPLIFIES by sr.hits (backend-accumulated), log-damped, capped at MEM_FB_SELF_UP_MAX.
+const selfNoH = {}; selfNoH[H] = { aid: "used", conf: 0.9, evidence: "cited", turn: "", at: 1 };
+const selfH1  = {}; selfH1[H]  = { aid: "used", conf: 0.9, evidence: "cited", hits: 1, turn: "", at: 1 };
+const selfH8  = {}; selfH8[H]  = { aid: "used", conf: 0.9, evidence: "cited", hits: 8, turn: "", at: 1 };
+const fNo = box._memFbFactor(fbEmpty, H, selfNoH);
+ok(fNo === baseWithSelf, "P3b backward-compat: no hits field === old formula (byte-identical), got " + fNo.toFixed(5));
+ok(box._memFbFactor(fbEmpty, H, selfH1) > fNo, "P3b monotonic: hits=1 boosts more than hits=0");
+ok(box._memFbFactor(fbEmpty, H, selfH8) > box._memFbFactor(fbEmpty, H, selfH1), "P3b monotonic: more citations keep boosting (sub-linear)");
+ok(box._memFbFactor(fbEmpty, H, selfH8) <= box.MEM_FB_SELF_UP_MAX + 1e-9, "P3b cap: never exceeds MEM_FB_SELF_UP_MAX (anti-domination)");
+// D4 still gates the amplified self too.
+ok(Math.abs(box._memFbFactor(fbHumanDown, H, selfH8) - box._memFbFactor(fbHumanDown, H)) < 1e-9,
+   "P3b D4 holds: hits amplification is still zeroed by a human down>0");
+
+// P3c (item-4): the cap itself is OWNER-TUNABLE via the _selfUpMaxOverride bridge app.js writes from settings.memSelfUpMax.
+const selfBig = {}; selfBig[H] = { aid: "used", conf: 0.9, evidence: "cited", hits: 2000, turn: "", at: 1 };
+const rawCap = 1 + box.MEM_FB_SELF_UP_W * 0.9 * (1 + Math.log(2001));   // uncapped selfUpF
+box.setOverride(null);
+const capDefault = box._memFbFactor(fbEmpty, H, selfBig);
+ok(rawCap > 1.3, "P3c fixture: raw uncapped selfUpF (" + rawCap.toFixed(4) + ") exceeds 1.3 so the cap is genuinely engaged");
+ok(Math.abs(capDefault - 1.3) < 1e-6, "P3c default cap: override null => selfUpF capped at 1.3, got " + capDefault.toFixed(4));
+box.setOverride(1.5);
+const cap15 = box._memFbFactor(fbEmpty, H, selfBig);
+ok(cap15 > capDefault && (Math.abs(cap15 - 1.5) < 1e-6 || Math.abs(cap15 - rawCap) < 1e-6),
+   "P3c owner-raised cap 1.5 lets a heavily-cited line exceed the old 1.3 (aggressive mode), got " + cap15.toFixed(4));
+box.setOverride(1.0);
+ok(Math.abs(box._memFbFactor(fbEmpty, H, selfBig) - 1) < 1e-6, "P3c cap 1.0 disables self-boost entirely (selfUpF pinned to 1.0)");
+box.setOverride(null);
+ok(Math.abs(box._memFbFactor(fbEmpty, H, selfBig) - capDefault) < 1e-6, "P3c override restore: null => back to default 1.3 cap");
 
 // ---------- S2 eviction structurally never consumes self-eval ----------
 const nowS = Date.now() / 1000;

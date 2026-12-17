@@ -59,6 +59,23 @@ if (specWindow) { parity(specWindow, "window", IDX);
   ok(specWindow.def === 22, "memTierWindow factory default == 22 (owner-raised 2026-12; real-data scan 20->22 trims ~1.4k hot-injection tok/round, load-bearing; conservative upper-tail)");
   ok(specWindow.min === 6 && specWindow.max === 24, "memTierWindow range == 6..24"); }
 
+// --- RL run-hot (2026-12-17): self-cite verdict threshold + boost cap are MEM_FIELD_SPECS single-source fields ---
+const specCite = parseSpec("memSelfCiteMinLen");
+const specCap = parseSpec("memSelfUpMax");
+ok(!!specCite && !!specCap, "self-cite + cap specs parsed from app.js");
+if (!specCite || !specCap) process.exit(1);
+parity(specCite, "selfcite", IDX);
+parity(specCap, "selfcap", IDX);
+ok(specCite.def === 12, "memSelfCiteMinLen factory default == 12 (lowered from 24 so self-boost fires; floor guards false hits)");
+ok(specCite.min === 6 && specCite.max === 30, "memSelfCiteMinLen range == 6..30");
+ok(specCap.def === 13, "memSelfUpMax factory default == 13 = cap 1.3 (stored x10; +30% ceiling, anti-domination)");
+ok(specCap.min === 10 && specCap.max === 200, "memSelfUpMax range == 10..200 (x100, so 1.0..2.0)");
+// DECOY for the new fields: tampering the html value must break parity -> load-bearing proof.
+const tCite = IDX.replace(new RegExp('id="' + specCite.inputId + '"[^>]*value="' + specCite.def + '"'),
+  (s) => s.replace('value="' + specCite.def + '"', 'value="99"'));
+const tcAt = htmlAttrs(specCite.inputId, tCite);
+ok(tcAt && tcAt.value !== String(specCite.def), "DECOY: tampered selfcite html value 99 != SPECS def (parity guard load-bearing)");
+
 // --- factory defaults pinned (idle=30 wait, grace=30 debounce) ---
 ok(specGrace.def === 30, "grace factory default == 30 (owner-set new default, 2026-11-30)");
 ok(specIdle.def === 30, "idle factory default == 30 (owner-set new default, 2026-11-30)");
