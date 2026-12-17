@@ -78,6 +78,37 @@ _RESUME_TASK_PREFIXES = (
     "continue the interrupted", "resume the interrupted", "go ahead with your",
 )
 
+# recall_tool_log truncation placeholder leaks from the tool-result ledger into the
+# auto-distill inputs (final/user_message). It is transport noise, NOT a durable fact:
+# if it survives into semantic/episodic it is re-surfaced by auto_recall and can be
+# re-distilled into RULES.md, poisoning durable rules (observed 2026-12-17). Strip it at
+# the _distill entry so BOTH memory layers stop absorbing it. Net-safe: only the
+# placeholder substring is removed, the real conclusion text is preserved.
+_TOOLLOG_PH_PREFIX = "(FULL output saved as tool-log id="
+
+def _strip_toollog_placeholders(text: str) -> str:
+    if not text or _TOOLLOG_PH_PREFIX not in text:
+        return text
+    out = []
+    i = 0
+    while i < len(text):
+        j = text.find(_TOOLLOG_PH_PREFIX, i)
+        if j < 0:
+            out.append(text[i:]); break
+        out.append(text[i:j])
+        depth = 0; k = j
+        while k < len(text):
+            c = text[k]
+            if c == "(": depth += 1
+            elif c == ")":
+                depth -= 1
+                if depth == 0:
+                    k += 1; break
+            k += 1
+        i = k
+    return "".join(out).strip()
+
+
 class AgentLoop:
     def __init__(self, client: StrataClient, executor: Executor,
                  max_rounds: int = 32, on_event=None,
@@ -192,6 +223,10 @@ class AgentLoop:
         """
         if self.episodic is None and self.semantic is None:
             return
+        # Strip recall_tool_log truncation placeholders before they reach either memory
+        # layer (see _strip_toollog_placeholders) — poison source for RULES.md pollution.
+        final = _strip_toollog_placeholders(final)
+        user_message = _strip_toollog_placeholders(user_message)
         # Ephemeral early-stop / resume meta-voice never becomes durable memory: the
         # guard is at the _distill entry so BOTH episodic and semantic are skipped.
         if self._is_ephemeral_stop(user_message, final):

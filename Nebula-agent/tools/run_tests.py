@@ -586,6 +586,9 @@ SUITES = [
 
     "tests/test_toolcall_fuzz.py",
     "tests/test_distill_ephemeral_stop.py",   # 2026-12-13: AgentLoop._distill skips the model's own early-stop / resume meta-voice (no episodic, no semantic) -> kills the auto-recall self-fulfilling "5 tools -> I hit the cap" early-stop loop; behaviour + DECOY + static _distill-precedes-episodic.log lock
+
+
+    "tests/test_strip_toollog_placeholder.py",   # 2026-12-17 distill write-side guard: _distill strips recall_tool_log truncation placeholders before semantic/episodic absorb them (stops RULES.md durable-rule poisoning); AST-extracts _strip_toollog_placeholders (no dep-chain import) + DECOY locks _distill entry actually calls it
     "tests/test_mem_heat_badge.mjs",   # 2026-12 B heat-badge: memLineHeat scores fresh/recalled lines HOT, never-recalled + time-stale COLD (load-bearing decay); DECOY empty-usage flips hot->cold; static lock the badge is a SIBLING of .kb-source (translate-safe) + emits hot/cold variants + scores the displayed rowText
     "tests/test_mem_heat_runtime.mjs",   # 2026-12 B heat-badge RUNTIME probe: real renderStoreLines body rebuilt as AsyncFunction (deps injected), fed a real memUsage; asserts hot/cold badge classes render, badge is a SIBLING of .kb-source, and survives a memTranslateFill wholesale rewrite of data-mem-src textContent (proves sibling placement load-bearing)
     "tests/test_mem_heat_perf.mjs",   # 2026-12 memory-page FREEZE fix: memLineHeat now flattens the ledger ONCE per usage REFERENCE (_memLedgerRecsCached) instead of per row; perf gate feeds the real mem_usage.json and proves cached >=3x faster than the old per-row re-flatten (the freeze), IDENTICAL heat (behaviour-preserving), and cache rekeys on a new usage reference (no stale reuse)
