@@ -6658,6 +6658,17 @@ async function memFeedbackClearSection(subsec) {
 if (!window.__memFbClearWired) {
   window.__memFbClearWired = 1;
   document.addEventListener("click", async (e) => {
+    // Whole-card "clear all sub-sections" button: reuse memFeedbackClearSection per sub-section.
+    const allBtn = e.target.closest && e.target.closest("[data-fb-clear-all]");
+    if (allBtn) {
+      const card = allBtn.closest('[data-mem="tuning"]'); if (!card) return;
+      const ok2 = await askConfirm(t("mem.fb.clearAll.confirm"));
+      if (!ok2) return;
+      let nAll = 0;
+      for (const sec of card.querySelectorAll(".mem-subsec")) nAll += await memFeedbackClearSection(sec);
+      renderMemory();
+      return;
+    }
     const btn = e.target.closest && e.target.closest("[data-fb-clear-sub]");
     if (!btn) return;
     const sec = btn.closest(".mem-subsec"); if (!sec) return;
@@ -8319,6 +8330,7 @@ function addSpark(text, tags, html) {
     sentAt: null, executedAt: null, execDur: null, retries: 0,
     tags: normalizeTags(tags),
     archived: false,            // true once promoted to long-term memory
+    fav: false, favAt: null,       // [常用便签 2026-12-15] favourited notes surface in the composer strip; absent on legacy sparks = not fav (zero migration)
     target: "current",
   });
   setSparks(arr);
@@ -8374,6 +8386,7 @@ function sparkCardHtml(s) {
         ${s.status === "queued" ? `<button type="button" class="st-btn st-btn--small st-btn--secondary spark-unqueue" data-id="${s.id}" data-i18n="spark.unqueue.btn">Unqueue</button>` : ""}
         <button type="button" class="st-btn st-btn--small st-btn--secondary spark-edit" data-id="${s.id}" data-i18n="spark.item.edit">Edit</button>
         <button type="button" class="st-btn st-btn--small st-btn--ghost spark-del" data-id="${s.id}" data-i18n="spark.item.del">Delete</button>
+        <button type="button" class="st-btn st-btn--small ${s.fav ? "spark-fav is-fav" : "st-btn--ghost spark-fav"}" data-id="${s.id}" data-i18n="${s.fav ? "spark.fav.cancel" : "spark.fav.set"}">${s.fav ? "★" : "☆"}</button>
         <button type="button" class="st-btn st-btn--small st-btn--ghost spark-promote" data-id="${s.id}" data-i18n="spark.promote.btn">Promote</button>
       </div>
     </div>`;
@@ -8434,6 +8447,7 @@ function renderSpark() {
   renderSparkSortBar();
   renderSparkFilters();
   renderSparkMemory();
+  renderSparkFavStrip();
 }
 
 function renderSparkSortBar() {
@@ -8661,6 +8675,83 @@ function sparkToPush(s) {
   });
   if (!images.length) return { text: sparkHtmlToText(html) || ((s && s.text) || "").trim(), images: [] };
   return { text: ceTextFromDom(d).trim(), images: images };
+}
+
+// [常用便签 2026-12-15] favouriting + composer-strip push.
+// toggleSparkFav flips the `fav` flag on a note (persisted in store "spark").
+function toggleSparkFav(id) {
+  const arr = getSparks();
+  const s = arr.find((x) => x.id === id);
+  if (!s) return;
+  s.fav = !s.fav;
+  s.favAt = s.fav ? Date.now() : null;
+  setSparks(arr);
+  renderSpark();
+  renderSparkFavStrip();
+}
+// Push a favourited note's content INTO the composer (#input) WITHOUT sending.
+// Empty composer -> fill; non-empty -> append at the caret (never clobber what the
+// user already typed). Images ride the same attachment path as a paste.
+function pushSparkToComposer(id) {
+  const s = getSparks().find((x) => x.id === id);
+  if (!s) return;
+  const pushed = sparkToPush(s);
+  const text = pushed.text || "";
+  const images = pushed.images || [];
+  if (!text && !images.length) return;
+  const input = $("input");
+  if (!input) return;
+  const cur = (input.textContent || "").trim();
+  if (cur) {
+    if (document.queryCommandSupported && document.queryCommandSupported("insertText")) {
+      input.focus();
+      const sel = window.getSelection();
+      if (sel && sel.removeAllRanges) {
+        const range = document.createRange();
+        range.selectNodeContents(input); range.collapse(false);   // caret to the end
+        sel.removeAllRanges(); sel.addRange(range);
+      }
+      document.execCommand("insertText", false, (cur.endsWith("\n") ? "" : "\n") + text);
+    } else {
+      input.textContent = cur + (cur.endsWith("\n") ? "" : "\n") + text;
+    }
+  } else {
+    input.textContent = text;
+  }
+  for (const im of images) {
+    const pid = attachNextPid();
+    const entry = { kind: "image", url: im.url, name: im.name || "image", pid };
+    attachments.push(entry);
+    const chip = makeInlineThumb({ pid, url: im.url, name: entry.name }, input);
+    if (chip) input.appendChild(chip);
+  }
+  if (images.length) renderAttachments();
+  autosize(input);
+  input.focus();
+}
+// Paint the composer's fav strip: fav-only notes, favAt desc (most recent fav first).
+function renderSparkFavStrip() {
+  const list = $("spark-fav-list");
+  if (!list) return;
+  const favs = getSparks().filter((s) => s.fav && !s.archived);
+  favs.sort((a, b) => (b.favAt || 0) - (a.favAt || 0));
+  if (!favs.length) {
+    list.innerHTML = '<div class="spark-fav__empty muted small" data-i18n="spark.fav.empty">' + esc(t("spark.fav.empty")) + "</div>";
+    return;
+  }
+  list.innerHTML = favs.map((s) =>
+    '<div class="spark-fav__item" role="option" data-id="' + s.id + '" tabindex="0">' +
+      '<span class="spark-fav__text"></span>' +
+      '<button type="button" class="st-btn st-btn--small st-btn--primary spark-fav__push" data-id="' + s.id + '" data-i18n="spark.fav.push">推入正文</button>' +
+    "</div>").join("");
+  for (const el of list.querySelectorAll(".spark-fav__item")) {
+    const s = favs.find((x) => x.id === el.dataset.id);
+    if (!s) continue;
+    const tEl = el.querySelector(".spark-fav__text");
+    const preview = (s.text || "").slice(0, 80);
+    tEl.textContent = preview || (s.html ? "[image]" : "");
+  }
+  if (window.i18n) window.i18n.applyI18n(list);
 }
 // Send arbitrary text as a user message into the current chat (shared by spark exec).
 // When sparkId is given, the turn's outcome is written back to that spark afterwards.
@@ -8954,8 +9045,21 @@ function bindSparks() {
   const strip = $("spark-strip");
   if (toggle && strip) toggle.onclick = () => {
     strip.hidden = !strip.hidden;
-    if (!strip.hidden) { const i = $("spark-strip-input"); if (i) i.focus(); }
+    if (!strip.hidden) { renderSparkFavStrip(); const i = $("spark-strip-input"); if (i) i.focus(); }
   };
+  const favList = $("spark-fav-list");
+  if (favList) favList.addEventListener("click", (e) => {
+    const btn = e.target.closest(".spark-fav__push");
+    if (btn) { pushSparkToComposer(btn.dataset.id); return; }
+    const item = e.target.closest(".spark-fav__item");
+    if (item) pushSparkToComposer(item.dataset.id);
+  });
+  if (favList) favList.addEventListener("keydown", (e) => {
+    if ((e.key === "Enter" || e.key === " ") && e.target.closest && e.target.closest(".spark-fav__item")) {
+      e.preventDefault();
+      pushSparkToComposer(e.target.closest(".spark-fav__item").dataset.id);
+    }
+  });
   const stripSave = $("spark-strip-save");
   if (stripSave) stripSave.onclick = () => {
     const i = $("spark-strip-input");
@@ -9045,6 +9149,7 @@ function bindSparks() {
       else if (btn.classList.contains("spark-edit")) editSpark(id);
       else if (btn.classList.contains("spark-del")) deleteSpark(id);
       else if (btn.classList.contains("spark-promote")) promoteSpark(id);
+      else if (btn.classList.contains("spark-fav")) toggleSparkFav(id);
       else if (btn.classList.contains("spark-edit-save")) {
         const ta = list.querySelector(`.spark-item[data-id="${id}"] .spark-edit-ta`);
         const tg = list.querySelector(`.spark-item[data-id="${id}"] .spark-edit-tags`);

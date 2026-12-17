@@ -1,0 +1,140 @@
+/* [常用便签 2026-12-15] Regression for the "常用便签" (favourite notes) feature:
+ * fav toggle on each note + a composer strip that pushes a note's content INTO #input
+ * WITHOUT sending (empty -> fill, non-empty -> append), fav strip lists fav-only notes
+ * sorted by favAt desc.
+ *
+ * Reuses the real index.html + i18n.js + app_utils/app_calc/app_core/app.js boot from
+ * test_spark.mjs. Asserts real handlers, plus DECOY differentials that must flip RED.
+ *
+ * Run: node tests/test_spark_fav_jsdom.mjs
+ */
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+import { createRequire } from "module";
+
+const require = createRequire("E:/Nebula/NebulaBaize/");
+const { JSDOM } = require("jsdom");
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(HERE, "..");
+const WEB = path.join(ROOT, "serve", "web");
+
+const FAILURES = [];
+const check = (label, cond, extra = "") => {
+  console.log("  " + (cond ? "OK   " : "FAIL ") + label + (extra ? "  " + extra : ""));
+  if (!cond) FAILURES.push(label);
+};
+
+function boot() {
+  const html = fs.readFileSync(path.join(WEB, "index.html"), "utf8");
+  const dom = new JSDOM(html, { url: "http://127.0.0.1:8765/", runScripts: "outside-only" });
+  const win = dom.window;
+  win.TextDecoder = TextDecoder;
+  win.TextEncoder = TextEncoder;
+  win.AbortController = AbortController;
+  win.matchMedia = () => ({ matches: false, media: "", onchange: null,
+    addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent() { return false; } });
+  if (typeof win.requestAnimationFrame !== "function") win.requestAnimationFrame = (cb) => setTimeout(() => cb(win.performance.now()), 0);
+  if (typeof win.cancelAnimationFrame !== "function") win.cancelAnimationFrame = (id) => clearTimeout(id);
+  win.localStorage.setItem("strata.lang", "en");
+  win.localStorage.removeItem("strata.spark");
+  win.localStorage.removeItem("strata.chat");
+  const calls = [];
+  win.fetch = async (url, opts = {}) => {
+    const u = String(url);
+    calls.push({ url: u, method: opts.method || "GET", body: opts.body ? JSON.parse(opts.body) : null });
+    if (u.endsWith("health")) return { ok: true, status: 200, json: async () => ({ model: "test-model" }) };
+    if (u.endsWith("mcp")) return { ok: true, status: 200, json: async () => ({ servers: [], tools: 0 }) };
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+  win.confirm = () => true;
+  const i18nCode = fs.readFileSync(path.join(WEB, "i18n.js"), "utf8");
+  const appCode = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "") + "\n"
+    + fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8") + "\n"
+    + fs.readFileSync(path.join(WEB, "app_core.js"), "utf8") + "\n"
+    + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
+  win.eval(i18nCode + "\n;\n" + appCode);
+  return { win, doc: win.document, calls };
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const main = async () => {
+  console.log("=== 常用便签 (favourite notes) regression ===");
+  const { win, doc, calls } = boot();
+  const $ = (s) => doc.querySelector(s);
+  const stored = () => JSON.parse(win.localStorage.getItem("strata.spark") || "[]");
+  await sleep(40);
+  $("#tab-btn-spark").click();
+  const addSpark = (text) => { $("#spark-add-input").textContent = text; $("#spark-add-btn").click(); };
+
+  // T1: every note card carries a fav toggle button.
+  addSpark("note A");
+  addSpark("note B");
+  check("T1 fav toggle button on each card", doc.querySelectorAll("#spark-list .spark-item .spark-fav").length === 2,
+        `n=${doc.querySelectorAll("#spark-list .spark-item .spark-fav").length}`);
+
+  // T2: toggle fav ON persists fav=true + favAt, button shows cancel/is-fav.
+  const firstId = stored()[0].id;            // note B (unshift newest)
+  doc.querySelector(`#spark-list .spark-item[data-id="${firstId}"] .spark-fav`).click();
+  let sB = stored().find((s) => s.id === firstId);
+  check("T2 fav persisted true", sB.fav === true, `fav=${sB.fav}`);
+  check("T2 favAt set when favourited", typeof sB.favAt === "number" && sB.favAt > 0, `favAt=${sB.favAt}`);
+  check("T2 button reflects fav state (is-fav)", !!doc.querySelector(`#spark-list .spark-item[data-id="${firstId}"] .spark-fav.is-fav`));
+
+  // T3: toggle OFF clears fav.
+  doc.querySelector(`#spark-list .spark-item[data-id="${firstId}"] .spark-fav.is-fav`).click();
+  sB = stored().find((s) => s.id === firstId);
+  check("T3 un-fav persisted false", sB.fav === false && sB.favAt === null, `fav=${sB.fav} favAt=${sB.favAt}`);
+
+  // T4: fav strip lists ONLY favourited notes (DECOY: unfaved must be absent).
+  addSpark("note B");                         // re-add a fresh B (newest first) and favourite it
+  const bId = stored()[0].id;
+  doc.querySelector(`#spark-list .spark-item[data-id="${bId}"] .spark-fav`).click();
+  // favourite note A too
+  const aId = stored().find((s) => s.text === "note A").id;
+  doc.querySelector(`#spark-list .spark-item[data-id="${aId}"] .spark-fav`).click();
+  const favItems = [...doc.querySelectorAll("#spark-fav-list .spark-fav__item")];
+  check("T4 fav strip lists exactly the 2 favourited", favItems.length === 2, `n=${favItems.length}`);
+  check("T4 fav strip excludes nothing extra (every listed id is fav)",
+        favItems.every((el) => stored().find((s) => s.id === el.dataset.id && s.fav)),
+        `ids=${favItems.map((e) => e.dataset.id)}`);
+  // DECOY: unfavourite A -> fav strip drops to 1.
+  doc.querySelector(`#spark-list .spark-item[data-id="${aId}"] .spark-fav`).click();
+  check("T4-DECOY unfav removes from fav strip (1 left)",
+        doc.querySelectorAll("#spark-fav-list .spark-fav__item").length === 1,
+        `n=${doc.querySelectorAll("#spark-fav-list .spark-fav__item").length}`);
+
+  // T5: push into composer with EMPTY #input -> fills; NO chat request fired (no send).
+  const chatBefore = calls.filter((c) => c.url.endsWith("v1/chat/completions")).length;
+  const inp = $("#input");
+  inp.textContent = "";
+  const bId2 = doc.querySelector("#spark-fav-list .spark-fav__item").dataset.id;
+  doc.querySelector(`#spark-fav-list .spark-fav__push[data-id="${bId2}"]`).click();
+  check("T5 empty composer filled by push", (inp.textContent || "").includes("note B"), `text=${inp.textContent}`);
+  check("T5 push did NOT send (no new chat request)",
+        calls.filter((c) => c.url.endsWith("v1/chat/completions")).length === chatBefore,
+        `delta=${calls.filter((c) => c.url.endsWith("v1/chat/completions")).length - chatBefore}`);
+
+  // T6: non-empty composer -> append (never clobber what user typed).
+  inp.textContent = "user draft";
+  doc.querySelector(`#spark-fav-list .spark-fav__push[data-id="${bId2}"]`).click();
+  check("T6 push appends, keeps user draft", (inp.textContent || "").startsWith("user draft") && (inp.textContent || "").includes("note B"), `text=${inp.textContent}`);
+
+  // T7: fav strip order = favAt desc (most recent favourite first). Favourite A after B.
+  doc.querySelector(`#spark-list .spark-item[data-id="${aId}"] .spark-fav`).click();   // fav A (newest favAt)
+  const order = [...doc.querySelectorAll("#spark-fav-list .spark-fav__item")].map((el) => el.dataset.id);
+  check("T7 fav strip sorts favAt desc (A first)", order[0] === aId, `order=${order}`);
+
+  console.log();
+  if (FAILURES.length) {
+    console.log(`FAILED (${FAILURES.length}):`);
+    for (const f of FAILURES) console.log("  - " + f);
+    process.exit(1);
+  }
+  console.log("SPARK FAV TESTS PASSED");
+  process.exit(0);
+};
+
+main().catch((e) => { console.error(e); process.exit(1); });
