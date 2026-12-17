@@ -278,10 +278,34 @@ def park_folds(path: str, folds, cap_bytes: int = None) -> None:  # [snapshot-dr
         cap_bytes = _ledger_cap_bytes()   # owner-tunable rotation cap from the sampling snapshot
     try:
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        # [cross-turn idempotency fix 2026-12-18] park_folds runs on EVERY turn and fold_view
+        # re-derives the SAME lid for still-redundant wire repeats (dedupe_identical's `seen` is
+        # per-call; fold_ledger_key is a pure hash of the body). The append used to be blind, so a
+        # fold first parked in turn N was re-appended in N+1..N+k -> k identical ledger lines
+        # (observed: id=7796b5f1 x29; these sid-less records all then land in the "" acc bucket).
+        # Load the ledger's existing ids once and skip any id already stored (and dedup within this
+        # fold list), so re-parking the same body is a no-op. best-effort: a read blip -> append.
+        have = set()
+        try:
+            if os.path.exists(path):
+                for _ln in open(path, "r", encoding="utf-8", errors="replace"):
+                    try:
+                        _i = str(json.loads(_ln).get("id", ""))
+                    except ValueError:
+                        continue
+                    if _i:
+                        have.add(_i)
+        except OSError:
+            pass   # best-effort de-dup: if we can't read history, fall back to appending
+        wrote = set()
         with open(path, "a", encoding="utf-8") as fh:
             for f in folds:
                 if not isinstance(f, dict) or not f.get("id"):
                     continue
+                _id = str(f.get("id"))
+                if _id in have or _id in wrote:
+                    continue
+                wrote.add(_id)
                 fh.write(json.dumps({"id": str(f.get("id")), "kind": str(f.get("kind", "dedup")),
                                      "tool": str(f.get("tool", "")),
                                      "body": (f.get("body") if isinstance(f.get("body"), str)
