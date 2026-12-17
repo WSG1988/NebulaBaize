@@ -240,7 +240,7 @@ def net_saved_bytes(folds):
     return total
 
 
-def park_folds(path: str, folds, cap_bytes: int = 4_000_000) -> None:
+def park_folds(path: str, folds, cap_bytes: int = 8_000_000) -> None:  # [8MB 2026-12-17: keep in sync with http_server LEDGER_MAX_BYTES]
     """Best-effort append of folds to the layer-3 ledger jsonl (creates the dir, rotates past
     the byte cap). The fold already happened on the wire copy, so a ledger blip only lags the
     ledger -- this NEVER raises. Mirrors http_server._ledger_append so both chains agree on

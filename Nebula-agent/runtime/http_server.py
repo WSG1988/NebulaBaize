@@ -299,7 +299,7 @@ INTERRUPT_LOG = os.environ.get("STRATA_INTERRUPT_LOG",
 # drop an earlier record. Lives under data/ (runtime state, gitignored); override with STRATA_LEDGER.
 LEDGER = os.environ.get("STRATA_LEDGER", os.path.join(ROOT, "data", "recall-ledger.jsonl"))
 LEDGER_TAIL_MAX = 500               # hard cap for GET ?n=
-LEDGER_MAX_BYTES = 4_000_000        # rotate the fold ledger past this size (kept .1 once)
+LEDGER_MAX_BYTES = 8_000_000        # rotate the fold ledger past this size (kept .1 once) [raised 4MB->8MB 2026-12-17: halve rotation frequency; cumulative-stats aggregate fix makes the old rotation-driven drop moot regardless]
 ILOG_MAX_BYTES = 2_000_000        # rotate past this size
 ILOG_KEEP_ON_ROTATE = 500         # newest lines carried into the fresh file
 ILOG_TAIL_MAX = 500               # hard cap for GET ?n=
@@ -3184,11 +3184,23 @@ class GatewayHandler(BaseHTTPRequestHandler):
             rec = _ledger_find(path, want_id)
             self._json(200, {"found": rec is not None, "entry": rec})
             return
-        try:
-            with open(path, "r", encoding="utf-8", errors="replace") as fh:
-                lines = fh.readlines()
-        except OSError:
-            lines = []
+        # [aggregate 2026-12-17] the GET stats must read BOTH the active ledger AND its one
+        # rotation backup (.1): after a rotation the older half moves into .1 and would
+        # otherwise silently vanish from cumulative saved_bytes -> the panel's "累计折叠"
+        # reading would drop on every rotation. Concatenate oldest-first (.1 then active) so:
+        #   - entries' tail (lines[-n:]) still yields the newest k records (active is newest);
+        #   - the id tail-wins dedup below prefers the ACTIVE (newer) copy of any overlap.
+        # restore-by-id (?id=) is intentionally left to scan only the active file (out of scope:
+        # this change targets the cumulative/session STATS, not the restore path).
+        lines = []
+        for _cand in (path + ".1", path):
+            if not os.path.exists(_cand):
+                continue              # a missing .1 (no rotation yet) is the normal state
+            try:
+                with open(_cand, "r", encoding="utf-8", errors="replace") as fh:
+                    lines += fh.readlines()
+            except OSError as _e:
+                print("  [ledger-warn] cannot read fold ledger", _cand, repr(_e), file=sys.stderr)
         entries = []
         for line in lines[-n:]:
             line = line.strip()

@@ -124,4 +124,30 @@ code, p = call("DELETE")
 hs._recycle_send_to_bin = _orig2
 ok(p.get("ok") is True and p.get("cleared") == [] and len(p.get("notes", [])) >= 1,
    "decoy: a non-OK mover verdict leaves cleared empty + records a note (load-bearing verdict check)")
+# L9 [aggregate 2026-12-17] GET cumulative saved_bytes must read the .1 rotation backup too: after
+#   a rotation the older half moves ONLY into .1, and without reading it the panel's "累计折叠"
+#   cumulative figure would silently DROP on every rotation. Stage a big fold that lives ONLY in
+#   .1, prove the GET stats.saved_bytes rises by that record's saving (>= body-210); then a decoy
+#   (remove .1) must fall back to the active-only figure (proves reading .1 is load-bearing).
+_act_saved = call("GET", path="/api/ledger?n=1")[1]["stats"]["saved_bytes"]
+io.open(_bak, "w", encoding="utf-8").write(
+    json.dumps({"id": "rot-only", "kind": "dedup", "body": "Z" * 2000}) + "\n")
+_agg_saved = call("GET", path="/api/ledger?n=1")[1]["stats"]["saved_bytes"]
+ok(_agg_saved >= _act_saved + (2000 - 210),
+   "aggregate: a fold that lives only in .1 is counted in cumulative saved_bytes (L9)")
+# decoy: remove the .1 backup -> the .1-only fold vanishes from the cumulative figure again
+os.remove(_bak)
+_post_saved = call("GET", path="/api/ledger?n=1")[1]["stats"]["saved_bytes"]
+ok(_post_saved == _act_saved,
+   "decoy: with .1 gone the cumulative figure drops back to active-only (L9 load-bearing)")
+# L10 overlap NOT double-counted: put the SAME id in both .1 (old body) and active (new body);
+#   tail-wins must prefer the ACTIVE copy and count the id exactly once (no inflation).
+io.open(_bak, "w", encoding="utf-8").write(
+    json.dumps({"id": "ovl", "kind": "dedup", "body": "O" * 1000}) + "\n")
+call("POST", {"entry": {"id": "ovl", "kind": "dedup", "body": "N" * 1000}})
+_ovl_before = call("GET", path="/api/ledger?n=1")[1]["stats"]["saved_bytes"]
+os.remove(_bak)
+_ovl_after = call("GET", path="/api/ledger?n=1")[1]["stats"]["saved_bytes"]
+ok(_ovl_before == _ovl_after,
+   "overlap: same id present in both .1 and active is counted ONCE (tail-wins, no double-count)")
 print("LEDGER-ENDPOINT: ALL %d CHECKS PASSED" % checks)
