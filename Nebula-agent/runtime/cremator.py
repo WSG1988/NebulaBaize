@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 
 try:
     from ledger_cap import ledger_cap_bytes as _ledger_cap_bytes
@@ -286,17 +287,21 @@ def park_folds(path: str, folds, cap_bytes: int = None) -> None:  # [snapshot-dr
         # Load the ledger's existing ids once and skip any id already stored (and dedup within this
         # fold list), so re-parking the same body is a no-op. best-effort: a read blip -> append.
         have = set()
+        _bad = 0
         try:
             if os.path.exists(path):
                 for _ln in open(path, "r", encoding="utf-8", errors="replace"):
                     try:
                         _i = str(json.loads(_ln).get("id", ""))
                     except ValueError:
+                        _bad += 1
                         continue
                     if _i:
                         have.add(_i)
-        except OSError:
-            pass   # best-effort de-dup: if we can't read history, fall back to appending
+            if _bad:
+                print("  [park-folds-warn] skipped %d unparsable ledger line(s) during id de-dup" % _bad, file=sys.stderr)
+        except OSError as _de:
+            print("  [park-folds-warn] cannot read ledger history for id de-dup (fall back to append): %r" % _de, file=sys.stderr)
         wrote = set()
         with open(path, "a", encoding="utf-8") as fh:
             for f in folds:
