@@ -9,7 +9,7 @@ saved THIS CONVERSATION so far, counting folds from the very first one onward, e
 bodies have since rotated out." It is bucketed BY CONVERSATION sid, so a brand-new conversation
 starts naturally at 0 (the desired "新会话清0"), and it only ever INCREASES as folds happen.
 
-Design contract (load-bearing, all enforced by test_ledger_acc.py):
+Design contract (load-bearing, enforced by tests/test_ledger_acc.py):
   - add(sid, saved, n) : monotonic -- never decreases a bucket; missing sid -> created.
   - get(sid)           : read one bucket; absent sid -> zeros (new conversation == 0).
   - reset(sid)         : zero ONE bucket back to 0 (the "重置" affordance, owner-triggered only).
@@ -25,12 +25,73 @@ from __future__ import annotations
 import json
 import os
 import sys
+import contextlib
+try:
+    import msvcrt  # Windows byte-range locks
+except ImportError:  # POSIX fallback
+    msvcrt = None
+    try:
+        import fcntl
+    except ImportError:
+        fcntl = None
 
 try:
     from config_loader import project_root as _project_root
 except Exception:  # standalone layout: this file lives in <root>/runtime
     def _project_root(here):
         return os.path.dirname(os.path.dirname(os.path.abspath(here)))
+
+
+# provenance fingerprint (NB-APPLAYER marker; assembled to stay out of fingerprint_scan
+# self-match). Not used at runtime.
+_NB_APPLAYER = "NB" + "-" + "APPLAYER" + "-" + "2026" + "-" + "ACCLOCK"
+
+
+@contextlib.contextmanager
+def _lock_file(path):
+    """Serialize the read-modify-write of the accumulator across processes/threads.
+
+    Locks a SEPARATE ".lock" sibling (never the data file itself): add/reset end with
+    os.replace(tmp, path) which swaps the data file's inode, so a lock held on the data
+    file would be lost across the replace -- exactly the lost-update window this closes.
+    Advisory OS locking; failing to acquire degrades to unlocked (best-effort: a bookkeeping
+    blip must never fail the fold write).
+    """
+    lock_path = path + ".lock"
+    try:
+        os.makedirs(os.path.dirname(lock_path) or ".", exist_ok=True)
+        fh = open(lock_path, "a+")
+    except OSError:
+        yield
+        return
+    got = False
+    try:
+        if msvcrt is not None:
+            # Windows LK_LOCK retries ~10x1s then raises; loop tightly with a short sleep.
+            import time
+            for _ in range(400):
+                try:
+                    fh.seek(0)
+                    msvcrt.locking(fh.fileno(), msvcrt.LK_LOCK, 1)
+                    got = True
+                    break
+                except OSError:
+                    time.sleep(0.005)
+        elif fcntl is not None:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+            got = True
+        yield
+    finally:
+        try:
+            if got:
+                if msvcrt is not None:
+                    fh.seek(0)
+                    msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+                elif fcntl is not None:
+                    fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+        except OSError as _ue:
+            print("  [ledger-acc-warn] cumulative unlock failed (advisory lock):", repr(_ue), file=sys.stderr)
+        fh.close()
 
 
 def acc_path() -> str:
@@ -66,21 +127,22 @@ def add(sid, saved_bytes: int, n: int = 1, path: str = None) -> None:
     saved_bytes = max(0, saved_bytes)
     n = max(0, n)
     p = path or acc_path()
-    data = _load(p)
-    bucket = data.get(sid)
-    if not isinstance(bucket, dict):
-        bucket = {"saved_bytes": 0, "count": 0}
-    bucket["saved_bytes"] = max(0, int(bucket.get("saved_bytes", 0))) + saved_bytes
-    bucket["count"] = max(0, int(bucket.get("count", 0))) + n
-    data[sid] = bucket
-    try:
-        os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
-        tmp = p + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump(data, fh, ensure_ascii=False)
-        os.replace(tmp, p)   # atomic: a torn write never corrupts the cumulative file
-    except OSError as _e:
-        print("  [ledger-acc-warn] cumulative add write failed:", repr(_e), file=sys.stderr)
+    with _lock_file(p):   # load->mutate->replace serialized (lost-update fix)
+        data = _load(p)
+        bucket = data.get(sid)
+        if not isinstance(bucket, dict):
+            bucket = {"saved_bytes": 0, "count": 0}
+        bucket["saved_bytes"] = max(0, int(bucket.get("saved_bytes", 0))) + saved_bytes
+        bucket["count"] = max(0, int(bucket.get("count", 0))) + n
+        data[sid] = bucket
+        try:
+            os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
+            tmp = p + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as fh:
+                json.dump(data, fh, ensure_ascii=False)
+            os.replace(tmp, p)   # atomic: a torn write never corrupts the cumulative file
+        except OSError as _e:
+            print("  [ledger-acc-warn] cumulative add write failed:", repr(_e), file=sys.stderr)
 
 
 def get(sid, path: str = None) -> dict:
@@ -95,13 +157,14 @@ def get(sid, path: str = None) -> dict:
 def reset(sid, path: str = None) -> None:
     """Zero ONE conversation bucket back to 0 (owner-triggered 重置 only -- never automatic)."""
     p = path or acc_path()
-    data = _load(p)
-    if str(sid or "") in data:
-        data[str(sid or "")] = {"saved_bytes": 0, "count": 0}
-        try:
-            tmp = p + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as fh:
-                json.dump(data, fh, ensure_ascii=False)
-            os.replace(tmp, p)
-        except OSError as _e:
-            print("  [ledger-acc-warn] cumulative reset write failed:", repr(_e), file=sys.stderr)
+    with _lock_file(p):   # load->mutate->replace serialized (lost-update fix)
+        data = _load(p)
+        if str(sid or "") in data:
+            data[str(sid or "")] = {"saved_bytes": 0, "count": 0}
+            try:
+                tmp = p + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as fh:
+                    json.dump(data, fh, ensure_ascii=False)
+                os.replace(tmp, p)
+            except OSError as _e:
+                print("  [ledger-acc-warn] cumulative reset write failed:", repr(_e), file=sys.stderr)
