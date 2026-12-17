@@ -279,13 +279,16 @@
     </div>
     <div class="composer-wrap">
       <div class="spark-strip" id="spark-strip" hidden>
-        <textarea id="spark-strip-input" class="st-input st-textarea" rows="2" data-i18n-attr="placeholder:spark.strip.ph"></textarea>
-        <div class="spark-strip__bar">
-          <span class="spacer"></span>
-          <button type="button" class="st-btn st-btn--secondary" id="spark-strip-save" data-i18n="spark.strip.save">Save note</button>
-        </div>
         <div class="spark-fav__label muted small" data-i18n="spark.fav.section">常用便签（点开推入正文）</div>
         <div class="spark-fav__list" id="spark-fav-list" role="listbox"></div>
+        <button type="button" class="st-btn st-btn--secondary st-btn--sm spark-strip__addbtn" id="spark-strip-addtoggle" data-i18n="spark.strip.add">＋ 记新便签</button>
+        <div class="spark-strip__composer" id="spark-strip-composer" hidden>
+          <textarea id="spark-strip-input" class="st-input st-textarea" rows="2" data-i18n-attr="placeholder:spark.strip.ph"></textarea>
+          <div class="spark-strip__bar">
+            <span class="spacer"></span>
+            <button type="button" class="st-btn st-btn--secondary" id="spark-strip-save" data-i18n="spark.strip.save">Save note</button>
+          </div>
+        </div>
       </div>
       <form class="st-composer" id="composer">
         <div class="slash-menu" id="slash-menu"></div>

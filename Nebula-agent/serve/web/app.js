@@ -9074,7 +9074,18 @@ function bindSparks() {
   const strip = $("spark-strip");
   if (toggle && strip) toggle.onclick = () => {
     strip.hidden = !strip.hidden;
-    if (!strip.hidden) { renderSparkFavStrip(); const i = $("spark-strip-input"); if (i) i.focus(); }
+    // A+ layout: opening the strip surfaces the common-notes list FIRST; the jot box
+    // stays collapsed behind the "＋ 记新便签" button. Re-render favs and re-collapse.
+    if (!strip.hidden) {
+      renderSparkFavStrip();
+      const c = $("spark-strip-composer"); if (c) c.hidden = true;
+    }
+  };
+  // A+: reveal the collapsed jot composer.
+  const sparkAddToggle = $("spark-strip-addtoggle");
+  if (sparkAddToggle) sparkAddToggle.onclick = () => {
+    const c = $("spark-strip-composer");
+    if (c) { c.hidden = false; const i = $("spark-strip-input"); if (i) i.focus(); }
   };
   const favList = $("spark-fav-list");
   if (favList) favList.addEventListener("dragstart", (e) => {
@@ -9122,7 +9133,11 @@ function bindSparks() {
     const i = $("spark-strip-input");
     if (!i) return;
     if (addSpark(i.value)) {
-      i.value = ""; strip.hidden = true; updateSparkBadge(); toast("success", t("spark.saved.toast"));
+      // A+: after saving, collapse the jot composer only -- the common-notes list stays
+      // visible so the user sees the strip's primary content, not an empty chat composer.
+      i.value = "";
+      const c = $("spark-strip-composer"); if (c) c.hidden = true;
+      updateSparkBadge(); toast("success", t("spark.saved.toast"));
     }
   };
   const stripInput = $("spark-strip-input");

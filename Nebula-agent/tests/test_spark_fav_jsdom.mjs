@@ -1,9 +1,10 @@
 /* [常用便签 2026-12-15] Regression for the "常用便签" (favourite notes) feature:
  * fav toggle on each note + a composer strip that pushes a note's content INTO #input
  * WITHOUT sending (empty -> fill, non-empty -> append), fav strip lists fav-only notes
- * sorted by favAt desc. Plus C-series CONTRACT locks for the strip's CSS
- * centering (max-width:560px, centered) and its drag-order using an INDEPENDENT
- * store key (spark.favOrder), kept fully separate from the note-list sort store.
+ * sorted by favAt desc. Plus C-series CONTRACT locks for the A+ strip layout:
+ * the fav list + label are FULL WIDTH (no 560px cap, no auto centering) and the
+ * common-notes list sits ABOVE a collapsed "New note" jot box; drag order uses an
+ * INDEPENDENT store key (spark.favOrder), kept fully separate from the note-list sort store.
  *
  * Reuses the real index.html + i18n.js + app_utils/app_calc/app_core/app.js boot from
  * test_spark.mjs. Asserts real handlers, plus DECOY differentials that must flip RED.
@@ -164,14 +165,29 @@ const main = async () => {
   const css = fs.readFileSync(path.join(WEB, "app.css"), "utf8").replace(/\r\n/g, "\n");
   const listRule = (c) => (c.match(/\.spark-fav__list\s*\{([^}]*)\}/) || [])[1] || "";
   const labelRule = (c) => (c.match(/\.spark-fav__label\s*\{([^}]*)\}/) || [])[1] || "";
-  const hasCap = (rule) => /max-width:\s*560px/.test(rule) && /margin:[^;]*\bauto\b/.test(rule);
-  check("C1 .spark-fav__list caps at max-width:560px + centered", hasCap(listRule(css)),
+  // A+ (2026-12): the fav list + label are FULL WIDTH and left-aligned, flush with the
+  // strip edges. (The old 560px auto-centered column left a misaligned gutter; A+ removed it.)
+  const isFullWidth = (rule) => !/max-width\s*:/.test(rule) && !/margin:[^;]*\bauto\b/.test(rule);
+  check("C1 .spark-fav__list is full width (no cap, no auto-centering)", isFullWidth(listRule(css)),
         `rule=${listRule(css)}`);
-  check("C2 .spark-fav__label caps at max-width:560px + centered", hasCap(labelRule(css)),
+  check("C2 .spark-fav__label is full width (no cap, no auto-centering)", isFullWidth(labelRule(css)),
         `rule=${labelRule(css)}`);
-  const cssDecoy = css.replace(/max-width:560px/g, "max-width:999px");
-  check("C-DECOY removing the 560px cap flips the centering lock RED",
-        !(hasCap(listRule(cssDecoy)) || hasCap(labelRule(cssDecoy))));
+  // DECOY: re-introducing a centered 560px cap (the pre-A+ form) must flip the full-width lock RED.
+  const cssDecoy = css.replace(/\.spark-fav__list\s*\{[^}]*\}/, ".spark-fav__list{max-width:560px;margin:0 auto}");
+  check("C-DECOY re-adding a centered 560px cap flips the full-width lock RED",
+        !isFullWidth(listRule(cssDecoy)));
+
+  // C4: A+ DOM structure -- the common-notes list precedes the collapsed jot box, and the
+  // jot composer is collapsed by default (hidden). Locks the "fav-first + collapsed-jot" order.
+  const htmlSrc = fs.readFileSync(path.join(WEB, "index.html"), "utf8").replace(/\r\n/g, "\n");
+  const Q = String.fromCharCode(34);
+  const iFav = htmlSrc.indexOf("id=" + Q + "spark-fav-list" + Q);
+  const iAdd = htmlSrc.indexOf("id=" + Q + "spark-strip-addtoggle" + Q);
+  check("C4 A+ order: fav list precedes the New-note button", iFav !== -1 && iAdd !== -1 && iFav < iAdd,
+        `fav=${iFav} add=${iAdd}`);
+  const compTag = (htmlSrc.match(/<div[^>]*id="spark-strip-composer"[^>]*>/) || [""])[0];
+  check("C4 A+ jot composer is collapsed by default (hidden)", /\bhidden\b/.test(compTag),
+        `tag=${compTag}`);
 
   // C3: fav-strip drag order persists to its OWN key, never the note-list sparkSortMode.
   const beforeSortMode = win.localStorage.getItem("sparkSortMode");

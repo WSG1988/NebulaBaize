@@ -130,12 +130,16 @@ const main = async () => {
   // 3. docked composer strip captures a spark
   $("#spark-toggle").click();
   check("docked strip opens", $("#spark-strip").hidden === false);
+  check("A+ opening keeps the jot composer collapsed by default", $("#spark-strip-composer").hidden === true);
   const text2 = "Cache the OKX ticker for 5s";
   $("#spark-strip-input").value = text2;
   $("#spark-strip-save").click();
   check("strip-save added a 2nd spark", sparkCount() === 2, `count=${sparkCount()}`);
   check("badge shows 2", badgeText() === "2", `badge=${badgeText()}`);
-  check("strip auto-collapses after save", $("#spark-strip").hidden === true);
+  // A+ (2026-12): saving collapses the jot composer only -- the strip (and its common-notes
+  // list) stays open so the user immediately sees the strip's primary content again.
+  check("A+ save keeps the strip open (fav list stays)", $("#spark-strip").hidden === false);
+  check("A+ save collapses the jot composer", $("#spark-strip-composer").hidden === true);
 
   // 4. run a spark while idle → sends a user message (real chat request, then idle).
   //    Newest spark is first (unshift), so the first list item is text2.
