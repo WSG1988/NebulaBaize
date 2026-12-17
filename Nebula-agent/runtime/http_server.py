@@ -79,7 +79,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 # so the Web/direct path no longer diverges. The model sees the executor-capped output this
 # turn; the stored history entry is head/tail truncated with the full text saved for recall.
 from memory.session import cap_tool_result
-from cremator import fold_view as _cremator_fold_view, net_saved_bytes as _cremator_saved, fold_saved as _cremator_fold_saved
+from cremator import fold_view as _cremator_fold_view, net_saved_bytes as _cremator_saved, fold_saved as _cremator_fold_saved, _lock_file as _ledger_lock, _ledger_existing_ids as _ledger_existing_ids
 from ledger_cap import ledger_cap_bytes as _ledger_cap_bytes, CAP_BYTES_DEF as _LEDGER_CAP_BYTES_DEF
 import ledger_acc as _ledger_acc   # [per-session cumulative fold-savings 2026-12-18]
 
@@ -536,11 +536,26 @@ from toolcall_parse import (text_tool_calls, looks_like_narration, hallucinated_
                             _STRAY_CALL_TAG_RE, _ANY_CALL_MARKUP, _NARRATE_RE, _DONE_RE)
 
 # [CREMATOR layer-3] append one fold record and read the newest record for a recall id.
-def _ledger_append(path: str, entry: dict) -> None:
-    """Append one fold record as a single JSON line (creates the dir; rotates past the cap)."""
+def _ledger_append(path: str, entry: dict, dedup: bool = False) -> None:
+    """Append one fold record as a single JSON line (creates the dir; rotates past the cap).
+
+    [chain-B lock+dedup 2026-12-18] This is the LIVE web-gateway fold writer (the chain the
+    browser actually uses). It used to blindly append every fold every turn -> the same
+    fold_ledger_key re-parked repeatedly (the duplicate-id growth the dedup fix in chain A never
+    touched, because this chain is separate). Now it holds the SAME advisory lock chain A uses
+    (cremator._lock_file on path+".lock", so cross-process mutual exclusion with loop.py holds)
+    and skips any id already on disk (cremator._ledger_existing_ids = one shared predicate).
+    Never raises: a ledger blip must not stall or 500 the chat.
+    """
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    with open(path, "a", encoding="utf-8") as fh:
-        fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    with _ledger_lock(path):
+        _id = str((entry or {}).get("id", ""))
+        if dedup and _id and _id in _ledger_existing_ids(path):
+            return   # fold-chain idempotency: this exact fold is already parked -> no duplicate
+        # (dedup=False -> the panel POST keeps its tail-wins APPEND-ONLY contract: re-POSTing an
+        #  id appends a newer line; the GET already prefers the newest match.)
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
     try:
         if os.path.getsize(path) > _ledger_cap_bytes():   # live owner-tunable cap from the sampling snapshot
             _ledger_rotate(path)
@@ -5019,7 +5034,8 @@ class GatewayHandler(BaseHTTPRequestHandler):
                     for _fr in _folds:
                         try:
                             _ledger_append(LEDGER, {"id": _fr["id"], "kind": _fr["kind"],
-                                                  "tool": _fr.get("tool", ""), "body": _fr["body"]})
+                                                  "tool": _fr.get("tool", ""), "body": _fr["body"]},
+                                                 dedup=True)
                         except OSError as e:
                             print("[cremator] ledger append skipped:", e, file=sys.stderr)
                 except Exception as e:

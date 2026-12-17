@@ -31,6 +31,15 @@ from __future__ import annotations
 import json
 import os
 import sys
+import contextlib
+try:
+    import msvcrt
+except ImportError:
+    msvcrt = None
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
 
 try:
     from ledger_cap import ledger_cap_bytes as _ledger_cap_bytes
@@ -268,6 +277,75 @@ def net_saved_bytes(folds):
     return sum(fold_saved(f) for f in folds)
 
 
+@contextlib.contextmanager
+def _lock_file(path):
+    """Serialize a read-modify-write of the ledger jsonl across processes/threads.
+
+    Locks a SEPARATE ".lock" sibling, never the data file: a writer may rotate/replace the
+    ledger, which would drop a lock held on the data file itself. Advisory OS locking; failing
+    to acquire degrades to unlocked (a ledger blip must never fail the wire fold).
+    """
+    lock_path = path + ".lock"
+    try:
+        os.makedirs(os.path.dirname(lock_path) or ".", exist_ok=True)
+        fh = open(lock_path, "a+")
+    except OSError:
+        yield
+        return
+    got = False
+    try:
+        if msvcrt is not None:
+            import time
+            for _ in range(400):
+                try:
+                    fh.seek(0)
+                    msvcrt.locking(fh.fileno(), msvcrt.LK_LOCK, 1)
+                    got = True
+                    break
+                except OSError:
+                    time.sleep(0.005)
+        elif fcntl is not None:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+            got = True
+        yield
+    finally:
+        try:
+            if got:
+                if msvcrt is not None:
+                    fh.seek(0)
+                    msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+                elif fcntl is not None:
+                    fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+        except OSError as _ue:
+            print("  [park-folds-warn] ledger unlock failed (advisory lock): %r" % _ue, file=sys.stderr)
+        fh.close()
+
+
+def _ledger_existing_ids(path: str) -> set:
+    """Shared de-dup predicate for BOTH ledger chains (cremator.park_folds and
+    http_server._ledger_append): read the current set of stored ids so neither re-parks an id
+    already on disk. best-effort -> returns whatever parsed; a read blip yields an empty set
+    (callers then append, matching the long-standing never-raise contract).
+    """
+    have = set()
+    _bad = 0
+    try:
+        if os.path.exists(path):
+            for _ln in open(path, "r", encoding="utf-8", errors="replace"):
+                try:
+                    _i = str(json.loads(_ln).get("id", ""))
+                except ValueError:
+                    _bad += 1
+                    continue
+                if _i:
+                    have.add(_i)
+        if _bad:
+            print("  [park-folds-warn] skipped %d unparsable ledger line(s) during id de-dup" % _bad, file=sys.stderr)
+    except OSError as _de:
+        print("  [park-folds-warn] cannot read ledger history for id de-dup (fall back to append): %r" % _de, file=sys.stderr)
+    return have
+
+
 def park_folds(path: str, folds, cap_bytes: int = None) -> None:  # [snapshot-driven 2026-12-17: None -> live cap from the sampling snapshot (single source: ledger_cap)]
     """Best-effort append of folds to the layer-3 ledger jsonl (creates the dir, rotates past
     the byte cap). The fold already happened on the wire copy, so a ledger blip only lags the
@@ -286,46 +364,35 @@ def park_folds(path: str, folds, cap_bytes: int = None) -> None:  # [snapshot-dr
         # (observed: id=7796b5f1 x29; these sid-less records all then land in the "" acc bucket).
         # Load the ledger's existing ids once and skip any id already stored (and dedup within this
         # fold list), so re-parking the same body is a no-op. best-effort: a read blip -> append.
-        have = set()
-        _bad = 0
-        try:
-            if os.path.exists(path):
-                for _ln in open(path, "r", encoding="utf-8", errors="replace"):
-                    try:
-                        _i = str(json.loads(_ln).get("id", ""))
-                    except ValueError:
-                        _bad += 1
+        # [chain-A lock 2026-12-18] hold the advisory lock across the WHOLE read->dedup->append
+        # ->rotate sequence so two concurrent writers cannot both read a stale `have` set and
+        # re-append the same id (the exact lost-update/dup window the lock closes).
+        with _lock_file(path):
+            have = _ledger_existing_ids(path)
+            wrote = set()
+            with open(path, "a", encoding="utf-8") as fh:
+                for f in folds:
+                    if not isinstance(f, dict) or not f.get("id"):
                         continue
-                    if _i:
-                        have.add(_i)
-            if _bad:
-                print("  [park-folds-warn] skipped %d unparsable ledger line(s) during id de-dup" % _bad, file=sys.stderr)
-        except OSError as _de:
-            print("  [park-folds-warn] cannot read ledger history for id de-dup (fall back to append): %r" % _de, file=sys.stderr)
-        wrote = set()
-        with open(path, "a", encoding="utf-8") as fh:
-            for f in folds:
-                if not isinstance(f, dict) or not f.get("id"):
-                    continue
-                _id = str(f.get("id"))
-                if _id in have or _id in wrote:
-                    continue
-                wrote.add(_id)
-                fh.write(json.dumps({"id": str(f.get("id")), "kind": str(f.get("kind", "dedup")),
-                                     "tool": str(f.get("tool", "")),
-                                     "body": (f.get("body") if isinstance(f.get("body"), str)
-                                              else json.dumps(f.get("body", ""), ensure_ascii=False))},
-                                    ensure_ascii=False) + "\n")
-                # [per-session cumulative 2026-12-18] monotonic bucket keyed by conversation sid
-                # (this loop-chain has no sid -> falls into the "" bucket). Best-effort; add() never raises.
-                if _ledger_acc is not None:
-                    _ledger_acc.add(str(f.get("sid", "") or ""), fold_saved(f), 1)
-        try:
-            if os.path.getsize(path) > cap_bytes:
-                lines = open(path, "r", encoding="utf-8", errors="replace").readlines()
-                open(path + ".1", "w", encoding="utf-8").writelines(lines)
-                open(path, "w", encoding="utf-8").writelines(lines[-max(1, len(lines) // 2):])
-        except OSError:
-            pass   # a failed rotation must not fail the fold (already applied on the wire)
+                    _id = str(f.get("id"))
+                    if _id in have or _id in wrote:
+                        continue
+                    wrote.add(_id)
+                    fh.write(json.dumps({"id": str(f.get("id")), "kind": str(f.get("kind", "dedup")),
+                                         "tool": str(f.get("tool", "")),
+                                         "body": (f.get("body") if isinstance(f.get("body"), str)
+                                                  else json.dumps(f.get("body", ""), ensure_ascii=False))},
+                                        ensure_ascii=False) + "\n")
+                    # [per-session cumulative 2026-12-18] monotonic bucket keyed by conversation sid
+                    # (this loop-chain has no sid -> falls into the "" bucket). Best-effort; add() never raises.
+                    if _ledger_acc is not None:
+                        _ledger_acc.add(str(f.get("sid", "") or ""), fold_saved(f), 1)
+            try:
+                if os.path.getsize(path) > cap_bytes:
+                    lines = open(path, "r", encoding="utf-8", errors="replace").readlines()
+                    open(path + ".1", "w", encoding="utf-8").writelines(lines)
+                    open(path, "w", encoding="utf-8").writelines(lines[-max(1, len(lines) // 2):])
+            except OSError:
+                pass   # a failed rotation must not fail the fold (already applied on the wire)
     except OSError:
         pass   # best-effort by contract: a ledger blip never blocks the chat turn

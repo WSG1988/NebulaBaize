@@ -95,6 +95,42 @@ def main():
     check("DECOY T4 old blind-append replica parks same id twice -> 2 lines (bug reproduced)",
           n_lines(bug) == 2, "n=%d (without dedup, duplicates appear)" % n_lines(bug))
 
+    # ---- T5-T8: chain-B (_ledger_append = the LIVE web-gateway fold writer) hardening ----
+    # The fix routes chain B through the SAME shared primitives chain A uses (cremator._lock_file +
+    # cremator._ledger_existing_ids). http_server isn't booted here, so we drive those primitives with
+    # a faithful replica of the FIXED _ledger_append body, plus a DECOY of the OLD blind append.
+    def _chainB_fixed(path, entry):
+        with cremator._lock_file(path):
+            _id = str((entry or {}).get("id", ""))
+            if _id and _id in cremator._ledger_existing_ids(path):
+                return
+            with open(path, "a", encoding="utf-8") as fh:
+                fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+    def _chainB_old(path, entry):
+        # DECOY: the pre-fix blind _ledger_append (no lock, no id check) -> re-parks same id every turn.
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+    e = {"id": "bf123456", "kind": "dedup", "tool": "shell__exec", "body": "B" * 400}
+    bfix = os.path.join(tmp, "chainB_fixed.jsonl")
+    _chainB_fixed(bfix, dict(e))
+    for _ in range(4):
+        _chainB_fixed(bfix, dict(e))   # re-fold the same body across the next turns
+    check("T5 chain-B fixed: same id re-appended 5x stays 1 line (shared lock+dedup idempotent)",
+          n_lines(bfix) == 1, "n=%d" % n_lines(bfix))
+    _chainB_fixed(bfix, {"id": "new9999", "kind": "dedup", "tool": "x", "body": "C" * 400})
+    check("T6 chain-B fixed: a NEW id still appends (per-id skip, not global suppress)",
+          n_lines(bfix) == 2, "n=%d" % n_lines(bfix))
+    bold = os.path.join(tmp, "chainB_old.jsonl")
+    for _ in range(5):
+        _chainB_old(bold, dict(e))
+    check("DECOY T7 old chain-B blind _ledger_append re-parks same id 5x -> 5 lines (web bug reproduced)",
+          n_lines(bold) == 5, "n=%d (must be 5; without lock+dedup duplicates accumulate)" % n_lines(bold))
+    stored = cremator._ledger_existing_ids(bfix)
+    check("T8 shared predicate cremator._ledger_existing_ids reflects stored ids",
+          ("bf123456" in stored and "new9999" in stored and len(stored) == 2), "stored=%r" % sorted(stored))
+
     print("\nPARK-IDEMPOTENCY: %s (%d fails)" % ("ALL PASS" if not FAILS else "FAILURES", len(FAILS)))
     if FAILS:
         print("  failed: " + ", ".join(FAILS))
