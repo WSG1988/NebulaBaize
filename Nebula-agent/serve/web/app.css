@@ -1462,8 +1462,8 @@ body.side-collapsed .st-ctx-menu { display: none; }
    warm token. 2026-12-18: the fav label carries a top divider so the quick-note box and
    the common-notes list read as two distinct zones; the strip is shorter (22vh not 38vh)
    and each row has a drag grip for custom ordering. */
-.spark-fav__label{margin:8px 0 0;padding:8px 2px 0;border-top:1px solid var(--st-line)}
-.spark-fav__list{display:flex;flex-direction:column;gap:6px;max-height:22vh;overflow-y:auto;overflow-x:hidden;margin-top:6px}
+.spark-fav__label{margin:8px auto 0;padding:8px 2px 0;border-top:1px solid var(--st-line);max-width:560px}
+.spark-fav__list{display:flex;flex-direction:column;gap:6px;max-height:22vh;overflow-y:auto;overflow-x:hidden;margin:6px auto 0;max-width:560px}
 .spark-fav__item{display:flex;align-items:center;gap:8px;padding:6px 8px;background:var(--st-surface-2);border:1px solid var(--st-line);border-radius:var(--st-r-md);cursor:pointer}
 .spark-fav__grip{flex:none;width:12px;height:14px;color:var(--st-ink-soft);cursor:grab;background-repeat:no-repeat;background-position:center;background-size:contain;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 18' fill='currentColor'><circle cx='3' cy='4' r='1.3'/><circle cx='9' cy='4' r='1.3'/><circle cx='3' cy='9' r='1.3'/><circle cx='9' cy='9' r='1.3'/><circle cx='3' cy='14' r='1.3'/><circle cx='9' cy='14' r='1.3'/></svg>")}
 .spark-fav__item.dragging{opacity:.5}
