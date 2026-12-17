@@ -410,6 +410,6 @@ baseline 账本「速览最新回滚点」指针行正文绝不能含「上一�
 B 方案「送回收站」按钮门禁落点：复用 test_mem_cold_frontend.mjs（已 grab renderColdCard 喂 listing）补 [data-cold-trash] 计数+store key+DECOY，勿另造 boot；该 .mjs 是纯 CRLF（i/lf w/crlf），编辑用 normalize-to-LF 再写回转 CRLF，多行锚点三引号里须用 \n（文件纯 CRLF 故无损）
 前端「整组送回收站」类删除：复用现成 /api/recycle action:"trash"（notes 卡删
 …[truncated to 60000 chars]
-改 baseline 账本速览「当前最新回滚点」行正文时，禁字「上一」/「(previous)」是 ledger_speedview_pointer.py L40 的整行子串匹配——连描述历史 checkout 写成「checkout 上一回退点」都会让最新行被当降级行跳过致 S5 RED；历史 checkout 一律写「前一回滚点/the prior rollback point」。
-账本补登的断言用「局部精准计数」非「全文计数」：断 old marker(`> 当前最新回滚点 = \`<旧tag>（`) count 从1→0 + demote marker count==1 + new latest marker count==1，绝不断言全文「当前最新回滚点 =」出现次数（历史独立节有 26+ 处会误判）。
-决策卡与建议条双轨制（2026-12-17 主人拍板保留）：简单"我打算这么做、点了就跑"的选择用建议条(next-steps)；需多方案带实测优劣(pros/cons)对比的才上决策卡(proposal)。二者分工：建议条逐条可勾选组合发出、每条一句话；决策卡承载每条 option 的优劣对比+verified 徽章。三处"未关决策卡→停等"闸(app.js maybeAutoDrive L3351/3392、maybeAutoResume awaitingReply L3809、holdReply L4869)是双轨"卡=等人工拍板"的硬编码语义，不得删。
+续做被打断任务时必跑 git diff/numstat 核实"上一轮声称的门禁扩展是否真落盘"——本轮坐实上轮 P2b/P3b 其实从未 commit(测试不在numstat里)，靠 readback+全套重跑坐实才补上
+COM Shell.Application 批量 MoveHere 多个 gitignored 脚手架会弹框卡死(连续240s超时)；清理一批 _q_* 须用 ParseName+InvokeVerb('delete') 逐个+轮询，或干脆留盘交给 tools/ 积压清理机制(都是gitignored运行态、无害)
+把 app_utils 顶格常量(MEM_FB_SELF_UP_MAX)做成 owner 可调: app_utils 内加模块级 var _selfUpMaxOverride=null + _memFbFactor 末参upMax优先读它; app.js 经典脚本同全局作用域写 _selfUpMaxOverride=settings值/10; 测试用 new Function box 暴露 setOverride 闭包改它测桥接 load-bearing
