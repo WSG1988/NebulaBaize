@@ -544,6 +544,8 @@ function _memLineHash(lineText) {
 // can never out-rank a human or even a clean-turn auto nudge on its own -- defense D5.
 var MEM_FB_SELF_UP_W = 0.04;     // conf-weighted self credit, 2.5x weaker than an auto nudge
 var MEM_FB_SELF_CITE_CONF = 0.6; // a self-up only counts if conf >= this AND evidence is cited/copied
+var MEM_FB_SELF_UP_MAX = 1.3; // HARD CAP on selfUpF (2026-12-17): even a repeatedly self-cited line
+                              // gets at most +30% injection score -> no domination / no over-fitting
 function selfEvidenceVerdict(lineText, turnText) {
   // P2 evidence extraction (design D2: ban "I feel"). CONSERVATIVE by default (design Q2): only a
   // sufficiently long CONTIGUOUS fragment of the line's body appearing verbatim in the turn text
@@ -554,7 +556,7 @@ function selfEvidenceVerdict(lineText, turnText) {
   var needle = body.toLowerCase();
   if (hay.indexOf(needle) >= 0) return "copied";          // whole line body quoted verbatim
   // a distinctive contiguous chunk: >= SELF_CITE_MINLEN chars, must be a real substring
-  var SELF_CITE_MINLEN = 24;
+  var SELF_CITE_MINLEN = 12;   // RL Gap B run-hot (2026-12-17): 24->12 so self-citation actually fires; verbatim-contiguous semantics unchanged
   if (needle.length >= SELF_CITE_MINLEN) {
     // take the longest run that survives as a substring: try the head, then tail windows
     for (var w = needle.length; w >= SELF_CITE_MINLEN; w -= 4) {
@@ -600,7 +602,12 @@ function _memFbFactor(fbMap, lineHash, selfMap) {
         && (sr.evidence === "cited" || sr.evidence === "copied")
         && (Number(sr.conf) || 0) >= MEM_FB_SELF_CITE_CONF
         && down === 0) {  // human-down (down>0) zeroes self credit (D4)
-      selfUpF = 1 + MEM_FB_SELF_UP_W * (Number(sr.conf) || 0);
+      // 2026-12-17: amplify self credit by how OFTEN the line has been self-cited across turns
+      // (backend accumulates sr.hits). log-damped + HARD-CAPPED by MEM_FB_SELF_UP_MAX so a heavily-
+      // cited memory never dominates injection nor over-fits to recent preference. D4 (down==0) still gates.
+      var _sh = Number(sr.hits) || 0;
+      var _amp = 1 + Math.log(1 + _sh);   // hits=0 ->1.0 (byte-identical to today), grows sub-linearly
+      selfUpF = Math.min(1 + MEM_FB_SELF_UP_W * (Number(sr.conf) || 0) * _amp, MEM_FB_SELF_UP_MAX);
     }
   }
   if (!hasFb) return selfUpF;   // no human/auto votes -> only the (possibly-1) self factor applies

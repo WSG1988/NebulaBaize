@@ -3605,7 +3605,13 @@ class GatewayHandler(BaseHTTPRequestHandler):
                     se = {}
             except (OSError, ValueError):
                 se = {}
-            se[key] = {"aid": aid, "conf": conf, "evidence": evidence, "turn": turn, "at": int(time.time())}
+            # 2026-12-17 (RL run-hot): accumulate how many turns this line was self-cited. cited/copied
+            # -> hits+1; an "absent" verdict PRESERVES the prior hits (evidence strength may rise but is
+            # never silently reset to 0). Frontend _memFbFactor folds sr.hits into selfUpF (log-damped, capped).
+            _prev = se.get(key)
+            _prev_hits = int(_prev.get("hits", 0) or 0) if isinstance(_prev, dict) else 0
+            _hits = _prev_hits + 1 if evidence in ("cited", "copied") else _prev_hits
+            se[key] = {"aid": aid, "conf": conf, "evidence": evidence, "turn": turn, "hits": _hits, "at": int(time.time())}
             try:
                 tmp = MEM_SELFEVAL + ".tmp"
                 d = os.path.dirname(MEM_SELFEVAL)
