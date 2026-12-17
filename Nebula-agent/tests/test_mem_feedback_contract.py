@@ -129,6 +129,45 @@ def run():
     f = Fake(); fn(f, "DELETE")
     ok(f.last[0] == 405, "A9 DELETE -> 405")
 
+    # A13 reset drops the WHOLE vote record for a key (both human + auto counters),
+    #     NOT a toggle. This is the only path to a zeroed state.
+    fresh(MEMF)
+    f = Fake({"key": "fb:rs", "vote": "up"}); fn(f, "POST")            # up=1
+    f = Fake({"key": "fb:rs", "vote": "up", "src": "auto"}); fn(f, "POST")  # aup=1
+    with io.open(MEMF, encoding="utf-8") as fh: disk = json.load(fh)
+    ok("fb:rs" in disk and disk["fb:rs"]["up"] == 1 and disk["fb:rs"]["aup"] == 1,
+       "A13 pre-reset record has human up + auto up")
+    f = Fake({"key": "fb:rs", "reset": True}); fn(f, "POST")
+    ok(f.last[0] == 200 and f.last[1] == {"ok": True, "key": "fb:rs", "reset": True},
+       "A13 reset -> 200 {ok, key, reset:true}")
+    with io.open(MEMF, encoding="utf-8") as fh: disk = json.load(fh)
+    ok("fb:rs" not in disk, "A13 reset popped the whole record from the on-disk ledger")
+
+    # A14 GET after reset must NOT contain the key (frontend then drops its optimistic copy).
+    f = Fake(); fn(f, "GET")
+    ok("fb:rs" not in f.last[1]["feedback"], "A14 GET after reset omits the key")
+
+    # A15 reset with blank key -> 400 (same key validation as votes).
+    f = Fake({"key": "   ", "reset": True}); fn(f, "POST")
+    ok(f.last[0] == 400, "A15 reset blank key -> 400")
+
+    # A16 DECOY / load-bearing: a normal VOTE toggle can NEVER zero an auto-up record
+    #     (bumping the opposite auto stance re-triggers the cap / flips, record survives),
+    #     so the ONLY way to clear it is reset. Without reset the key stays -> proves reset is
+    #     not decorative.
+    fresh(MEMF)
+    f = Fake({"key": "fb:dec", "vote": "up", "src": "auto"}); fn(f, "POST")   # aup=1
+    still = True
+    for v in ["down", "up", "down", "up", "down", "up"]:                    # try to zero by toggling
+        f = Fake({"key": "fb:dec", "vote": v, "src": "auto"}); fn(f, "POST")
+    with io.open(MEMF, encoding="utf-8") as fh: disk = json.load(fh)
+    still = "fb:dec" in disk                                                # never vanishes via toggle
+    ok(still, "A16 control: pure toggle never clears the auto-up record (key survives)")
+    f = Fake({"key": "fb:dec", "reset": True}); fn(f, "POST")
+    with io.open(MEMF, encoding="utf-8") as fh: disk2 = json.load(fh)
+    ok(("fb:dec" not in disk2) and still,
+       "A16 FIX: reset clears what toggle cannot (single-variable flip => reset load-bearing)")
+
 run()
 print("\nMEM-FEEDBACK CONTRACT:", "ALL GREEN" if not FAIL else "FAIL " + json.dumps(FAIL))
 sys.exit(1 if FAIL else 0)

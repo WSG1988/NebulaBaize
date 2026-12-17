@@ -3751,6 +3751,37 @@ class GatewayHandler(BaseHTTPRequestHandler):
             src = body.get("src") if isinstance(body, dict) else "human"
             if src not in ("human", "auto"):
                 src = "human"
+
+            # Explicit reset (memory tuning "clear this sub-section votes"): drop the whole
+            # vote record for `key` (both human + auto counters), NOT a toggle. This is the
+            # only way to reach a zeroed state -- pure toggling mathematically cannot (bumping
+            # one stance flips the other). It deletes ONLY the vote ledger entry, never the
+            # memory line itself, and re-clicking 👍/👎 restores a record (fully replayable),
+            # so it is NOT a destructive/irreversible removal.
+            if isinstance(body, dict) and body.get("reset"):
+                if not isinstance(key, str) or not key.strip():
+                    self._json(400, {"error": {"type": "invalid_request",
+                                           "message": "key (non-empty str) required for reset"}})
+                    return
+                key = key.strip()
+                try:
+                    with io.open(MEM_FEEDBACK, encoding="utf-8") as fh:
+                        fb = json.load(fh)
+                    if not isinstance(fb, dict):
+                        fb = {}
+                except (OSError, ValueError):
+                    fb = {}
+                fb.pop(key, None)
+                try:
+                    tmp = MEM_FEEDBACK + ".tmp"
+                    with io.open(tmp, "w", encoding="utf-8") as fh:
+                        json.dump(fb, fh, ensure_ascii=False)
+                    os.replace(tmp, MEM_FEEDBACK)
+                except OSError as e:
+                    self._json(500, {"error": {"type": "internal", "message": "cannot write feedback: %s" % e}})
+                    return
+                self._json(200, {"ok": True, "key": key, "reset": True})
+                return
             if not isinstance(key, str) or not key.strip() or vote not in ("up", "down"):
                 self._json(400, {"error": {"type": "invalid_request",
                                        "message": "key (non-empty str) and vote in {up,down} required"}})

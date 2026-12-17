@@ -6633,6 +6633,41 @@ if (!window.__memFbWired) {
   });
 }
 
+// 清除本子节 👍/👎 投票: 对子节内每个去重 fbKey POST reset (后端 fb.pop 整条 vote 记录)。
+// 纯 toggle 数学上无法归零(顶一个 stance 会翻另一个), 故走 reset; 只删 vote 记录、绝不删记忆本体,
+// 重新 👍/👎 即恢复(可重放), 非破坏性删除。
+async function memFeedbackClearSection(subsec) {
+  if (!subsec) return 0;
+  var seen = {}, keys = [];
+  subsec.querySelectorAll("[data-fb-key]").forEach(function (b) {
+    var k = b.getAttribute("data-fb-key");
+    if (k && !seen[k]) { seen[k] = 1; keys.push(k); }
+  });
+  if (!keys.length) return 0;
+  var n = 0;
+  for (var i = 0; i < keys.length; i++) {
+    try {
+      var r = await fetch("/api/mem-feedback", { method: "POST", headers: headers(true),
+        body: JSON.stringify({ key: keys[i], reset: true }) });
+      var j = await r.json();
+      if (j && j.ok) { delete memFeedback[keys[i]]; n++; }
+    } catch (e) { /* best-effort: one line's reset failing shouldn't abort the rest */ }
+  }
+  return n;
+}
+if (!window.__memFbClearWired) {
+  window.__memFbClearWired = 1;
+  document.addEventListener("click", async (e) => {
+    const btn = e.target.closest && e.target.closest("[data-fb-clear-sub]");
+    if (!btn) return;
+    const sec = btn.closest(".mem-subsec"); if (!sec) return;
+    const ok = await askConfirm(t("mem.fb.clear.confirm"));
+    if (!ok) return;
+    await memFeedbackClearSection(sec);
+    renderMemory();
+  });
+}
+
 // Human approved (some or all of) the draft -> merge into RULES.md (append, dedupe).
 // Any line NOT in `items` stays in the draft file for a later decision — approving one
 // rule must never silently drop the others.
