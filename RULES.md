@@ -410,7 +410,5 @@ baseline 账本「速览最新回滚点」指针行正文绝不能含「上一�
 B 方案「送回收站」按钮门禁落点：复用 test_mem_cold_frontend.mjs（已 grab renderColdCard 喂 listing）补 [data-cold-trash] 计数+store key+DECOY，勿另造 boot；该 .mjs 是纯 CRLF（i/lf w/crlf），编辑用 normalize-to-LF 再写回转 CRLF，多行锚点三引号里须用 \n（文件纯 CRLF 故无损）
 前端「整组送回收站」类删除：复用现成 /api/recycle action:"trash"（notes 卡删
 …[truncated to 60000 chars]
-(FULL output saved as tool-log id=tl_94250ac6772c; call recall_tool_log("tl_94250ac6772c") to read all 60460 chars)
-用 Python 往含 JS regex 的测试文件做精确 replace 时，文件里 regex 存的是【字面单反斜杠】（/\s/ /\b/ /\r\n/），patch 脚本须用 raw-string（r'''...'''）写单反斜杠；普通非 raw 字符串会把 \b→退格符、\r\n→真换行，致锚点失配/写坏。readback 断言也需用 raw-string 比对（如 r"!isFullWidth(listRule(cssDecoy))"）。
-门禁源码里要 indexOf 含双引号的 HTML 属性锚点（如 id="x"）时，用 String.fromCharCode(34) 拼引号，避免在 Python 多行字符串里反复转义 \" 出错（本轮 C4 锁即此法）。
-前端布局从「居中封顶」改「全宽」这类正当推翻既有 CSS 契约锁时，C1/C2 反向（hasCap→isFullWidth=无 max-width 且无 margin:auto），且 DECOY 必须随之【反向翻转语义】（从"去掉 cap 即翻红"改成"加回居中 cap 即翻红"），否则 DECOY 与主锁同向导致锁失去 load-bearing 证明。
+(FULL output saved as tool-log id=tl_937cbae438aa; call recall_tool_log("tl_937cbae438aa") to read all 60771 chars)
+按会话累计类特性用「独立单调账文件+按 sid 分桶」而非从可变主账本实时求和：主账本会轮转/清空致历史丢，单调账只 add+显式 reset，回归锁必含「主账本 clear 不回退累计」差分证其独立 load-bearing
