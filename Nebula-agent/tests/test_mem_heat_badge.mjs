@@ -49,7 +49,7 @@ ok(decoy.matched === false && decoy.hot === false, "DECOY: empty usage -> untrac
 // ---- static locks on app.js wiring ----
 const app = fs.readFileSync(APPJS, "utf8");
 ok(/function renderStoreLines\(/.test(app), "renderStoreLines defined");
-ok(/renderStoreLines[\s\S]{0,1500}?memLineHeat\(rowText/.test(app), "renderStoreLines calls memLineHeat(rowText,...)");
+ok(/renderStoreLines[\s\S]{0,2400}?memLineHeat\(rowText/.test(app), "renderStoreLines calls memLineHeat(rowText,...)");
 const rowTpl = app.match(/return '<div class="mem-heat-item">'[\s\S]*?\.join\(""\)/);
 ok(!!rowTpl, "row template uses the .mem-heat-item sibling wrapper");
 if (rowTpl) {

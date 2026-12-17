@@ -46,6 +46,7 @@ const deps = {
   memTierWin: () => 12,
   memUsage: { "sem:1": { hits: 12, first_ts: nowS - 1, last_ts: nowS, t: HOTLINE } },
   memFeedback: {},   // B-lite: explicit vote ledger (empty for R1-R3; R4 mutates it)
+  summaryEl: null,   // plan-C: renderStoreLines now takes an optional 4th summary arg; null = rules/no-summary path stays safe
 
   esc, t,
   activeSession: () => ({ workspace: "E:/ws" }),

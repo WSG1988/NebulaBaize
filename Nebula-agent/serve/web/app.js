@@ -6553,7 +6553,7 @@ async function demoteEntry(store, fromScope, text, base, group) {
 // Renders one store file line-by-line so hand-typed entries get the same move affordance
 // the autonomous panel gives auto-applied ones. scope = the card current scope; the button
 // targets the opposite scope (workspace<->global) via the proven moveMemoryEntry engine.
-async function renderStoreLines(store, scope, container) {
+async function renderStoreLines(store, scope, container, summaryEl) {
   if (!container) return;
   const s = activeSession();
   const base = s && s.workspace ? s.workspace.replace(/\/$/, "") : "";
@@ -6561,6 +6561,13 @@ async function renderStoreLines(store, scope, container) {
   const path = storePath(store, scope, base, group);
   const txt = (await fsRead(path)) || "";
   const rows = txt.split("\n").map((l) => l.trim()).filter(Boolean);
+  // Tuning-card summary line: a count + first-line preview so the host can scan the
+  // injected set without expanding it. Optional -- callers that pass no summaryEl
+  // (rules/global cards) keep the original behaviour untouched.
+  if (summaryEl) {
+    const _pv = rows.length ? (rows[0].length > 48 ? rows[0].slice(0, 48) + "\u2026" : rows[0]) : "";
+    summaryEl.textContent = rows.length ? t("mem.tune.summary", { n: rows.length, preview: _pv }) : t("mem.a1.empty");
+  }
   // destination scope: workspace card -> global, global card -> workspace (only if a real ws).
   let destScope = null;
   if (scope === "workspace" && base) destScope = "global";
@@ -7253,7 +7260,7 @@ async function renderKbCard() {
   restoreMemExpand("mem-kb-list", memExpanded.kb);
   // D-lite: also render knowledge.md line-by-line so each injected line shows a heat badge
   // and a 👍/👎 affordance that feeds _memTier (these ARE the lines the injector tiers).
-  if (typeof renderStoreLines === "function") { try { await renderStoreLines("knowledge", "workspace", $("mem-kb-lines")); } catch (e) { /* container absent -- non-critical */ } }
+  if (typeof renderStoreLines === "function") { try { await renderStoreLines("knowledge", "workspace", $("mem-kb-lines"), $("mem-tune-kb-sum")); } catch (e) { /* container absent -- non-critical */ } }
   if (rows.length > showRows.length) {
     const more = document.createElement("button");
     more.type = "button";
@@ -7673,7 +7680,7 @@ async function renderNotesCard() {
   }).join("");
   restoreMemExpand("mem-notes-list", memExpanded.notes);
   // D-lite: experience.md line-by-line with heat badge + 👍/👎 feeding _memTier injection order.
-  if (typeof renderStoreLines === "function") { try { await renderStoreLines("experience", "workspace", $("mem-exp-lines")); } catch (e) { /* container absent -- non-critical */ } }
+  if (typeof renderStoreLines === "function") { try { await renderStoreLines("experience", "workspace", $("mem-exp-lines"), $("mem-tune-exp-sum")); } catch (e) { /* container absent -- non-critical */ } }
 }
 $("mem-notes-list").addEventListener("click", async (e) => {
   const view = e.target.closest("[data-note-view]"); const del = e.target.closest("[data-note-del]");
