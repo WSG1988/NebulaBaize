@@ -8405,6 +8405,9 @@ function fmtSparkTime(ts) {
 
 function sparkVisible(s) {
   if (s.archived) return false;
+  if (sparkFilter === "__fav__") return !!s.fav;
+  if (sparkFilter === "__pending__") return !sparkIsExecuted(s);
+  if (sparkFilter === "__executed__") return sparkIsExecuted(s);
   if (sparkFilter === "all") return true;
   return (s.tags || []).includes(sparkFilter);
 }
@@ -8451,7 +8454,7 @@ function sparkGroupHeaderHtml(gid, labelKey, count, collapsed) {
     </button>`;
 }
 function sparkListViewHtml(view) {
-  if (sparkSortMode !== "time") return view.map(sparkCardHtml).join("");   // custom: flat list, manual drag order
+  if (sparkSortMode !== "time" || sparkFilter === "__pending__" || sparkFilter === "__executed__") return view.map(sparkCardHtml).join("");   // custom, or a single-state category: flat list, no group headers
   const group = (gid, labelKey, items, collapsed) => items.length
     ? `<div class="spark-group">` + sparkGroupHeaderHtml(gid, labelKey, items.length, collapsed)
       + `<div class="spark-group__body" id="spark-group-${gid}"${collapsed ? " hidden" : ""}>` + items.map(sparkCardHtml).join("") + `</div></div>`
@@ -8514,8 +8517,16 @@ function renderSparkFilters() {
   const box = $("spark-filters");
   if (!box) return;
   const tags = [...new Set(getSparks().filter((s) => !s.archived && s.tags).flatMap((s) => s.tags))].sort();
-  const chips = ["all", ...tags];
-  box.innerHTML = chips.map((tg) => `<button type="button" class="spark-filter ${sparkFilter === tg ? "is-active" : ""}" data-filter="${esc(tg)}">${tg === "all" ? esc(t("spark.filter.all")) : esc(tg)}</button>`).join("");
+  const favCount = getSparks().filter((s) => !s.archived && s.fav).length;
+  const pendCount = getSparks().filter((s) => !s.archived && !sparkIsExecuted(s)).length;
+  const execCount = getSparks().filter((s) => !s.archived && sparkIsExecuted(s)).length;
+  const chips = ["__fav__", "__pending__", "__executed__", "all", ...tags];
+  const cnt = (n) => n ? " <span class=\"spark-filter__count\">" + n + "</span>" : "";
+  const label = (tg) => tg === "__fav__" ? esc(t("spark.filter.fav")) + cnt(favCount)
+    : tg === "__pending__" ? esc(t("spark.filter.pending")) + cnt(pendCount)
+    : tg === "__executed__" ? esc(t("spark.filter.executed")) + cnt(execCount)
+    : tg === "all" ? esc(t("spark.filter.all")) : esc(tg);
+  box.innerHTML = chips.map((tg) => `<button type="button" class="spark-filter ${sparkFilter === tg ? "is-active" : ""}" data-filter="${esc(tg)}">${label(tg)}</button>`).join("");
 }
 
 function renderSparkMemory() {

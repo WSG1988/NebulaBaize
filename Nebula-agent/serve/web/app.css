@@ -1863,3 +1863,5 @@ a.st-url[contenteditable="false"] { display: inline; padding: 0 1px; border-radi
 .propose-card__li { margin: 0 0 var(--st-s-2); overflow-wrap: anywhere; }
 .propose-card__li:last-child { margin-bottom: 0; }
 .propose-card .propose-card__raw { display: none; }
+.spark-filter__count{display:inline-block;min-width:1.1em;padding:0 4px;margin-left:2px;border-radius:99px;background:rgba(0,0,0,.18);font-size:.85em;line-height:1.5;text-align:center;vertical-align:baseline}
+.spark-filter.is-active .spark-filter__count{background:rgba(255,255,255,.28)}

@@ -179,7 +179,11 @@ const main = async () => {
   addSparkViaUI("Cache the OKX ticker for 5s", "perf");
   addSparkViaUI("Write a changelog entry", "");
   check("3 sparks added (incl. tags)", sparkCount() === 3, `count=${sparkCount()}`);
-  check("filter chips = All + 2 tags", doc.querySelectorAll("#spark-filters .spark-filter").length === 3,
+  // [四分类 2026-12-18] the filter bar now leads with fixed "★Frequent" (__fav__),
+  // "Not run" (__pending__), "Executed" (__executed__), then "All", then per-tag chips:
+  // so 3 fixed categories + 1 All + 2 tags = 6. (Was 4 before 未执行/已执行 were promoted to categories.)
+  check("filter chips = ★Frequent + Not run + Executed + All + 2 tags", doc.querySelectorAll("#spark-filters .spark-filter").length === 6
+        && !!doc.querySelector('#spark-filters .spark-filter[data-filter="__fav__"]'),
         `n=${doc.querySelectorAll("#spark-filters .spark-filter").length}`);
   doc.querySelector('#spark-filters .spark-filter[data-filter="ui"]').click();
   check("filter by 'ui' shows 1", sparkCount() === 1, `count=${sparkCount()}`);
