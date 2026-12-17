@@ -1,7 +1,9 @@
 /* [常用便签 2026-12-15] Regression for the "常用便签" (favourite notes) feature:
  * fav toggle on each note + a composer strip that pushes a note's content INTO #input
  * WITHOUT sending (empty -> fill, non-empty -> append), fav strip lists fav-only notes
- * sorted by favAt desc.
+ * sorted by favAt desc. Plus C-series CONTRACT locks for the strip's CSS
+ * centering (max-width:560px, centered) and its drag-order using an INDEPENDENT
+ * store key (spark.favOrder), kept fully separate from the note-list sort store.
  *
  * Reuses the real index.html + i18n.js + app_utils/app_calc/app_core/app.js boot from
  * test_spark.mjs. Asserts real handlers, plus DECOY differentials that must flip RED.
@@ -54,7 +56,7 @@ function boot() {
     + fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8") + "\n"
     + fs.readFileSync(path.join(WEB, "app_core.js"), "utf8") + "\n"
     + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
-  win.eval(i18nCode + "\n;\n" + appCode);
+  win.eval(i18nCode + "\n;\n" + appCode + "\n;window.__favStore = store;\n");
   return { win, doc: win.document, calls };
 }
 
@@ -155,6 +157,41 @@ const main = async () => {
   let order4 = [...doc.querySelectorAll("#spark-fav-list .spark-fav__item")].map((el) => el.dataset.id);
   check("T8-DECOY2 unfav removes B from list AND favOrder (A sole, no ghost)",
         order4.length === 1 && order4[0] === aId, `order=${order4}`);
+
+  // ---- C-series: contract locks (CSS centering + independent drag key) ----
+  // Read the REAL app.css, normalize CRLF->LF so a needle never false-reds on
+  // Windows line endings (app.css is CRLF).
+  const css = fs.readFileSync(path.join(WEB, "app.css"), "utf8").replace(/\r\n/g, "\n");
+  const listRule = (c) => (c.match(/\.spark-fav__list\s*\{([^}]*)\}/) || [])[1] || "";
+  const labelRule = (c) => (c.match(/\.spark-fav__label\s*\{([^}]*)\}/) || [])[1] || "";
+  const hasCap = (rule) => /max-width:\s*560px/.test(rule) && /margin:[^;]*\bauto\b/.test(rule);
+  check("C1 .spark-fav__list caps at max-width:560px + centered", hasCap(listRule(css)),
+        `rule=${listRule(css)}`);
+  check("C2 .spark-fav__label caps at max-width:560px + centered", hasCap(labelRule(css)),
+        `rule=${labelRule(css)}`);
+  const cssDecoy = css.replace(/max-width:560px/g, "max-width:999px");
+  check("C-DECOY removing the 560px cap flips the centering lock RED",
+        !(hasCap(listRule(cssDecoy)) || hasCap(labelRule(cssDecoy))));
+
+  // C3: fav-strip drag order persists to its OWN key, never the note-list sparkSortMode.
+  const beforeSortMode = win.localStorage.getItem("sparkSortMode");
+  let fi = [...doc.querySelectorAll("#spark-fav-list .spark-fav__item")];
+  if (fi.length < 2) {
+    addSpark("note C");
+    const cId = stored().find((s) => s.text === "note C").id;
+    doc.querySelector(`#spark-list .spark-item[data-id="${cId}"] .spark-fav`).click();
+    fi = [...doc.querySelectorAll("#spark-fav-list .spark-fav__item")];
+  }
+  fire(win, fi[0], "dragstart");
+  fire(win, fi[fi.length - 1], "dragover");
+  fire(win, fi[fi.length - 1], "drop");
+  const favOrderStored = win.__favStore.get("spark.favOrder", null);
+  check("C3 drag wrote the independent spark.favOrder key",
+        Array.isArray(favOrderStored) && favOrderStored.length >= 2,
+        `favOrder=${JSON.stringify(favOrderStored)}`);
+  check("C3 drag did NOT write the note-list sparkSortMode key (isolation)",
+        win.localStorage.getItem("sparkSortMode") === beforeSortMode,
+        `before=${beforeSortMode} after=${win.localStorage.getItem("sparkSortMode")}`);
 
   console.log();
   if (FAILURES.length) {
