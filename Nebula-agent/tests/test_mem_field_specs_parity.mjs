@@ -87,5 +87,18 @@ const tampered = IDX.replace(new RegExp('id="' + specGrace.inputId + '"[^>]*valu
 const tamAt = htmlAttrs(specGrace.inputId, tampered);
 ok(tamAt && tamAt.value !== String(specGrace.def), "DECOY: tampered html value 999 != SPECS def (parity guard is load-bearing)");
 
+// --- ledgerCapMb (2026-12-17 snapshot-driven rotation cap): single-source field pinned ---
+const specCap2 = parseSpec("ledgerCapMb");
+ok(!!specCap2, "ledgerCapMb spec parsed from app.js");
+if (!specCap2) process.exit(1);
+parity(specCap2, "ledgercapmb", IDX);
+ok(specCap2.def === 8, "ledgerCapMb factory default == 8 MB (matches backend ledger_cap.CAP_MB_DEF)");
+ok(specCap2.min === 1 && specCap2.max === 1024, "ledgerCapMb range == 1..1024 (matches backend CAP_MB_MIN/MAX)");
+// DECOY: tampering the html value must break parity -> load-bearing proof.
+const tCap = IDX.replace(new RegExp('id="' + specCap2.inputId + '"[^>]*value="' + specCap2.def + '"'),
+  (s) => s.replace('value="' + specCap2.def + '"', 'value="777"'));
+const tcAt2 = htmlAttrs(specCap2.inputId, tCap);
+ok(tcAt2 && tcAt2.value !== String(specCap2.def), "DECOY: tampered ledgercapmb html value 777 != SPECS def (parity guard load-bearing)");
+
 if (fails) { console.log("\n" + fails + " FAIL"); process.exit(1); }
 console.log("\nMEM FIELD PARITY OK");

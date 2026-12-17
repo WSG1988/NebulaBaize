@@ -31,6 +31,21 @@ from __future__ import annotations
 import json
 import os
 
+try:
+    from ledger_cap import ledger_cap_bytes as _ledger_cap_bytes
+except ImportError:
+    # cremator can be loaded by file path (tests / serve.* layouts) where runtime/ is not on
+    # sys.path; resolve the sibling ledger_cap.py next to this file, else a hard 8MB default.
+    try:
+        import importlib.util as _ilu
+        _lp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ledger_cap.py")
+        _spec = _ilu.spec_from_file_location("ledger_cap", _lp)
+        _m = _ilu.module_from_spec(_spec)
+        _spec.loader.exec_module(_m)
+        _ledger_cap_bytes = _m.ledger_cap_bytes
+    except Exception:
+        _ledger_cap_bytes = lambda path=None: 8 * 1024 * 1024
+
 # ---- layer-1 tunables (mirror app.js DEDUP_BAR_BYTES_* / dedupeBarBytes) ----
 BAR_BYTES_DEF = 384          # bodies at/over this many bytes are fold candidates
 BAR_BYTES_MIN = 64
@@ -240,13 +255,15 @@ def net_saved_bytes(folds):
     return total
 
 
-def park_folds(path: str, folds, cap_bytes: int = 8_000_000) -> None:  # [8MB 2026-12-17: keep in sync with http_server LEDGER_MAX_BYTES]
+def park_folds(path: str, folds, cap_bytes: int = None) -> None:  # [snapshot-driven 2026-12-17: None -> live cap from the sampling snapshot (single source: ledger_cap)]
     """Best-effort append of folds to the layer-3 ledger jsonl (creates the dir, rotates past
     the byte cap). The fold already happened on the wire copy, so a ledger blip only lags the
     ledger -- this NEVER raises. Mirrors http_server._ledger_append so both chains agree on
     the record shape."""
     if not folds:
         return
+    if cap_bytes is None:
+        cap_bytes = _ledger_cap_bytes()   # owner-tunable rotation cap from the sampling snapshot
     try:
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
         with open(path, "a", encoding="utf-8") as fh:

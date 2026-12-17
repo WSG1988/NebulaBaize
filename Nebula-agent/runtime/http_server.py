@@ -80,6 +80,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 # turn; the stored history entry is head/tail truncated with the full text saved for recall.
 from memory.session import cap_tool_result
 from cremator import fold_view as _cremator_fold_view, net_saved_bytes as _cremator_saved
+from ledger_cap import ledger_cap_bytes as _ledger_cap_bytes, CAP_BYTES_DEF as _LEDGER_CAP_BYTES_DEF
 
 from registry import RegistryError
 
@@ -299,7 +300,9 @@ INTERRUPT_LOG = os.environ.get("STRATA_INTERRUPT_LOG",
 # drop an earlier record. Lives under data/ (runtime state, gitignored); override with STRATA_LEDGER.
 LEDGER = os.environ.get("STRATA_LEDGER", os.path.join(ROOT, "data", "recall-ledger.jsonl"))
 LEDGER_TAIL_MAX = 500               # hard cap for GET ?n=
-LEDGER_MAX_BYTES = 8_000_000        # rotate the fold ledger past this size (kept .1 once) [raised 4MB->8MB 2026-12-17: halve rotation frequency; cumulative-stats aggregate fix makes the old rotation-driven drop moot regardless]
+LEDGER_MAX_BYTES = _LEDGER_CAP_BYTES_DEF   # 8MB factory default, single source = ledger_cap.CAP_BYTES_DEF.
+# [snapshot-driven cap 2026-12-17] the LIVE rotation cap is read from the sampling snapshot
+# (ledgerCapMb, owner-tunable in 采样设置) via _ledger_cap_bytes(); this constant is only the fallback default.
 ILOG_MAX_BYTES = 2_000_000        # rotate past this size
 ILOG_KEEP_ON_ROTATE = 500         # newest lines carried into the fresh file
 ILOG_TAIL_MAX = 500               # hard cap for GET ?n=
@@ -538,7 +541,7 @@ def _ledger_append(path: str, entry: dict) -> None:
     with open(path, "a", encoding="utf-8") as fh:
         fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
     try:
-        if os.path.getsize(path) > LEDGER_MAX_BYTES:
+        if os.path.getsize(path) > _ledger_cap_bytes():   # live owner-tunable cap from the sampling snapshot
             _ledger_rotate(path)
     except OSError:
         pass                                  # a failed rotation must not fail the fold write

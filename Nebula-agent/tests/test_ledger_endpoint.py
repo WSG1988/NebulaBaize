@@ -150,4 +150,45 @@ os.remove(_bak)
 _ovl_after = call("GET", path="/api/ledger?n=1")[1]["stats"]["saved_bytes"]
 ok(_ovl_before == _ovl_after,
    "overlap: same id present in both .1 and active is counted ONCE (tail-wins, no double-count)")
+# L11 [snapshot-driven 2026-12-17] the backend rotation cap is read LIVE from the sampling
+#   snapshot (ledgerCapMb), NOT a hardcoded constant. Isolate the snapshot via
+#   STRATA_SAMPLING_SNAPSHOT (same override the reader honours), point the reader at it, and
+#   prove _ledger_append rotates at the SNAPSHOT cap, not the 8MB factory default.
+_snap = os.path.join(os.path.dirname(_tmp), "sampling_snapshot.json")
+os.environ["STRATA_SAMPLING_SNAPSHOT"] = _snap
+# reset the reader cache so the very first lookup below reads the freshly-written snapshot
+hs._ledger_cap_bytes._cache = None
+io.open(_snap, "w", encoding="utf-8").write(json.dumps({"ledgerCapMb": 1}))
+ok(hs._ledger_cap_bytes() == 1 * 1024 * 1024,
+   "reader resolves 1MB from snapshot ledgerCapMb (backend reads the snapshot, L11a)")
+# corrupt/missing ledgerCapMb -> falls back to the 8MB factory default
+io.open(_snap, "w", encoding="utf-8").write(json.dumps({"somethingElse": 1}))
+hs._ledger_cap_bytes._cache = None
+ok(hs._ledger_cap_bytes() == 8 * 1024 * 1024,
+   "reader falls back to 8MB default when ledgerCapMb is absent (L11a)")
+io.open(_snap, "w", encoding="utf-8").write("{ not json")
+hs._ledger_cap_bytes._cache = None
+ok(hs._ledger_cap_bytes() == 8 * 1024 * 1024,
+   "reader falls back to 8MB default on corrupt snapshot (L11a)")
+# rotation ACTUALLY honours the snapshot cap: set 1MB, append big records until past it
+if os.path.exists(_tmp): os.remove(_tmp)
+if os.path.exists(_bak): os.remove(_bak)
+io.open(_snap, "w", encoding="utf-8").write(json.dumps({"ledgerCapMb": 1}))
+hs._ledger_cap_bytes._cache = None
+for _i in range(6):   # 6 x ~200KB bodies > 1MB -> must rotate
+    hs._ledger_append(_tmp, {"id": "big%d" % _i, "kind": "dedup", "body": "B" * 200000})
+ok(os.path.exists(_bak) and os.path.getsize(_tmp) < os.path.getsize(_bak),
+   "snapshot cap 1MB triggers rotation (old half moved to .1, active shrank, L11b load-bearing)")
+# DECOY: a huge snapshot cap -> no rotation even past the old 8MB constant. Re-append enough to
+# exceed 8MB of activity; with cap=1024MB it must NOT rotate (proves the live snapshot cap,
+# not the 8MB factory default, gates rotation).
+os.remove(_bak)
+io.open(_snap, "w", encoding="utf-8").write(json.dumps({"ledgerCapMb": 1024}))
+hs._ledger_cap_bytes._cache = None
+_before = os.path.getsize(_tmp)
+for _i in range(60):   # ~12MB of appends, far past the old 8MB constant
+    hs._ledger_append(_tmp, {"id": "decoy%d" % _i, "kind": "dedup", "body": "C" * 200000})
+ok((not os.path.exists(_bak)) and os.path.getsize(_tmp) > _before,
+   "DECOY: snapshot cap 1024MB suppresses rotation past 8MB (cap is live snapshot, not hardcoded)")
+
 print("LEDGER-ENDPOINT: ALL %d CHECKS PASSED" % checks)

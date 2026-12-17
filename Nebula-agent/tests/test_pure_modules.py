@@ -17,6 +17,7 @@
   serve/engine_diag   - engine exit-status words / crash predicate / draft-head hint / GPU-runtime marks
   serve/exceptions    - the engine / session exception hierarchy (inheritance + status/retry_after)
   runtime/cremator    - CREMATOR reversible context subtraction (dedup / seal / fold id / saved bytes)
+  runtime/ledger_cap  - fold-ledger rotation-cap reader (snapshot-driven single source)
 
 These are PURE functions (no engine / session / I/O state), so each behaviour can be
 locked with a direct call + a load-bearing differential (the branch that MUST be taken).
@@ -1093,6 +1094,59 @@ def test_cremator_net_saved_bytes():
     print("CREMATOR net_saved_bytes: original-minus-placeholder, floored at 0")
 
 
+def _load_ledger_cap():
+    import os, importlib.util
+    rt = os.path.join(ROOT, "runtime")
+    spec = importlib.util.spec_from_file_location("ledger_cap", os.path.join(rt, "ledger_cap.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_ledger_cap_reader_contract():
+    import os, json, tempfile
+    LC = _load_ledger_cap()
+    snap = os.path.join(tempfile.mkdtemp(), "sampling_snapshot.json")
+    os.environ["STRATA_SAMPLING_SNAPSHOT"] = snap   # snapshot_path() honours this override
+    # a valid ledgerCapMb is resolved to bytes
+    io.open(snap, "w", encoding="utf-8").write(json.dumps({"ledgerCapMb": 1}))
+    assert LC.ledger_cap_bytes() == 1 * 1024 * 1024, "1MB from snapshot"
+    # missing file -> 8MB factory default
+    os.remove(snap)
+    assert LC.ledger_cap_bytes() == LC.CAP_BYTES_DEF == 8 * 1024 * 1024, "missing -> default 8MB"
+    # absent field -> default; out-of-domain (0, 9999) -> default; corrupt json -> default
+    for bad in [{"x": 1}, {"ledgerCapMb": 0}, {"ledgerCapMb": 9999}, "{nope"]:
+        io.open(snap, "w", encoding="utf-8").write(bad if isinstance(bad, str) else json.dumps(bad))
+        assert LC.ledger_cap_bytes() == 8 * 1024 * 1024, "bad value -> default"
+    # cache is keyed by (path, mtime, size): rewriting the file (different content/size) is picked up
+    io.open(snap, "w", encoding="utf-8").write(json.dumps({"ledgerCapMb": 2}))
+    assert LC.ledger_cap_bytes() == 2 * 1024 * 1024, "cache invalidates on rewrite"
+    print("LEDGER_CAP reader: snapshot value / fallback-to-8MB / cache invalidation")
+
+
+def test_cremator_park_folds_snapshot_cap():
+    # park_folds must honour the LIVE snapshot cap (single source), not a hardcoded constant.
+    import os, json, tempfile
+    CM = _load_cremator()
+    d = tempfile.mkdtemp()
+    ledger = os.path.join(d, "recall-ledger.jsonl")
+    snap = os.path.join(d, "sampling_snapshot.json")
+    os.environ["STRATA_SAMPLING_SNAPSHOT"] = snap
+    io.open(snap, "w", encoding="utf-8").write(json.dumps({"ledgerCapMb": 1}))  # 1MB cap
+    CM._ledger_cap_bytes._cache = None   # force a fresh read of this isolated snapshot
+    folds = [{"id": "f%d" % i, "kind": "dedup", "body": "B" * 200000} for i in range(6)]  # ~1.2MB
+    CM.park_folds(ledger, folds)
+    assert os.path.exists(ledger + ".1"), "small snapshot cap rotates -> .1 backup exists"
+    assert os.path.getsize(ledger) < os.path.getsize(ledger + ".1"), "active shrinks, old half moved to .1"
+    # DECOY: a huge snapshot cap suppresses rotation (proves the cap is live, not hardcoded).
+    ledger2 = os.path.join(d, "l2.jsonl")
+    io.open(snap, "w", encoding="utf-8").write(json.dumps({"ledgerCapMb": 1024}))
+    CM._ledger_cap_bytes._cache = None
+    CM.park_folds(ledger2, folds)
+    assert not os.path.exists(ledger2 + ".1"), "DECOY: huge cap -> no rotation (live snapshot load-bearing)"
+    print("CREMATOR park_folds: honours live snapshot cap (rotate at 1MB; none at 1024MB)")
+
+
 def main():
     test_wire_openai_text_and_reasoning()
     test_wire_openai_tool_merge_and_bad_json_dropped()
@@ -1141,6 +1195,8 @@ def main():
     test_cremator_seal_fruitless()
     test_cremator_fold_view_copy_and_idempotent()
     test_cremator_net_saved_bytes()
+    test_ledger_cap_reader_contract()
+    test_cremator_park_folds_snapshot_cap()
     print("PURE-MODULES TEST PASSED")
     return 0
 
