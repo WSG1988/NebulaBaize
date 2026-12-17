@@ -79,5 +79,17 @@ lock("D2-strip-boot-red", !/^uiStateBoot\(\);/m.test(stripBoot));
 const stripBeRoute = be.replace('self._api_store(method)   ', "pass   ");
 lock("D3-strip-be-route-red", !be.replace("self._api_store(method)", "pass").includes("self._api_store(method)"));
 
+// ── S15: sid-persist fix (per-conversation CREMATOR 累计 resets after reload) ──
+// activeId is the key both the fold WRITE and the badge READ use; it must survive reload. It only
+// persisted via saveSessions(), but 3 activeId-change sites (ws-apply new session 2453,
+// owner-binding switch 9981, boot fallback 368) had no following saveSessions() -> drift to
+// sessions[0] on reload -> badge reads a different (empty) sid bucket -> 累计 shows 0.
+const sidPersist = (fe.match(/store\.set\("session\.active", activeId\)/g) || []).length;
+lock("S15-activeid-persist-sites>=4", sidPersist >= 4);   // saveSessions + the 3 fix sites
+// DECOY: remove the 3 fix-site persists (leave only saveSessions) -> S15's count drops to 1.
+const stripFixSites = fe.replace(/ store\.set\("session\.active", activeId\); \/\* \[sid-persist fix/g, " /*STRIPPED */ store.set(\x27__nope\x27, activeId); /* [sid-persist fix");
+const sidPersistStripped = (stripFixSites.match(/store\.set\("session\.active", activeId\)/g) || []).length;
+lock("D4-strip-fix-sites-red", sidPersistStripped < sidPersist && sidPersistStripped === 1);
+
 console.log(`\nSTORE-WIRING: TOTAL pass=${pass} fail=${fail}`);
 process.exit(fail === 0 ? 0 : 1);

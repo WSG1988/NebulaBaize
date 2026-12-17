@@ -365,7 +365,7 @@ function _uiReload() {
     workspaces = store.get("workspaces", []);
     looseCollapsed = store.get("side.loose.collapsed", false);
     inspectorOpen = store.get("inspector.open", true);
-    if (!findSession(activeId) && sessions.length) { activeId = sessions[0].id; if (typeof AppState !== "undefined" && AppState.set) AppState.set("activeId", activeId); messages = sessions[0].messages || []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); }
+    if (!findSession(activeId) && sessions.length) { activeId = sessions[0].id; if (typeof AppState !== "undefined" && AppState.set) AppState.set("activeId", activeId); store.set("session.active", activeId); /* [sid-persist fix 2026-12-20] keep the persisted active id in sync so a reload restores the SAME conversation the folds were written under (activeId otherwise only persists via saveSessions) */ messages = sessions[0].messages || []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); }
     const themeSaved = store.get("theme", null); if (themeSaved) setTheme(themeSaved, false);
     applyInspector();
     renderSessions(); renderChat(); syncPermSelect();
@@ -2450,7 +2450,7 @@ $("ws-apply").onclick = async () => {
     const id = newSessionId();
     const s = {id, title: "", workspace: path, permission: wsPermSel, persona, messages: [], updatedAt: Date.now()};
     sessions.push(s);
-    activeId = id; if (typeof AppState !== "undefined" && AppState.set) AppState.set("activeId", activeId);
+    activeId = id; if (typeof AppState !== "undefined" && AppState.set) AppState.set("activeId", activeId); store.set("session.active", activeId); /* [sid-persist fix 2026-12-20] keep the persisted active id in sync so a reload restores the SAME conversation the folds were written under (activeId otherwise only persists via saveSessions) */
     messages = []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages);
   } else {
     const s = activeSession();
@@ -9978,7 +9978,7 @@ async function send(human = true, targetSession = null) {
   // deferred send() after the user switched to another task to look around. targetSession is the
   // SESSION SNAPSHOT captured at trigger time (still the originating task); bind it so this turn lands on
   // the task the interruption belongs to, not on whatever task is on screen when the timer fires.
-  if (targetSession) { activeId = targetSession.id; if (typeof AppState !== "undefined" && AppState.set) AppState.set("activeId", activeId); messages = targetSession.messages || (targetSession.messages = []); if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); loadMemoryState(targetSession.workspace); syncCtxFromSession(); }
+  if (targetSession) { activeId = targetSession.id; if (typeof AppState !== "undefined" && AppState.set) AppState.set("activeId", activeId); store.set("session.active", activeId); /* [sid-persist fix 2026-12-20] keep the persisted active id in sync so a reload restores the SAME conversation the folds were written under (activeId otherwise only persists via saveSessions) */ messages = targetSession.messages || (targetSession.messages = []); if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); loadMemoryState(targetSession.workspace); syncCtxFromSession(); }
   if (busy) {
     // 方案A (2026-12): a HUMAN send during a busy auto-drive / auto-resume turn no longer gets silently
     // swallowed. If there is real input, queue it (autoFullIgnite will skip its FULL_MODE_PROMPT overwrite
