@@ -49,10 +49,10 @@ if (win.i18n && win.i18n.applyI18n) win.i18n.applyI18n();
 const T = win.eval("window.i18n.t");           // real t(), closure preserved -- never toString()
 const esc = (s) => String(s);                  // copy has no &<>, interpolations are plain numbers
 // build a runner over the PRODUCTION source; inject real t/esc, provide $, per-callable counters
-const runFactory = win.eval("(t, esc) => (csNow, csTot, csCnt) => { let crematorSavedSessionBytes = csNow, crematorSavedBytes = csTot, crematorSavedSessionCount = csCnt; const $ = (id) => document.getElementById(id);\n" + SEG + "\n}");
+const runFactory = win.eval("(t, esc) => (csNow, csTot, csCnt, csTotCnt) => { let crematorSavedSessionBytes = csNow, crematorSavedBytes = csTot, crematorSavedSessionCount = csCnt, crematorSavedCount = csTotCnt; const $ = (id) => document.getElementById(id);\n" + SEG + "\n}");
 const el = () => doc.getElementById("ins-cremator");
 const cbTxt = (n) => { n = n || 0; return n < 1024 ? n + " B" : (n < 1048576 ? (n / 1024).toFixed(1) + " KB" : (n / 1048576).toFixed(2) + " MB"); };
-const run = (a, b, c) => runFactory(T, esc)(a, b, (c === undefined ? 0 : c));
+const run = (a, b, c, d) => runFactory(T, esc)(a, b, (c === undefined ? 0 : c), (d === undefined ? 0 : d));
 
 console.log("\n=== R1: main reading = per-session (insp.cremator.now) + session bytes ===");
 run(20000, 100000, 5);
@@ -89,6 +89,14 @@ console.log("=== R6: fold count is load-bearing + DECOY zero-count still renders
   check("count 7 renders in the main reading", el().innerHTML.includes("折叠 7 次"), JSON.stringify(el().innerHTML));
   run(20000, 0, 0);   // count 0 -> still renders 折叠 0 次 (never omits the figure)
   check("DECOY: count 0 still renders 折叠 0 次 (count never dropped when zero)", el().innerHTML.includes("折叠 0 次"), JSON.stringify(el().innerHTML));
+
+console.log("=== R7: historical note shows the machine-wide restorable COUNT (same basis as its bytes) ===");
+  run(20000, 100000, 5, 12);   // 12 restorable records machine-wide (distinct), bytes 100000
+  h = el().innerHTML;
+  check("historical span carries the machine-wide fold COUNT (折叠 12 次)",
+        h.includes("折叠 12 次"), JSON.stringify(h));
+  check("DECOY: the historical COUNT is on the SAME basis as its bytes (both present together)",
+        h.includes("折叠 12 次") && h.includes(cbTxt(100000)), JSON.stringify(h));
 
 console.log("");
 if (FAILURES.length) { console.log(`INS-CREMATOR DUAL: ${FAILURES.length} FAILED`); FAILURES.forEach((f) => console.log("  - " + f)); }

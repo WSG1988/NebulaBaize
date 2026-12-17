@@ -3894,6 +3894,7 @@ function maybeAutoResume(m, targetSession = null) {
 // inspectorOpen is declared near `let tab` so it is initialized before the first applyInspector() call.
 // let maxCtx = 0;                               // [AppState TAKEOVER 2026-12-08] 词法绑定退役, 读写全走 AppState.get/set("maxCtx")
 let crematorSavedBytes = 0;                      // [CREMATOR badge 2026-12-02] cumulative net bytes saved, shown in the context panel (0 when nothing folded yet)
+let crematorSavedCount = 0;                       // [fold-count-hist 2026-12-19] machine-wide STILL-RESTORABLE fold COUNT (same basis as the historical BYTES: stats.distinct); shown in the historical note beside them
 let crematorSavedSessionBytes = 0;
 let crematorSavedSessionCount = 0;               // [fold-count 2026-12-19] this conversation's cumulative fold COUNT (acc.count monotonic; falls back to still-restorable distinct); shown beside the saved-bytes badge               // [dual-basis 2026-12] net bytes saved FOR THE CURRENT CONVERSATION only (a new conversation is naturally 0); shown as the main figure.
 let _lastCompactFailure = null;                  // [compact-fallback 2026-12] last failed-compaction diagnostic {reason, note, ts}; surfaced in the debug drawer so a user can tell "not compacted" from "compacted but still large"
@@ -4124,8 +4125,9 @@ function renderInspector() {
     const csNow = crematorSavedSessionBytes || 0;
     const csTot = crematorSavedBytes || 0;
     const csCnt = crematorSavedSessionCount || 0;
+    const csTotCnt = crematorSavedCount || 0;   // machine-wide restorable count, same basis as csTot bytes
     const main = esc(t("insp.cremator.now", { n: csCnt, b: cb(csNow), tok: Math.max(0, Math.round(csNow / 3.5)) }));
-    const hist = esc(t("insp.cremator", { b: cb(csTot), tok: Math.max(0, Math.round(csTot / 3.5)) }));
+    const hist = esc(t("insp.cremator", { n: csTotCnt, b: cb(csTot), tok: Math.max(0, Math.round(csTot / 3.5)) }));
     const ch = main + (csTot > 0 ? '<span class="cremator-hist muted"> · ' + hist + '</span>' : '');
     cr.dataset.tone = (csNow > 0 || csTot > 0) ? "success" : "muted";
     if (cr.dataset._h !== ch) { cr.hidden = false; cr.innerHTML = ch; cr.dataset._h = ch; }
@@ -6998,6 +7000,7 @@ async function refreshCrematorBadge() {
     const j = await r.json();
     if (j && j.stats && typeof j.stats === "object") {
       crematorSavedBytes = (+j.stats.saved_bytes) || 0;
+      crematorSavedCount = (+j.stats.distinct) || 0;   // [fold-count-hist] machine-wide restorable count, same basis as the bytes
       crematorSavedSessionBytes = (j.stats.session && +j.stats.session.saved_bytes) || 0;
       crematorSavedSessionCount = ((j.stats.session && j.stats.session.acc && j.stats.session.acc.count) || (j.stats.session && j.stats.session.distinct) || 0);
     }
@@ -7014,6 +7017,7 @@ async function renderLedgerManager() {
     entries = (j && Array.isArray(j.entries)) ? j.entries : [];
     stats = (j && j.stats && typeof j.stats === "object") ? j.stats : null;   // [方案A] cumulative savings
     crematorSavedBytes = (stats && +stats.saved_bytes) || 0;                  // [CREMATOR badge] keep the panel in sync with this drawer view
+    crematorSavedCount = (stats && +stats.distinct) || 0;                    // [fold-count-hist] machine-wide restorable count, same basis as the bytes
     crematorSavedSessionBytes = (stats && stats.session && +stats.session.saved_bytes) || 0;   // [dual-basis] per-session figure from the same sid-aware fetch
     crematorSavedSessionCount = ((stats && stats.session && stats.session.acc && stats.session.acc.count) || (stats && stats.session && stats.session.distinct) || 0);   // [fold-count 2026-12-19] per-conversation fold count from the same fetch
   } catch (e) { entries = []; stats = null; }
