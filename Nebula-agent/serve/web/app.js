@@ -3894,7 +3894,8 @@ function maybeAutoResume(m, targetSession = null) {
 // inspectorOpen is declared near `let tab` so it is initialized before the first applyInspector() call.
 // let maxCtx = 0;                               // [AppState TAKEOVER 2026-12-08] 词法绑定退役, 读写全走 AppState.get/set("maxCtx")
 let crematorSavedBytes = 0;                      // [CREMATOR badge 2026-12-02] cumulative net bytes saved, shown in the context panel (0 when nothing folded yet)
-let crematorSavedSessionBytes = 0;               // [dual-basis 2026-12] net bytes saved FOR THE CURRENT CONVERSATION only (a new conversation is naturally 0); shown as the main figure.
+let crematorSavedSessionBytes = 0;
+let crematorSavedSessionCount = 0;               // [fold-count 2026-12-19] this conversation's cumulative fold COUNT (acc.count monotonic; falls back to still-restorable distinct); shown beside the saved-bytes badge               // [dual-basis 2026-12] net bytes saved FOR THE CURRENT CONVERSATION only (a new conversation is naturally 0); shown as the main figure.
 let _lastCompactFailure = null;                  // [compact-fallback 2026-12] last failed-compaction diagnostic {reason, note, ts}; surfaced in the debug drawer so a user can tell "not compacted" from "compacted but still large"
 // lastPromptTokens/lastCacheTokens 均已退役 let 双写(接管完成, 读写全走 AppState seam) — 见 docs/appstate-takeover-plan.md
 let lastRag = "";                                 // F3: knowledge recalled for the current turn (empty if none)
@@ -4122,7 +4123,8 @@ function renderInspector() {
     // muted secondary note that keeps its honest "not current usage" caveat so it is never misread.
     const csNow = crematorSavedSessionBytes || 0;
     const csTot = crematorSavedBytes || 0;
-    const main = esc(t("insp.cremator.now", { b: cb(csNow), tok: Math.max(0, Math.round(csNow / 3.5)) }));
+    const csCnt = crematorSavedSessionCount || 0;
+    const main = esc(t("insp.cremator.now", { n: csCnt, b: cb(csNow), tok: Math.max(0, Math.round(csNow / 3.5)) }));
     const hist = esc(t("insp.cremator", { b: cb(csTot), tok: Math.max(0, Math.round(csTot / 3.5)) }));
     const ch = main + (csTot > 0 ? '<span class="cremator-hist muted"> · ' + hist + '</span>' : '');
     cr.dataset.tone = (csNow > 0 || csTot > 0) ? "success" : "muted";
@@ -6997,6 +6999,7 @@ async function refreshCrematorBadge() {
     if (j && j.stats && typeof j.stats === "object") {
       crematorSavedBytes = (+j.stats.saved_bytes) || 0;
       crematorSavedSessionBytes = (j.stats.session && +j.stats.session.saved_bytes) || 0;
+      crematorSavedSessionCount = ((j.stats.session && j.stats.session.acc && j.stats.session.acc.count) || (j.stats.session && j.stats.session.distinct) || 0);
     }
   } catch (e) { /* ledger blip: the fold still happened; the badge keeps its last honest value */ }
   if (typeof renderInspector === "function") renderInspector();
@@ -7012,6 +7015,7 @@ async function renderLedgerManager() {
     stats = (j && j.stats && typeof j.stats === "object") ? j.stats : null;   // [方案A] cumulative savings
     crematorSavedBytes = (stats && +stats.saved_bytes) || 0;                  // [CREMATOR badge] keep the panel in sync with this drawer view
     crematorSavedSessionBytes = (stats && stats.session && +stats.session.saved_bytes) || 0;   // [dual-basis] per-session figure from the same sid-aware fetch
+    crematorSavedSessionCount = ((stats && stats.session && stats.session.acc && stats.session.acc.count) || (stats && stats.session && stats.session.distinct) || 0);   // [fold-count 2026-12-19] per-conversation fold count from the same fetch
   } catch (e) { entries = []; stats = null; }
   // [方案A 2026-12-02] one-line cumulative savings header so "how much does CREMATOR save" is
   // visible at a glance. fmtBytes mirrors the backend net_saved_bytes accounting (placeholder
@@ -7029,11 +7033,19 @@ async function renderLedgerManager() {
     const acc = (sess && sess.acc && typeof sess.acc === "object") ? sess.acc : null;
     const pB = acc ? (acc.saved_bytes || 0) : (sess ? (sess.saved_bytes || 0) : (stats.saved_bytes || 0));
     const pN = acc ? (acc.count || 0) : (sess ? (sess.distinct || 0) : (stats.distinct || 0));
+    // [reset 2026-12-19] zeroes ONLY this conversation's CUMULATIVE accumulator (ledger_acc
+    // bucket) -- does NOT touch the fold ledger / restorable records / other conversations.
+    // Shown only when there is a non-zero cumulative AND we have a concrete sid.
+    const _s = ((activeSession() || {}).id) || activeId || "";
+    const resetBtn = (pN > 0 && _s)
+      ? ' <button type="button" class="st-btn st-btn--ghost st-btn--sm" data-ledger-reset="1">' + esc(t("drawer.ledger.reset")) + '</button>'
+      : '';
     banner = '<div class="muted small ledger-stats" style="margin:0 0 6px">' +
       esc(t("drawer.ledger.acc", { n: pN, b: fb(pB), tok: Math.max(0, Math.round(pB / 3.5)) })) +
       (acc && (sess.saved_bytes || 0) < (acc.saved_bytes || 0)
         ? ' <span class="ledger-stats__sub">' + esc(t("drawer.ledger.recover", { rc: sess.distinct || 0, r: fb(sess.saved_bytes || 0) })) + '</span>'
         : '') +
+      resetBtn +
       '</div>';
   }
   // [one-click purge 2026-12-08] show/hide the per-record cards. OFF (default): keep only the
@@ -7069,6 +7081,16 @@ $("ledger-mgr-clear").onclick = async () => {
 $("ledger-mgr-list").addEventListener("click", async (e) => {
   const view = e.target.closest("[data-ledger-view]");
   const copy = e.target.closest("[data-ledger-copy]");
+  const reset = e.target.closest("[data-ledger-reset]");
+  if (reset) {
+    const _s = ((activeSession() || {}).id) || activeId || "";
+    if (!_s) return;
+    if (!(await askConfirm(t("drawer.ledger.reset.confirm")))) return;   // clears THIS conversation's cumulative reading ONLY
+    try { await fetch("api/ledger", { method: "POST", headers: headers(true), body: JSON.stringify({ reset_sid: _s }) }); }
+    catch (e2) { /* offline: best-effort */ }
+    renderLedgerManager();
+    return;
+  }
   if (!view && !copy) return;
   const id = (view || copy).dataset.ledgerView || (copy && copy.dataset.ledgerCopy);
   // fetch the newest record for this id (the endpoint de-dupes to the tail-wins entry)

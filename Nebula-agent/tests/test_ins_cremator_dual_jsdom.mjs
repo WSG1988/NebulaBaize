@@ -49,17 +49,18 @@ if (win.i18n && win.i18n.applyI18n) win.i18n.applyI18n();
 const T = win.eval("window.i18n.t");           // real t(), closure preserved -- never toString()
 const esc = (s) => String(s);                  // copy has no &<>, interpolations are plain numbers
 // build a runner over the PRODUCTION source; inject real t/esc, provide $, per-callable counters
-const runFactory = win.eval("(t, esc) => (csNow, csTot) => { let crematorSavedSessionBytes = csNow, crematorSavedBytes = csTot; const $ = (id) => document.getElementById(id);\n" + SEG + "\n}");
+const runFactory = win.eval("(t, esc) => (csNow, csTot, csCnt) => { let crematorSavedSessionBytes = csNow, crematorSavedBytes = csTot, crematorSavedSessionCount = csCnt; const $ = (id) => document.getElementById(id);\n" + SEG + "\n}");
 const el = () => doc.getElementById("ins-cremator");
 const cbTxt = (n) => { n = n || 0; return n < 1024 ? n + " B" : (n < 1048576 ? (n / 1024).toFixed(1) + " KB" : (n / 1048576).toFixed(2) + " MB"); };
-const run = (a, b) => runFactory(T, esc)(a, b);
+const run = (a, b, c) => runFactory(T, esc)(a, b, (c === undefined ? 0 : c));
 
 console.log("\n=== R1: main reading = per-session (insp.cremator.now) + session bytes ===");
-run(20000, 100000);
+run(20000, 100000, 5);
 let h = el().innerHTML;
-check("main shows this-conversation copy", h.includes("惜字炉已省"));
+check("main shows this-conversation copy", h.includes("已省"));
 check("main shows the SESSION byte figure", h.includes(cbTxt(20000)), "want " + cbTxt(20000));
-check("session number leads, total is demoted after the copy", h.indexOf(cbTxt(100000)) > h.indexOf("惜字炉已省"));
+check("session number leads, total is demoted after the copy", h.indexOf(cbTxt(100000)) > h.indexOf("已省"));
+  check("main shows this-conversation fold COUNT (折叠 5 次)", h.includes("折叠 5 次"), JSON.stringify(h));
 
 console.log("=== R2: historical total renders as a VISIBLE span.cremator-hist (with caveat) ===");
 const hist = el().querySelector("span.cremator-hist");
@@ -70,11 +71,11 @@ check("historical figure == machine-wide total", hist && hist.textContent.includ
 console.log("=== R3: total=0 -> no hist span (only the main reading) ===");
 run(8000, 0);
 check("no hist span when total is 0", el().querySelector("span.cremator-hist") === null);
-check("main still shows this-session 8000", el().innerHTML.includes("惜字炉已省") && el().innerHTML.includes(cbTxt(8000)));
+check("main still shows this-session 8000", el().innerHTML.includes("已省") && el().innerHTML.includes(cbTxt(8000)));
 
 console.log("=== R4: new conversation (session=0) + history -> main shows the 0 start, history stays, tone success ===");
 run(0, 100000);
-check("session=0 still renders the start-point copy (0 B)", el().innerHTML.includes("惜字炉已省") && el().innerHTML.includes("0 B"));
+check("session=0 still renders the start-point copy (0 B)", el().innerHTML.includes("已省") && el().innerHTML.includes("0 B"));
 check("session=0 but history present -> tone success", el().dataset.tone === "success");
 check("history still in the DOM", el().querySelector("span.cremator-hist") !== null);
 
@@ -82,6 +83,12 @@ console.log("=== R5: both 0 -> tone muted, no hist span ===");
 run(0, 0);
 check("both 0 -> tone muted", el().dataset.tone === "muted");
 check("both 0 -> no hist span", el().querySelector("span.cremator-hist") === null);
+
+console.log("=== R6: fold count is load-bearing + DECOY zero-count still renders 折叠 0 次 ===");
+  run(20000, 0, 7);   // no history, count 7 -> main must say 折叠 7 次
+  check("count 7 renders in the main reading", el().innerHTML.includes("折叠 7 次"), JSON.stringify(el().innerHTML));
+  run(20000, 0, 0);   // count 0 -> still renders 折叠 0 次 (never omits the figure)
+  check("DECOY: count 0 still renders 折叠 0 次 (count never dropped when zero)", el().innerHTML.includes("折叠 0 次"), JSON.stringify(el().innerHTML));
 
 console.log("");
 if (FAILURES.length) { console.log(`INS-CREMATOR DUAL: ${FAILURES.length} FAILED`); FAILURES.forEach((f) => console.log("  - " + f)); }

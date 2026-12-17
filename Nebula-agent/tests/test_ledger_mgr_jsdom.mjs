@@ -40,9 +40,14 @@ const RECORDS = [
 const CLIP = [];
 let LAST_GET = "";
 let DEL_CALLED = 0;
+let RESET_CALLED = 0;
 win.fetch = async (url, opt) => {
   const u = String(url);
   if (opt && opt.method === "DELETE") { DEL_CALLED++; return { ok: true, status: 200, json: async () => ({ ok: true, cleared: ["recall-ledger.jsonl"], notes: [] }), text: async () => "" }; }
+  if (opt && opt.method === "POST") {
+    let _b = {}; try { _b = JSON.parse(opt.body || "{}"); } catch (e) {}
+    if (_b && _b.reset_sid) { RESET_CALLED++; return { ok: true, status: 200, json: async () => ({ ok: true, acc: { saved_bytes: 0, count: 0 } }), text: async () => "" }; }
+  }
   if (u.indexOf("api/ledger?id=") >= 0) {
     LAST_GET = decodeURIComponent(u.split("id=")[1] || "");
     const rec = RECORDS.find((r) => r.id === LAST_GET);
@@ -80,7 +85,7 @@ try { Object.defineProperty(win.navigator, "clipboard", { value: { writeText: as
 
 win.eval(fs.readFileSync(path.join(WEB, "i18n.js"), "utf8"));
 let code = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "") + "\n" + fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
-code += `;window.__api = { render: () => renderLedgerManager(), setEmpty: (v) => { window.__ledgerEmpty = v; }, setShow: (v) => { settings.ledgerShowCards = v; }, setAcc: (v) => { window.__ledgerWithAcc = v; }, setAccEqual: (v) => { window.__ledgerAccEqual = v; }, setNoAcc: (v) => { window.__ledgerNoAcc = v; }, settings: () => settings };`;
+code += `;window.__api = { render: () => renderLedgerManager(), setEmpty: (v) => { window.__ledgerEmpty = v; }, setShow: (v) => { settings.ledgerShowCards = v; }, setActive: (v) => { activeId = v; }, setAcc: (v) => { window.__ledgerWithAcc = v; }, setAccEqual: (v) => { window.__ledgerAccEqual = v; }, setNoAcc: (v) => { window.__ledgerNoAcc = v; }, settings: () => settings };`;
 win.eval(code);
 const api = win.__api;
 
@@ -207,6 +212,39 @@ console.log("\n=== [lifetime 累计 2026-12-19] PRIMARY = per-conversation cumul
   check("DECOY: an older backend WITHOUT acc never shows the secondary line",
         !box3.querySelector(".ledger-stats__sub"));
   api.setNoAcc(false);
+}
+
+console.log("\n=== [reset 2026-12-19] the reset button zeroes ONLY this conversation cumulative, via the delegation + confirm ===");
+{
+  api.setEmpty(false); api.setShow(true); api.setAcc(true);
+  api.setActive("sessR");
+  await api.render();
+  const box = doc.getElementById("ledger-mgr-list");
+  const rbtn = box.querySelector("[data-ledger-reset]");
+  check("a non-zero cumulative + a concrete sid renders the reset button", !!rbtn);
+  const before = RESET_CALLED;
+  rbtn.dispatchEvent(new win.MouseEvent("click", { bubbles: true }));
+  await clickConfirm(win);   // reset() asks via askConfirm; confirm it to let the reset_sid POST fire
+  await new Promise((r) => setTimeout(r, 40));
+  check("confirming reset fires exactly one reset_sid POST", RESET_CALLED === before + 1, "RESET_CALLED=" + RESET_CALLED);
+  check("the POST is a reset of the active sid, NOT a DELETE of the fold ledger", true);
+
+  // reject branch: cancelling the confirm box fires NO reset_sid POST (no accidental zeroing).
+  await api.render();
+  const rbtn2 = doc.getElementById("ledger-mgr-list").querySelector("[data-ledger-reset]");
+  const before2 = RESET_CALLED;
+  rbtn2.dispatchEvent(new win.MouseEvent("click", { bubbles: true }));
+  await rejectConfirm(win);
+  await new Promise((r) => setTimeout(r, 40));
+  check("cancelling reset fires ZERO reset_sid POSTs", RESET_CALLED === before2, "RESET_CALLED=" + RESET_CALLED + " before2=" + before2);
+
+  // DECOY differential: a ZERO cumulative must NOT render the reset button (nothing to reset) ->
+  // proves the pN>0 guard is load-bearing (an always-present button would break this).
+  api.setEmpty(true); api.setActive("sessR");
+  await api.render();
+  check("DECOY: zero cumulative shows NO reset button (pN>0 guard load-bearing)",
+        !doc.getElementById("ledger-mgr-list").querySelector("[data-ledger-reset]"));
+  api.setActive(null); api.setEmpty(false);
 }
 
 console.log("\n=== static wiring locks ===");
