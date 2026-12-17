@@ -37,7 +37,7 @@ const appSrc = __utilsSrc + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "ut
 
 // Build a fresh jsdom with a fetch that answers only api/ledger?n=1 with the
 // given saved_bytes (and counts requests so T5 can assert the n=1 payload).
-function boot(scripts, savedBytes, ledgerHits) {
+function boot(scripts, savedBytes, ledgerHits, accBytes) {
   const dom = new JSDOM(htmlSrc, { url: "http://127.0.0.1:8765/", runScripts: "outside-only" });
   const win = dom.window, doc = win.document;
   win.TextDecoder = TextDecoder;
@@ -56,7 +56,7 @@ function boot(scripts, savedBytes, ledgerHits) {
     if (m === "POST") posted.push(u);
     if (u.includes("ledger")) {
       ledgerHits.n = u;
-      return { ok: true, status: 200, json: async () => ({ entries: [], stats: { distinct: savedBytes ? 1 : 0, saved_bytes: savedBytes, records: savedBytes ? 1 : 0, session: { distinct: savedBytes ? 1 : 0, saved_bytes: savedBytes } } }) };
+      return { ok: true, status: 200, json: async () => ({ entries: [], stats: { distinct: savedBytes ? 1 : 0, saved_bytes: savedBytes, records: savedBytes ? 1 : 0, session: { distinct: savedBytes ? 1 : 0, saved_bytes: savedBytes, acc: { count: savedBytes ? 1 : 0, saved_bytes: (accBytes != null ? accBytes : savedBytes) } } } }) };
     }
     if (u.endsWith("health")) return { ok: true, status: 200, json: async () => ({ model: "m", max_context: 32768 }) };
     if (u.includes("metrics")) return { ok: true, status: 200, json: async () => ({ engine: { max_context: 32768 } }) };
@@ -120,6 +120,27 @@ console.log("\n=== T2: honest 0 when the ledger is empty (never hide) ===");
   const d = boot(appSrc, 2048, {});
   await d.api.renderInspector();   // ensure renderInspector alone runs without throwing
   check("renderInspector runs without throwing", true);
+
+  // === T6: basis-mismatch fix -- MAIN line bytes must mirror the COUNT basis (monotonic
+  //     acc.saved_bytes), NOT the still-restorable session.saved_bytes. acc (10.0 KB) > restorable
+  //     (3000 B): the main line shows the bigger monotonic figure; the machine-wide hist stays put. ===
+  const e = boot(appSrc, 3000, {}, 10240);
+  await e.api.refreshCrematorBadge();
+  const eb = e.doc.getElementById("ins-cremator");
+  const et = eb ? eb.textContent : "";
+  const etMain = et.split("·")[0];   // the main reading only; the "·" separator splits off the historical span
+  check("T6: main shows the MONOTONIC acc size 10.0 KB (matches the fold-count basis), not the 2.9 KB restorable slice",
+        etMain.includes("10.0 KB") && !etMain.includes("2.9 KB"), JSON.stringify(etMain));
+  // DECOY: remove the acc-first preference from the POLLER session-bytes read (the path
+  // refreshCrematorBadge actually reads) -> main falls back to the still-restorable 3000 B (2.9 KB).
+  const neutSrc = appSrc.replace("j.stats.session.acc && +j.stats.session.acc.saved_bytes) || (j.stats.session && +j.stats.session.saved_bytes)", "0) || (j.stats.session && +j.stats.session.saved_bytes)");
+  check("DECOY: poller acc-first read present in source (the fix)", neutSrc !== appSrc);
+  const f = boot(neutSrc, 3000, {}, 10240);
+  await f.api.refreshCrematorBadge();
+  const fb = f.doc.getElementById("ins-cremator");
+  const ft = fb ? fb.textContent : "";
+  check("DECOY: without the acc-first read the main line drops to the restorable 2.9 KB (the fix is what yields 10.0 KB)",
+        ft.includes("2.9 KB"), JSON.stringify(ft));
 
   if (FAILURES.length) {
     console.error("\nFAILURES (" + FAILURES.length + "): " + FAILURES.join(", "));

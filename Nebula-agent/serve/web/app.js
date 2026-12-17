@@ -7008,7 +7008,7 @@ async function refreshCrematorBadge() {
     if (j && j.stats && typeof j.stats === "object") {
       crematorSavedBytes = (+j.stats.saved_bytes) || 0;
       crematorSavedCount = (+j.stats.distinct) || 0;   // [fold-count-hist] machine-wide restorable count, same basis as the bytes
-      crematorSavedSessionBytes = (j.stats.session && +j.stats.session.saved_bytes) || 0;
+      crematorSavedSessionBytes = ((j.stats.session && j.stats.session.acc && +j.stats.session.acc.saved_bytes) || (j.stats.session && +j.stats.session.saved_bytes) || 0);   // [basis-mismatch bugfix 2026-12-19] bytes mirror the count (monotonic acc.saved_bytes first)
       crematorSavedSessionCount = ((j.stats.session && j.stats.session.acc && j.stats.session.acc.count) || (j.stats.session && j.stats.session.distinct) || 0);
     }
   } catch (e) { /* ledger blip: the fold still happened; the badge keeps its last honest value */ }
@@ -7025,7 +7025,7 @@ async function renderLedgerManager() {
     stats = (j && j.stats && typeof j.stats === "object") ? j.stats : null;   // [方案A] cumulative savings
     crematorSavedBytes = (stats && +stats.saved_bytes) || 0;                  // [CREMATOR badge] keep the panel in sync with this drawer view
     crematorSavedCount = (stats && +stats.distinct) || 0;                    // [fold-count-hist] machine-wide restorable count, same basis as the bytes
-    crematorSavedSessionBytes = (stats && stats.session && +stats.session.saved_bytes) || 0;   // [dual-basis] per-session figure from the same sid-aware fetch
+    crematorSavedSessionBytes = ((stats && stats.session && stats.session.acc && +stats.session.acc.saved_bytes) || (stats && stats.session && +stats.session.saved_bytes) || 0);   // [basis-mismatch bugfix 2026-12-19] bytes must mirror the count basis (both monotonic acc); was session.saved_bytes (restorable-only) -> under-counted & collided with the machine-wide line
     crematorSavedSessionCount = ((stats && stats.session && stats.session.acc && stats.session.acc.count) || (stats && stats.session && stats.session.distinct) || 0);   // [fold-count 2026-12-19] per-conversation fold count from the same fetch
   } catch (e) { entries = []; stats = null; }
   // [方案A 2026-12-02] one-line cumulative savings header so "how much does CREMATOR save" is
