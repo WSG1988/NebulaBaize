@@ -57,10 +57,18 @@ def _add_unlocked_worker(accfile, sid, delay):
         b = {"saved_bytes": 0, "count": 0}
     b["count"] = b.get("count", 0) + 1
     data[sid] = b
-    tmp = accfile + ".tmp"
+    # PID-unique tmp so concurrent unlocked workers never collide on one shared ".tmp"
+    # (which crashed with WinError 32 under --full load); retry os.replace on a transient
+    # OS file-busy. The read->mutate->replace race that DROPS updates is left intact.
+    tmp = accfile + "." + str(os.getpid()) + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(data, fh, ensure_ascii=False)
-    os.replace(tmp, accfile)
+    for _try in range(200):
+        try:
+            os.replace(tmp, accfile)
+            break
+        except OSError:
+            time.sleep(0.005)
 
 
 def main():
