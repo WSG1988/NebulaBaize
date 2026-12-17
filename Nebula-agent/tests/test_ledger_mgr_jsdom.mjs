@@ -52,9 +52,26 @@ win.fetch = async (url, opt) => {
     // mirrors the real _api_ledger contract: it ALWAYS returns a stats object, and an
     // empty ledger carries {distinct:0,...} (NOT a missing stats) -- that is what the
     // empty-but-banner behaviour under test depends on.
-    const stats = win.__ledgerEmpty
+    let stats = win.__ledgerEmpty
       ? { distinct: 0, dedup: 0, seal: 0, saved_bytes: 0 }
       : { distinct: 3, dedup: 2, seal: 1, saved_bytes: 2048 };
+    if (!win.__ledgerEmpty && win.__ledgerWithAcc) {
+      // [lifetime 累计] cumulative (acc) EXCEEDS the still-recoverable figure -> the
+      // panel must show acc as the primary reading and demote the recoverable figure.
+      stats = { distinct: 3, dedup: 2, seal: 1, saved_bytes: 2048,
+                session: { distinct: 2, dedup: 2, seal: 0, saved_bytes: 1500,
+                           acc: { count: 5, saved_bytes: 9000 } } };
+    } else if (!win.__ledgerEmpty && win.__ledgerAccEqual) {
+      // cumulative == recoverable -> NO "still restorable" secondary line (nothing lost).
+      stats = { distinct: 3, dedup: 2, seal: 1, saved_bytes: 2048,
+                session: { distinct: 2, dedup: 2, seal: 0, saved_bytes: 9000,
+                           acc: { count: 5, saved_bytes: 9000 } } };
+    } else if (!win.__ledgerEmpty && win.__ledgerNoAcc) {
+      // session present but NO acc bucket (older backend) -> primary falls back to
+      // the recoverable session figure, no secondary line.
+      stats = { distinct: 3, dedup: 2, seal: 1, saved_bytes: 2048,
+                session: { distinct: 2, dedup: 2, seal: 0, saved_bytes: 1500 } };
+    }
     return { ok: true, status: 200, json: async () => ({ entries: (win.__ledgerEmpty ? [] : RECORDS), count: RECORDS.length, stats }), text: async () => "" };
   }
   return { ok: true, status: 200, json: async () => ({}), text: async () => "" };
@@ -63,7 +80,7 @@ try { Object.defineProperty(win.navigator, "clipboard", { value: { writeText: as
 
 win.eval(fs.readFileSync(path.join(WEB, "i18n.js"), "utf8"));
 let code = fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use strict";?/, "") + "\n" + fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8") + "\n" + fs.readFileSync(path.join(WEB, "app.js"), "utf8");
-code += `;window.__api = { render: () => renderLedgerManager(), setEmpty: (v) => { window.__ledgerEmpty = v; }, setShow: (v) => { settings.ledgerShowCards = v; }, settings: () => settings };`;
+code += `;window.__api = { render: () => renderLedgerManager(), setEmpty: (v) => { window.__ledgerEmpty = v; }, setShow: (v) => { settings.ledgerShowCards = v; }, setAcc: (v) => { window.__ledgerWithAcc = v; }, setAccEqual: (v) => { window.__ledgerAccEqual = v; }, setNoAcc: (v) => { window.__ledgerNoAcc = v; }, settings: () => settings };`;
 win.eval(code);
 const api = win.__api;
 
@@ -155,6 +172,42 @@ console.log("\n=== [clear reject branch 2026-12-08] cancelling the confirm box f
   check("after cancel the cards are STILL there (ledger was not purged)", box2.querySelectorAll(".mem-kb-item").length > 0, "rows=" + box2.querySelectorAll(".mem-kb-item").length);
 }
 
+
+console.log("\n=== [lifetime 累计 2026-12-19] PRIMARY = per-conversation cumulative (ledger_acc); recoverable demotes to a muted secondary ===");
+{
+  api.setEmpty(false); api.setShow(true);
+  api.setNoAcc(false); api.setAccEqual(false); api.setAcc(true);
+  await api.render();
+  const box = doc.getElementById("ledger-mgr-list");
+  const ban = box.querySelector(".ledger-stats");
+  check("primary reading shows the per-conversation CUMULATIVE figure (acc 9000 -> 8.8 KB, not the 2048 global)",
+        !!ban && /8\.8 KB/.test(ban.textContent) && !/2\.0 KB/.test(ban.textContent), JSON.stringify(ban && ban.textContent));
+  check("cumulative count is rendered (acc.count 5)", !!ban && /5/.test(ban.textContent.split("still restorable")[0]), JSON.stringify(ban && ban.textContent));
+  const sub = box.querySelector(".ledger-stats__sub");
+  check("the still-recoverable figure is demoted to a .ledger-stats__sub secondary (1500 < 9000 -> shown)",
+        !!sub && /still restorable/i.test(sub.textContent), JSON.stringify(sub && sub.textContent));
+
+  // differential: cumulative == recoverable -> NO secondary line (nothing was lost to rotation).
+  api.setAcc(false); api.setAccEqual(true);
+  await api.render();
+  const box2 = doc.getElementById("ledger-mgr-list");
+  check("no secondary line when recoverable == cumulative (no folds lost)",
+        !box2.querySelector(".ledger-stats__sub"), JSON.stringify(box2.querySelector(".ledger-stats") && box2.querySelector(".ledger-stats").textContent));
+  check("primary still uses the cumulative figure when equal", /8\.8 KB/.test(box2.querySelector(".ledger-stats").textContent));
+
+  // DECOY differential: an older backend with NO acc bucket -> primary falls back to the
+  // recoverable session figure (1500 -> 1.5 KB) and there is no secondary line. Removing the
+  // acc branch from renderLedgerManager would make the FIRST assertion above use 2048 instead
+  // of 9000, proving the acc primary reading is load-bearing.
+  api.setAccEqual(false); api.setNoAcc(true);
+  await api.render();
+  const box3 = doc.getElementById("ledger-mgr-list");
+  check("no acc bucket -> primary falls back to the recoverable session figure (1.5 KB)",
+        /1\.5 KB/.test(box3.querySelector(".ledger-stats").textContent), JSON.stringify(box3.querySelector(".ledger-stats").textContent));
+  check("DECOY: an older backend WITHOUT acc never shows the secondary line",
+        !box3.querySelector(".ledger-stats__sub"));
+  api.setNoAcc(false);
+}
 
 console.log("\n=== static wiring locks ===");
 {

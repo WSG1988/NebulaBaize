@@ -7020,9 +7020,21 @@ async function renderLedgerManager() {
   let banner = "";
   if (stats) {
     const fb = (n) => { n = n || 0; return n < 1024 ? n + " B" : (n < 1048576 ? (n / 1024).toFixed(1) + " KB" : (n / 1048576).toFixed(2) + " MB"); };
+    // [lifetime 累计 2026-12-19] PRIMARY = this-conversation cumulative from ledger_acc (monotonic:
+    // only grows, survives rotation + clearing the fold ledger, a brand-new conversation is 0). When
+    // there is no sid / no acc bucket, fall back to the still-recoverable session figure, then the
+    // machine-wide total -- so the reading is never blank. The recoverable count demotes to a muted
+    // secondary shown only when it is strictly LESS than the cumulative (i.e. some folds rotated/cleared).
+    const sess = (stats.session && typeof stats.session === "object") ? stats.session : null;
+    const acc = (sess && sess.acc && typeof sess.acc === "object") ? sess.acc : null;
+    const pB = acc ? (acc.saved_bytes || 0) : (sess ? (sess.saved_bytes || 0) : (stats.saved_bytes || 0));
+    const pN = acc ? (acc.count || 0) : (sess ? (sess.distinct || 0) : (stats.distinct || 0));
     banner = '<div class="muted small ledger-stats" style="margin:0 0 6px">' +
-      esc(t("drawer.ledger.stats", { dd: stats.dedup || 0, se: stats.seal || 0, n: stats.distinct || 0,
-            b: fb(stats.saved_bytes), tok: Math.max(0, Math.round((stats.saved_bytes || 0) / 3.5)) })) + '</div>';
+      esc(t("drawer.ledger.acc", { n: pN, b: fb(pB), tok: Math.max(0, Math.round(pB / 3.5)) })) +
+      (acc && (sess.saved_bytes || 0) < (acc.saved_bytes || 0)
+        ? ' <span class="ledger-stats__sub">' + esc(t("drawer.ledger.recover", { rc: sess.distinct || 0, r: fb(sess.saved_bytes || 0) })) + '</span>'
+        : '') +
+      '</div>';
   }
   // [one-click purge 2026-12-08] show/hide the per-record cards. OFF (default): keep only the
   // cumulative-savings banner + a one-line note, but still hit the endpoint above (so crematorSavedBytes

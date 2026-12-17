@@ -3265,6 +3265,10 @@ class GatewayHandler(BaseHTTPRequestHandler):
                 "dedup": len([r for r in _uq2 if r.get("kind") == "dedup"]),
                 "seal": len([r for r in _uq2 if r.get("kind") == "seal"]),
                 "saved_bytes": _cremator_saved(_uq2),
+                # [lifetime 累计 2026-12-19] the monotonic per-conversation cumulative (survives
+                # rotation AND clearing the fold ledger; a brand-new sid is 0). This is the panel's
+                # PRIMARY reading; the recoverable figure above becomes the secondary ("current").
+                "acc": _ledger_acc.get(want_sid),
             }
 
         self._json(200, {"entries": entries, "count": len(entries), "stats": stats})
