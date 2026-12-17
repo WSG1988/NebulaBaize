@@ -1444,6 +1444,10 @@ body.side-collapsed .st-ctx-menu { display: none; }
 .mem-tabpanel>.req-head{cursor:pointer}
 .mem-tabpanel>.req-head .card-title::before{content:'\25BC';display:inline-block;margin-right:6px;font-size:10px;color:var(--st-ink-muted,#888);transition:transform .15s}
 .mem-tabpanel.is-collapsed>.req-head .card-title::before{transform:rotate(-90deg)}
+.mem-subhead{display:flex;align-items:center;justify-content:space-between;gap:var(--st-s-2);cursor:pointer}
+.mem-subhead .card-title::before{content:'\25BC';display:inline-block;margin-right:6px;font-size:10px;color:var(--st-ink-muted,#888);transition:transform .15s}
+.mem-subsec.is-subcollapsed>.mem-subhead .card-title::before{transform:rotate(-90deg)}
+.mem-subsec.is-subcollapsed>.mem-subsec__body{display:none}
 
 /* -------------------------------------------- Sparks (灵感便签) */
 .spark-strip{display:flex;flex-direction:column;gap:6px;max-width:none;margin:0 auto var(--st-s-3);padding:8px;background:var(--st-surface);border:1px solid var(--st-line);border-radius:var(--st-r-lg);box-shadow:var(--st-sh-bar)}

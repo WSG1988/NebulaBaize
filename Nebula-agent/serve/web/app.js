@@ -14125,15 +14125,32 @@ function memCollapseSet(key, collapsed){
   memCollapsed[key] = collapsed;
   try { localStorage.setItem("strata.memCollapse", JSON.stringify(memCollapsed)); } catch (e2) {}
 }
+function memSubCollapsed(skey){ return !!memCollapsed["sub:"+skey]; }
+function memSubSet(skey, collapsed){ memCollapseSet("sub:"+skey, collapsed); }
 function applyMemSubTab(){
   for (const c of document.querySelectorAll(".mem-tabpanel")){
     c.classList.add("is-active");
     c.classList.toggle("is-collapsed", memCardCollapsed(c));
   }
+  for (const s of document.querySelectorAll(".mem-subsec")){
+    const skey = s.dataset.subkey || (s.querySelector(".mem-subsec__body")||{}).id;
+    s.classList.toggle("is-subcollapsed", skey ? !!memCollapsed["sub:"+skey] : false);
+  }
   for (const b of document.querySelectorAll(".mem-subtab")) b.setAttribute("aria-selected", "false");
 }
 // delegated click: a card title row toggles collapse; a sub-tab scrolls to + expands its card.
 document.addEventListener("click", (e) => {
+  const sub = e.target.closest && e.target.closest(".mem-subhead");
+  if (sub){
+    if (e.target.closest && e.target.closest("button,input,label,select,a")) return;
+    const sec = sub.closest(".mem-subsec"); if (!sec) return;
+    const skey = sec.dataset.subkey || (sec.querySelector(".mem-subsec__body")||{}).id;
+    if (!skey) return;
+    const collapsed = !memSubCollapsed(skey);
+    memSubSet(skey, collapsed);
+    sec.classList.toggle("is-subcollapsed", collapsed);
+    return;
+  }
   const head = e.target.closest && e.target.closest(".mem-tabpanel>.req-head");
   if (head){
     if (e.target.closest && e.target.closest("button,input,label,select,a")) return;   // interactive controls operate themselves, never fold the card
