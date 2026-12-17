@@ -1448,6 +1448,9 @@ body.side-collapsed .st-ctx-menu { display: none; }
 .mem-subhead .card-title::before{content:'\25BC';display:inline-block;margin-right:6px;font-size:10px;color:var(--st-ink-muted,#888);transition:transform .15s}
 .mem-subsec.is-subcollapsed>.mem-subhead .card-title::before{transform:rotate(-90deg)}
 .mem-subsec.is-subcollapsed>.mem-subsec__body{display:none}
+/* 项3: 摘要行可点展开该子节(点折叠态摘要=展开投票列表) */
+.mem-tune-sum{cursor:pointer}
+.mem-tune-sum:hover{color:var(--st-ink,#ccc)}
 
 /* -------------------------------------------- Sparks (灵感便签) */
 .spark-strip{display:flex;flex-direction:column;gap:6px;max-width:none;margin:0 auto var(--st-s-3);padding:8px;background:var(--st-surface);border:1px solid var(--st-line);border-radius:var(--st-r-lg);box-shadow:var(--st-sh-bar)}

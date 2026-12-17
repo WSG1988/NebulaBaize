@@ -14147,7 +14147,7 @@ function applyMemSubTab(){
 }
 // delegated click: a card title row toggles collapse; a sub-tab scrolls to + expands its card.
 document.addEventListener("click", (e) => {
-  const sub = e.target.closest && e.target.closest(".mem-subhead");
+  const sub = e.target.closest && e.target.closest(".mem-subhead, .mem-tune-sum");  // tuning summary row also toggles (expand) its sub-section
   if (sub){
     if (e.target.closest && e.target.closest("button,input,label,select,a")) return;
     const sec = sub.closest(".mem-subsec"); if (!sec) return;

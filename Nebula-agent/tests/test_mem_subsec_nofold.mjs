@@ -44,7 +44,7 @@ const end = lines.findIndex(l => l.includes("applyMemSubTab();  // first paint")
 check("delegated-click block boundary found", start>=0 && end>start);
 if (!(start>=0 && end>start)) { console.log("no boundary -> abort"); process.exit(1); }
 const block = lines.slice(start, end).join("\n");
-check("block contains the sub-branch guard", block.includes('.closest(".mem-subhead")'));
+check("block contains the sub-branch guard (subhead + summary row)", block.includes('.closest(".mem-subhead, .mem-tune-sum")'));
 check("block still contains the card-branch guard", block.includes('.closest(".mem-tabpanel>.req-head")'));
 
 // ---- grab helper fns by name ----
@@ -69,6 +69,7 @@ const NEW_DOM = `<!doctype html><body>
     <div class="kb-panel__list" id="mem-kb-list"></div>
     <div class="mem-subsec" data-subkey="kb">
       <div class="mem-subhead"><span class="card-title">逐行调权</span></div>
+      <div class="muted small mem-tune-sum" id="mem-tune-kb-sum"></div>
       <div class="kb-panel__list mem-subsec__body" id="mem-kb-lines"></div>
     </div>
   </div></body>`;
@@ -123,11 +124,30 @@ function click(doc, win, el){
   check("P2b second req-head click re-expands card", !tabpanel.classList.contains("is-collapsed"));
 }
 
+// ============ P4: tuning summary row (.mem-tune-sum) click also toggles the sub-section ============
+{
+  const { dom, document } = boot(NEW_DOM, block);
+  const win = dom.window;
+  const subsec  = document.querySelector('[data-subkey="kb"]');
+  const tabpanel= document.querySelector('[data-mem="kb"]');
+  const sum     = document.querySelector('#mem-tune-kb-sum');
+  check("P4 a .mem-tune-sum summary row exists in the sub-section", !!sum);
+  // first click on the summary row -> folds that sub-section only
+  click(document, win, sum);
+  check("P4 summary-row click -> subsec is-subcollapsed", subsec.classList.contains("is-subcollapsed"));
+  check("P4 summary-row click -> tabpanel NOT is-collapsed (no whole-card fold)",
+        !tabpanel.classList.contains("is-collapsed"));
+  // click again while collapsed -> EXPANDS the vote list back (the point of plan-C click-to-expand)
+  click(document, win, sum);
+  check("P4b summary-row click while collapsed -> re-expands subsec (expand vote list)",
+        !subsec.classList.contains("is-subcollapsed"));
+}
+
 // ============ P3 DECOY: strip sub-branch + old DOM shape => whole-card fold bug ============
 {
   // strip the sub-branch (the dedicated handler) from the block
   const decoyBlock = block.replace(
-    /const sub = e\.target\.closest && e\.target\.closest\(".mem-subhead"\);\s*\n\s*if \(sub\)\{[\s\S]*?\n  \}\n/,
+    /const sub = e\.target\.closest && e\.target\.closest\("\.mem-subhead, \.mem-tune-sum"\);[^\n]*\n\s*if \(sub\)\{[\s\S]*?\n  \}\n/,
     "");
   check("DECOY: sub-branch successfully stripped from block", decoyBlock !== block);
   const { dom, document } = boot(OLD_DOM, decoyBlock);
