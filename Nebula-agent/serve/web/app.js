@@ -4128,7 +4128,10 @@ function renderInspector() {
     const csTotCnt = crematorSavedCount || 0;   // machine-wide restorable count, same basis as csTot bytes
     const main = esc(t("insp.cremator.now", { n: csCnt, b: cb(csNow), tok: Math.max(0, Math.round(csNow / 3.5)) }));
     const hist = esc(t("insp.cremator", { n: csTotCnt, b: cb(csTot), tok: Math.max(0, Math.round(csTot / 3.5)) }));
-    const ch = main + (csTot > 0 ? '<span class="cremator-hist muted"> · ' + hist + '</span>' : '');
+    // [basis tooltip 2026-12-19] the historical note counts machine-wide STILL-RESTORABLE folds
+    // (drops as records rotate out) -- a DIFFERENT basis from the main line's monotonic per-
+    // conversation cumulative. Give the span its own hover tip so the two are never conflated.
+    const ch = main + (csTot > 0 ? '<span class="cremator-hist muted" title="' + esc(t("insp.cremator.hist.tip")) + '"> · ' + hist + '</span>' : '');
     cr.dataset.tone = (csNow > 0 || csTot > 0) ? "success" : "muted";
     if (cr.dataset._h !== ch) { cr.hidden = false; cr.innerHTML = ch; cr.dataset._h = ch; }
     cr.title = t("insp.cremator.tip");

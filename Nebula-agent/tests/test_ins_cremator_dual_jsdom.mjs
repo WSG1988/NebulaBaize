@@ -98,6 +98,16 @@ console.log("=== R7: historical note shows the machine-wide restorable COUNT (sa
   check("DECOY: the historical COUNT is on the SAME basis as its bytes (both present together)",
         h.includes("折叠 12 次") && h.includes(cbTxt(100000)), JSON.stringify(h));
 
+console.log("=== R8: historical fold span carries its own basis tooltip (not conflated with the main monotonic line) ===");
+  run(20000, 100000, 5, 12);
+  const histSpan = el().querySelector(".cremator-hist");
+  const tip = histSpan && histSpan.getAttribute("title");
+  check("historical span has a non-empty basis tooltip", !!tip && tip.length > 10, JSON.stringify(tip));
+  check("the tooltip names the CURRENTLY-RESTORABLE basis (防与主行单调口径混淆)",
+        !!tip && (tip.includes("仍可还原") || tip.includes("RESTORABLE")), JSON.stringify(tip));
+  check("DECOY: that historical-basis tooltip is NOT also the whole-card cr.title",
+        el().getAttribute("title") !== tip, "card-title===hist-tip? " + (el().getAttribute("title") === tip));
+
 console.log("");
 if (FAILURES.length) { console.log(`INS-CREMATOR DUAL: ${FAILURES.length} FAILED`); FAILURES.forEach((f) => console.log("  - " + f)); }
 else { console.log("INS-CREMATOR DUAL: ALL PASS"); }
