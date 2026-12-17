@@ -69,6 +69,7 @@
       "spark.del.confirm": "删除这条便签？",
       "spark.strip.ph": "突然想到的亮点？随手记一笔（Enter 换行，Ctrl+Enter 保存）",
       "spark.strip.save": "保存便签",
+      "spark.fav.section": "常用便签（点开推入正文）",
       "spark.strip.toggle": "便签（随手记）",
       /* ── Notes M2/M3 ── */
       "spark.status.done": "已完成",
@@ -804,7 +805,7 @@
       "drawer.emptyroundmax": "纯思考空轮·独立预算",
       "drawer.emptyroundmax.hint": "纯思考无产出的中断走此小预算自动续跑，与主链分开计数",
       "drawer.emptyroundmax.ph": "12",
-      "drawer.emptyroundmax.tip": "默认12·可改（0=不自动接住空轮）",
+      "drawer.emptyroundmax.tip": "默认12：最多自动续跑N个纯思考空轮；改0=绝不自动拖空轮（首个空轮即停、需手动继续）",
       "drawer.contentionmax": "争用自动压缩续跑·独立预算",
       "drawer.contentionmax.hint": "显存池争用（context_contention）走此小预算自动压缩续跑，与空轮/主链分开计数",
       "drawer.contentionmax.ph": "2",
@@ -1838,6 +1839,7 @@
       "spark.del.confirm": "Delete this note?",
       "spark.strip.ph": "Sudden idea? Jot it (Enter = newline, Ctrl+Enter = save)",
       "spark.strip.save": "Save note",
+      "spark.fav.section": "Frequently used notes (click to insert into the composer)",
       "spark.strip.toggle": "Notes (quick note)",
       /* ── Notes M2/M3 ── */
       "spark.status.done": "Done",
@@ -2538,7 +2540,7 @@
       "drawer.emptyroundmax": "Pure-thinking empty round — own budget",
       "drawer.emptyroundmax.hint": "A thinking-only stall is auto-carried on this small budget, counted separately from the main chain",
       "drawer.emptyroundmax.ph": "12",
-      "drawer.emptyroundmax.tip": "Default 12, editable (0 = do not auto-carry an empty round)",
+      "drawer.emptyroundmax.tip": "Default 12 = auto-carry up to N pure-thinking empty rounds; 0 = never auto-carry (stops on the first empty round, needs a manual continue)",
       "drawer.contentionmax": "Contention auto-compact — own budget",
       "drawer.contentionmax.hint": "Shared KV/VRAM-pool contention (context_contention) is auto-carried via compaction on this small budget, counted separately from the empty/main chains",
       "drawer.contentionmax.ph": "2",
