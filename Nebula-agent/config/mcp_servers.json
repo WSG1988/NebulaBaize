@@ -154,6 +154,15 @@
           "E:\\Nebula\\NebulaBaize\\Nebula-agent"
         ],
         "approval": "full"
+      },
+      {
+        "name": "自评相关性周期核对（只读记录观察）",
+        "task": "cd /d \"E:\\Nebula\\NebulaBaize\\Nebula-agent\" && python -X utf8 tools\\selfeval_correlation.py >> data\\selfeval_correlation.log 2>&1",
+        "roots": [
+          "E:\\Nebula\\NebulaBaize\\Nebula-agent"
+        ],
+        "approval": "full",
+        "daily_at": "02:00"
       }
     ]
   },
