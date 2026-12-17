@@ -70,6 +70,7 @@ stable id, of whatever is folded / will later be erased by compaction-archival**
   `parkFoldLedger` is a fire-and-forget POST, **de-duped by unique id**, and never throws or blocks
   the real chat request (when offline or the route is missing, the fold still happens, only the
   ledger lags).
+* **both fold-writer chains share lock + de-dup** (2026-12-18): chain A `cremator.park_folds` (the loop path) and chain B `http_server._ledger_append(dedup=True)` (the web-gateway fold the browser actually uses) share `cremator._lock_file` (an advisory OS lock on a `.lock` sibling -> cross-process mutual exclusion) + `_ledger_existing_ids` (one shared de-dup predicate), so the same id parks once across processes/turns. The panel hand-fill POST keeps its default `dedup=False` tail-wins append-only contract, and the recycle audit ledger is a separate ledger not part of fold de-dup. Regressions: `test_park_idempotency.py` (single-process serial) + `test_chainB_concurrent_park.py` (cross-process concurrency differential proving the LOCK load-bearing).
 * **consumer**: the "Fold ledger" panel in the settings drawer (modelled on the cold-archive
   manager): lists records newest-first; each row can "View original" (expand the verbatim body, GET
   `?id=` tail-wins) or "Copy original" (send the pre-fold result to the clipboard -- the paste-back

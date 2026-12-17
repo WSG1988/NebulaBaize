@@ -56,6 +56,7 @@
 * **producer**：`apiMessages` 给 dedup/seal 各传一个**可选 sink**（向后兼容：不传时折叠行为完全不变，
   仅额外顺带把原文 park 一份）；`parkFoldLedger` fire-and-forget POST，**按唯一 id 去重**、
   永不抛错/阻塞真实对话请求（离线或无路由时折叠照常发生、仅账本滞后）。
+* **两条 fold 写入链共用锁+去重**（2026-12-18）：链A `cremator.park_folds`（loop 调用）与链B `http_server._ledger_append(dedup=True)`（浏览器实际走的 web 网关 fold）共用 `cremator._lock_file`（`.lock` 旁文件 advisory OS 锁，跨进程互斥）+ `_ledger_existing_ids`（单一去重判据），故同一 id 跨进程/跨轮只 park 一次；面板手填 POST 走默认 `dedup=False` 保留 tail-wins append-only 有意契约，回收站审计账本是另一账本不参与 fold 去重。回归：`test_park_idempotency.py`（单进程串行）+ `test_chainB_concurrent_park.py`（跨进程并发差分，证锁 load-bearing）。
 * **consumer**：设置抽屉里的「折叠账本」面板（仿冷归档管理面板）：按新→旧列出记录，
   每行「查看原文」展开 verbatim body（GET `?id=` tail-wins）、「复制原文」把折叠前结果送回剪贴板
   （reversibility 的可粘贴回灌入口）。
