@@ -410,6 +410,6 @@ baseline 账本「速览最新回滚点」指针行正文绝不能含「上一�
 B 方案「送回收站」按钮门禁落点：复用 test_mem_cold_frontend.mjs（已 grab renderColdCard 喂 listing）补 [data-cold-trash] 计数+store key+DECOY，勿另造 boot；该 .mjs 是纯 CRLF（i/lf w/crlf），编辑用 normalize-to-LF 再写回转 CRLF，多行锚点三引号里须用 \n（文件纯 CRLF 故无损）
 前端「整组送回收站」类删除：复用现成 /api/recycle action:"trash"（notes 卡删
 …[truncated to 60000 chars]
-续做被打断任务时必跑 git diff/numstat 核实"上一轮声称的门禁扩展是否真落盘"——本轮坐实上轮 P2b/P3b 其实从未 commit(测试不在numstat里)，靠 readback+全套重跑坐实才补上
-COM Shell.Application 批量 MoveHere 多个 gitignored 脚手架会弹框卡死(连续240s超时)；清理一批 _q_* 须用 ParseName+InvokeVerb('delete') 逐个+轮询，或干脆留盘交给 tools/ 积压清理机制(都是gitignored运行态、无害)
-把 app_utils 顶格常量(MEM_FB_SELF_UP_MAX)做成 owner 可调: app_utils 内加模块级 var _selfUpMaxOverride=null + _memFbFactor 末参upMax优先读它; app.js 经典脚本同全局作用域写 _selfUpMaxOverride=settings值/10; 测试用 new Function box 暴露 setOverride 闭包改它测桥接 load-bearing
+(FULL output saved as tool-log id=tl_2d6face25778; call recall_tool_log("tl_2d6face25778") to read all 60534 chars)
+给「按行渲染 store 列表」的共享函数加可选末参(如 summaryEl)做旁路摘要时，必须确认所有其它调用点不传该参=>行为逐字节不变，并配 S4 类「不传参→旁路元素保持空」DECOY 证可选性 load-bearing。
+改 renderStoreLines 这类被多个 grab-closure 测试按旧签名/旧匹配窗口抓取的函数：加参数/插块会撑过旧 [\s\S]{0,N} 匹配或致命名注入缺参 ReferenceError，属正当契约漂移——更新断言放宽窗口/补注入 null，保留原 load-bearing 意图(仍锁调 memLineHeat/仍跑真实 body 渲染)，不回退功能。
