@@ -60,6 +60,15 @@ function boot() {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// dispatch a drag-family event with a dataTransfer shim so the production
+// delegation (closest-based) fires identically to a real browser.
+function fire(win, node, type) {
+  const ev = new win.Event(type, { bubbles: true, cancelable: true });
+  ev.dataTransfer = { effectAllowed: "", dropEffect: "", setData() {}, getData() { return ""; } };
+  node.dispatchEvent(ev);
+  return ev;
+}
+
 const main = async () => {
   console.log("=== 常用便签 (favourite notes) regression ===");
   const { win, doc, calls } = boot();
@@ -126,6 +135,26 @@ const main = async () => {
   doc.querySelector(`#spark-list .spark-item[data-id="${aId}"] .spark-fav`).click();   // fav A (newest favAt)
   const order = [...doc.querySelectorAll("#spark-fav-list .spark-fav__item")].map((el) => el.dataset.id);
   check("T7 fav strip sorts favAt desc (A first)", order[0] === aId, `order=${order}`);
+
+  // T8: drag-reorder the fav strip OVERRIDES the favAt default and persists.
+  let itemA = doc.querySelector(`#spark-fav-list .spark-fav__item[data-id="${aId}"]`);
+  let itemB = doc.querySelector(`#spark-fav-list .spark-fav__item[data-id="${bId}"]`);
+  check("T8 fav items draggable", itemA.getAttribute("draggable") === "true" && !!itemA.querySelector(".spark-fav__grip"),
+        `a=${itemA.getAttribute("draggable")} grip=${!!itemA.querySelector(".spark-fav__grip")}`);
+  fire(win, itemA, "dragstart");
+  fire(win, itemB, "dragover");
+  fire(win, itemB, "drop");
+  let order2 = [...doc.querySelectorAll("#spark-fav-list .spark-fav__item")].map((el) => el.dataset.id);
+  check("T8 drag A onto B puts B first (override)", order2[0] === bId, `order=${order2}`);
+  // DECOY: an explicit re-render reads the persisted order back from the store (not in-memory only).
+  win.eval("renderSparkFavStrip();");
+  let order3 = [...doc.querySelectorAll("#spark-fav-list .spark-fav__item")].map((el) => el.dataset.id);
+  check("T8-DECOY re-render keeps custom order (persisted through store)", order3[0] === bId, `order=${order3}`);
+  // DECOY 2: un-favourite B now that favOrder has B first -> favOrder drops B, order stays clean.
+  doc.querySelector(`#spark-list .spark-item[data-id="${bId}"] .spark-fav`).click();
+  let order4 = [...doc.querySelectorAll("#spark-fav-list .spark-fav__item")].map((el) => el.dataset.id);
+  check("T8-DECOY2 unfav removes B from list AND favOrder (A sole, no ghost)",
+        order4.length === 1 && order4[0] === aId, `order=${order4}`);
 
   console.log();
   if (FAILURES.length) {

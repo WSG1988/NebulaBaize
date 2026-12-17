@@ -8226,6 +8226,7 @@ let sparkSortMode = store.get("spark.sortMode", "time");   // [排序方式 2026
 let sparkGroupsCollapsed = store.get("spark.groups", { pending: false, executed: false }) || { pending: false, executed: false };   // [分组折叠 2026-11-24] time-mode executed/unexecuted section headers can collapse to keep a long list readable. Own key; shape-guarded so a stale value can't break rendering.
 const sparkSel = new Set();             // ids selected for bulk delete
 let sparkDragId = null;                 // id being dragged
+let favDragId = null;                   // [常用便签 2026-12-18] fav-strip reorder id being dragged
 
 function getSparks() { return store.get("spark", []); }
 function setSparks(arr) { store.set("spark", arr); updateSparkBadge(); }
@@ -8685,6 +8686,8 @@ function toggleSparkFav(id) {
   if (!s) return;
   s.fav = !s.fav;
   s.favAt = s.fav ? Date.now() : null;
+  const fo = store.get("spark.favOrder", null);
+  if (Array.isArray(fo) && fo.indexOf(id) >= 0) { store.set("spark.favOrder", fo.filter((x) => x !== id)); }
   setSparks(arr);
   renderSpark();
   renderSparkFavStrip();
@@ -8730,17 +8733,43 @@ function pushSparkToComposer(id) {
   input.focus();
 }
 // Paint the composer's fav strip: fav-only notes, favAt desc (most recent fav first).
+// [常用便签 2026-12-18] fav ordering: a user can drag-reorder the strip, which
+// overrides the default favAt-desc. The explicit order lives in its OWN key
+// "spark.favOrder" so it never collides with the note-list sparkSortMode. favs not
+// yet in that list (newly favourited) fall back to favAt-desc and append at the tail.
+function orderedFavList() {
+  const favs = getSparks().filter((s) => s.fav && !s.archived);
+  const order = store.get("spark.favOrder", null);
+  if (Array.isArray(order) && order.length) {
+    const byId = new Map(favs.map((s) => [s.id, s]));
+    const out = [];
+    for (const id of order) { if (byId.has(id)) { out.push(byId.get(id)); byId.delete(id); } }
+    const rest = [...byId.values()].sort((a, b) => (b.favAt || 0) - (a.favAt || 0));
+    return out.concat(rest);
+  }
+  return favs.sort((a, b) => (b.favAt || 0) - (a.favAt || 0));
+}
+function reorderFav(dragId, dropId) {
+  if (!dragId || dragId === dropId) return;
+  const cur = orderedFavList().map((s) => s.id);
+  const from = cur.indexOf(dragId), to = cur.indexOf(dropId);
+  if (from < 0 || to < 0) return;
+  const [moved] = cur.splice(from, 1);
+  cur.splice(to, 0, moved);
+  store.set("spark.favOrder", cur);   // persist the full current fav order
+  renderSparkFavStrip();
+}
 function renderSparkFavStrip() {
   const list = $("spark-fav-list");
   if (!list) return;
-  const favs = getSparks().filter((s) => s.fav && !s.archived);
-  favs.sort((a, b) => (b.favAt || 0) - (a.favAt || 0));
+  const favs = orderedFavList();
   if (!favs.length) {
     list.innerHTML = '<div class="spark-fav__empty muted small" data-i18n="spark.fav.empty">' + esc(t("spark.fav.empty")) + "</div>";
     return;
   }
   list.innerHTML = favs.map((s) =>
-    '<div class="spark-fav__item" role="option" data-id="' + s.id + '" tabindex="0">' +
+    '<div class="spark-fav__item" role="option" data-id="' + s.id + '" tabindex="0" draggable="true">' +
+      '<span class="spark-fav__grip" aria-hidden="true"></span>' +
       '<span class="spark-fav__text"></span>' +
       '<button type="button" class="st-btn st-btn--small st-btn--primary spark-fav__push" data-id="' + s.id + '" data-i18n="spark.fav.push">推入正文</button>' +
     "</div>").join("");
@@ -9048,6 +9077,34 @@ function bindSparks() {
     if (!strip.hidden) { renderSparkFavStrip(); const i = $("spark-strip-input"); if (i) i.focus(); }
   };
   const favList = $("spark-fav-list");
+  if (favList) favList.addEventListener("dragstart", (e) => {
+    const item = e.target.closest(".spark-fav__item");
+    if (!item) return;
+    favDragId = item.dataset.id;
+    item.classList.add("dragging");
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = "move";
+      try { e.dataTransfer.setData("text/plain", favDragId); } catch (_) { /* jsdom */ }
+    }
+  });
+  if (favList) favList.addEventListener("dragend", () => {
+    if (favList) favList.querySelectorAll(".spark-fav__item.dragging").forEach((el) => el.classList.remove("dragging"));
+    favDragId = null;
+  });
+  if (favList) favList.addEventListener("dragover", (e) => {
+    const item = e.target.closest(".spark-fav__item");
+    if (!item || item.dataset.id === favDragId) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+  });
+  if (favList) favList.addEventListener("drop", (e) => {
+    const item = e.target.closest(".spark-fav__item");
+    if (!item || !favDragId) return;
+    e.preventDefault();
+    reorderFav(favDragId, item.dataset.id);
+    favDragId = null;
+    if (favList) favList.querySelectorAll(".spark-fav__item.dragging").forEach((el) => el.classList.remove("dragging"));
+  });
   if (favList) favList.addEventListener("click", (e) => {
     const btn = e.target.closest(".spark-fav__push");
     if (btn) { pushSparkToComposer(btn.dataset.id); return; }
