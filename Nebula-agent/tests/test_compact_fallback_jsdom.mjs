@@ -63,6 +63,8 @@ win.eval(appCode + `
   setFailure: (o) => { _lastCompactFailure = o; },
   renderDebug: () => { try { renderDebug(); } catch (e) { } },
   t: (k, p) => t(k, p),
+  getCompactCount: () => compactCount,
+  setCompactCount: (v) => { compactCount = v; },
 };`);
 const api = win.__api;
 const $ = (id) => win.document.getElementById(id);
@@ -141,6 +143,25 @@ if (list) {
   const stale = ($("debug-list") || {}).innerHTML || "";
   check("L5: a >30-min-old failure is NOT shown (the time-window guard is load-bearing)",
         stale.indexOf("Compact summary failed") < 0);
+}
+
+// --- L6: the compactCount bugfix on the REAL fallback path (compactLocalTrimFallback is a
+//     compaction, but the old code ++ed ONLY in streamAssistant -> a fallback session read 0). ---
+{
+  api.setMaxCtx(200000); api.setTarget(5);
+  api.setCompactCount(0);
+  api.setMessages(makeHistory());          // clearly over budget -> trim will actually shrink
+  api.trimFallback();                      // real call (not a stub):
+  check("L6a: a real fallback trim increments compactCount exactly once (the fix)",
+        api.getCompactCount() === 1, "count=" + api.getCompactCount());
+
+  // DECOY: an already-under-budget chat -> the early `tail >= origLen` return runs and frees nothing.
+  // The ++ must NOT fire for a no-op compaction; if it were placed before that return this flips red.
+  api.setCompactCount(0);
+  api.setMessages([{ role: "user", content: "short" }, { role: "assistant", content: "tiny reply" }]);
+  api.trimFallback();
+  check("DECOY L6b: an under-budget no-op trim does NOT increment (the ++ is on the success path)",
+        api.getCompactCount() === 0, "count=" + api.getCompactCount());
 }
 
 console.log("\nCOMPACT-FALLBACK: " + (FAILURES.length ? "FAILURES: " + FAILURES.join(", ") : "ALL PASSED"));

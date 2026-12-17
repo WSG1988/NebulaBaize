@@ -4181,7 +4181,7 @@ function renderInspector() {
       : esc(t("insp.compact.autooff"))];
     const blockReason = __SS().autocompact && !pendingCompact && !pendingResume ? autoCompactBlockReason() : null;
     if (blockReason) htmlBits.push(esc(blockReason));
-    if (compactCount) htmlBits.push(esc(t("insp.compact.count", {n: compactCount})));
+    htmlBits.push(esc(t("insp.compact.count", {n: compactCount})));   // [B 2026-12] always show the count (incl. 0) beside the auto-compress line
     const html = htmlBits.join(" · ");
     if (note.dataset._h !== html) { note.innerHTML = html; note.dataset._h = html; }
     note.dataset.state = pendingCompact ? "busy" : __SS().autocompact ? "on" : "off";
@@ -4624,6 +4624,10 @@ function compactLocalTrimFallback() {
   messages = [{role: "system", content: placeholder}, ...tail]; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages);
   if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastPromptTokens", 0); if (typeof AppState !== "undefined" && AppState.set) AppState.set("lastCacheTokens", 0);
   try { saveChat(); renderChat(); } catch (e) { /* persistence/render blip: the in-memory trim already stands */ }
+  compactCount++;   // [compact-count bugfix 2026-12] a local trim IS a compaction: without this the
+                    // count stayed 0 for every session that compacted via this fallback (the LLM-only
+                    // ++ in streamAssistant was the sole increment). Single source; only the success
+                    // path reaches here (the "nothing to free" return above is past this point).
   toast("info", t("insp.compact.localtrim.title"), `${origLen} \u2192 ${messages.length} ${t("insp.compact.msgs")}`, 9000);
 }
 
