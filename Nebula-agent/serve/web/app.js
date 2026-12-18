@@ -1293,7 +1293,9 @@ async function loadRuntimeConfig() {
   $("rt-form").innerHTML = rtKeys.map((k, i) => {
     const id = `rt-${i}`, v = k.value;
     const text = v == null ? "" : String(v);
-    const input = `<input class="st-input" id="${id}" size="6" type="number" step="any" min="0" ` +
+    const mn = (k.min != null ? k.min : 0);                 // per-key floor (timeout_s -> 10)
+    const mx = (k.max != null ? ` max="${k.max}"` : "");    // per-key ceiling (timeout_s -> 3600)
+    const input = `<input class="st-input" id="${id}" size="6" type="number" step="any" min="${mn}"${mx} ` +
       `value="${esc(text)}" placeholder="${t("about.cfg.default")}" autocomplete="off">`;
     return `<label for="${id}" title="${esc(k.help)}">${esc(rtHelp(k))}<code>${esc(k.key)}</code></label>${input}`;
   }).join("");
@@ -1307,7 +1309,9 @@ $("rt-save").addEventListener("click", async () => {
     const s = el.value.trim();
     if (s === "") return;                                         // leave as-is → server default
     const num = Number(s);
-    if (!isFinite(num) || num < 0) { bad = true; return; }
+    if (!isFinite(num)) { bad = true; return; }
+    if (k.min != null ? num < k.min : num < 0) { bad = true; return; }   // honour per-key floor
+    if (k.max != null && num > k.max) { bad = true; return; }            // honour per-key ceiling
     if (num !== k.value) set[k.key] = num;                        // only the values that changed
   });
   if (bad) { toast("error", t("toast.rt.bad.title"), t("toast.rt.bad.msg"), 6000); return; }

@@ -87,5 +87,30 @@ check('STRATA_SHELL_MAX_TIMEOUT", 300, 30, 3600' in shell,
 check('3600' in shell and '3600' in browser,
       'C13b both per-server files carry a 3600 ceiling upper bound')
 
+
+# ---- C14: BACKEND single source — http_server._RT_EXEC_RANGES for timeout_s MUST reference
+#      the SAME executor constants configure() clamps with, never hardcoded 10/3600. This is
+#      what makes the drawer's displayed range and the live clamp one and the same. ----
+hs = io.open(os.path.join(ROOT, 'runtime', 'http_server.py'), 'rb').read().decode('utf-8')
+mrange = re.search(r'_RT_EXEC_RANGES\s*=\s*\{(.*?)\}', hs, re.S)
+check(mrange is not None, 'C14a static: _RT_EXEC_RANGES dict present in http_server')
+if mrange:
+    body = mrange.group(1)
+    check('_executor.MCP_TIMEOUT_MIN' in body and '_executor.MCP_TIMEOUT_MAX' in body,
+          'C14b range references executor constants (single source, not hardcoded)')
+    # DECOY load-bearing: a hardcoded numeric tuple inside the dict would defeat single source.
+    check(re.search(r'\(\s*\d', body) is None,
+          'C14c no hardcoded numeric bound inside _RT_EXEC_RANGES (would drift from clamp)')
+
+# ---- C15: FRONT-END single source — the card renders + validates from k.min/k.max (the
+#      payload), NOT a hardcoded timeout number. Mirrors the code; proves no second source. ----
+ap = io.open(os.path.join(ROOT, 'serve', 'web', 'app.js'), 'rb').read().decode('utf-8')
+check('const mn = (k.min != null ? k.min : 0)' in ap and
+      'const mx = (k.max != null ? ` max="${k.max}"` : "")' in ap,
+      'C15a render reads per-key min/max from the payload (k.min/k.max)')
+check('if (k.min != null ? num < k.min : num < 0)' in ap and
+      'if (k.max != null && num > k.max)' in ap,
+      'C15b rt-save validation honours per-key floor + ceiling from the payload')
+
 print('MCP-TIMEOUT-CLAMP: ' + ('ALL GREEN' if not fail else '%d FAIL' % len(fail)))
 sys.exit(1 if fail else 0)

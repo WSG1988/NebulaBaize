@@ -4295,6 +4295,13 @@ class GatewayHandler(BaseHTTPRequestHandler):
                                    "text is saved to the tool-log and recoverable via recall_tool_log(id)."),
     }
 
+    # Display/validation ranges for executor keys, sourced from the SAME constants
+    # executor.configure() clamps with (single source -> the shown range can never drift
+    # from the actual clamp). timeout_s -> [10,3600]; keys with no entry stay unbounded.
+    _RT_EXEC_RANGES = {
+        "timeout_s": (_executor.MCP_TIMEOUT_MIN, _executor.MCP_TIMEOUT_MAX),
+    }
+
     _RT_CAP_KEYS = {           # live in gw_state, applied to each tool result stored in history
         "tool_result_cap": (10000, "Tool-result history cap (chars): tool outputs longer than this in the "
                                    "live history are head/tail truncated inline; the full text is saved to the "
@@ -4321,8 +4328,13 @@ class GatewayHandler(BaseHTTPRequestHandler):
                 keys.append({"key": k, "kind": "number", "value": getattr(self.state, k, dft),
                              "default": dft, "help": help_, "scope": "loop", "live": True})
             for k, (dft, help_) in self._RT_EXEC_KEYS.items():
-                keys.append({"key": k, "kind": "number", "value": cd.get(k, dft),
-                             "default": dft, "help": help_, "scope": "executor", "live": True})
+                entry = {"key": k, "kind": "number", "value": cd.get(k, dft),
+                         "default": dft, "help": help_, "scope": "executor", "live": True}
+                rng = self._RT_EXEC_RANGES.get(k)
+                if rng:
+                    entry["min"] = rng[0]
+                    entry["max"] = rng[1]
+                keys.append(entry)
             for k, (dft, help_) in self._RT_CAP_KEYS.items():
                 keys.append({"key": k, "kind": "number", "value": getattr(self.state, k, dft),
                              "default": dft, "help": help_, "scope": "loop", "live": True})
