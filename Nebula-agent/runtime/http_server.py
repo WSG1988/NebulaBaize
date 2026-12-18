@@ -4287,7 +4287,7 @@ class GatewayHandler(BaseHTTPRequestHandler):
     }
     _RT_EXEC_KEYS = {           # live in executor module-level DEFAULTS / SERVER_TIMEOUT_S
         "timeout_s":        (330, "Per-command timeout (seconds): one individual tool call may run this long "
-                                 "before failing."),
+                                 "before failing. Range 10-3600; out-of-range values are clamped to this window."),
         "server_timeout_s": (1800, "Per-server cumulative timeout (seconds): one MCP server's total wall time "
                                   "across the turn. 0 = unlimited."),
         "max_result_chars": (30000, "Tool-result truncation (characters): tool outputs longer than this are "
