@@ -410,7 +410,7 @@ baseline 账本「速览最新回滚点」指针行正文绝不能含「上一�
 B 方案「送回收站」按钮门禁落点：复用 test_mem_cold_frontend.mjs（已 grab renderColdCard 喂 listing）补 [data-cold-trash] 计数+store key+DECOY，勿另造 boot；该 .mjs 是纯 CRLF（i/lf w/crlf），编辑用 normalize-to-LF 再写回转 CRLF，多行锚点三引号里须用 \n（文件纯 CRLF 故无损）
 前端「整组送回收站」类删除：复用现成 /api/recycle action:"trash"（notes 卡删
 …[truncated to 60000 chars]
-(FULL output saved as tool-log id=tl_efd89bb01532; call recall_tool_log("tl_efd89bb01532") to read all 60503 chars)
-本工作区（NebulaBaize/Nebula-agent）serve/web/app.js 是纯 LF（i/lf w/lf），与旧记忆「app.js 是 CRLF」不同；锚点编辑用 \n、写回保持 LF，node --check + 跑对应 jsdom 门禁后才算完成
-浮层「动作即关层」设计：关闭调用放按钮委托层（closest 命中分支内），不放被复用的业务函数内部——批量/键盘等其他调用方行为不变；先执行业务动作再关层（确保正文已接住内容）
-test_spark_fav_jsdom.mjs 的 T7/T8 拖拽排序断言依赖「fav 列表恰好 A/B 两项」的状态；新增断言若 addSpark/fav 新便签会扰动它，须把新断言排在 T8-DECOY2 之后而非 T6 之后
+(FULL output saved as tool-log id=tl_d70136996f31; call recall_tool_log("tl_d70136996f31") to read all 60495 chars)
+诊断"某数据是否存在于别处"时，用「值精确等于」匹配，不能只用子串 `in raw_text`——刚跑过的诊断输出会被写进会话 tool result，令 sid 在原始文本里"present"却从未作为值出现（本轮 9 个孤儿全被此假信号骗过一次）
+反向自测的破坏锚必须保证「语法仍合法」：只改关键字留孤立 except、或整段摘除含深层缩进的 try 块，都会造成 SyntaxError 而红因不当；正解是改一个不影响的类型名（如 `except Exception` -> `except ZeroDivisionError`），让红因落在语义上
+打 baseline tag 必须与「补登中英账本速览指针」同一轮完成：只打 tag 不补登会让 test_ledger_speedview_pointer S5 立刻红（本轮实测踩中）
