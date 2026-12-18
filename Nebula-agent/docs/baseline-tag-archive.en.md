@@ -16,7 +16,8 @@ Baseline tag names always use the REAL system day on which the git command actua
 
 ## Current rollback point (overview · this section is authoritative)
 > Current release-point pointer: see the dedicated section `## v0.1.5 (current release point)` below — release point `v0.1.5` (commit `a48a59ebaf964fa34dd4483341bed8748789b564` = `a48a59e`), full suite --full 418 PASS / 0 FAIL, post-green confirms WORKING ROLLBACK POINT; release points are pushed to the remote per convention.
-> Current latest rollback point = `v-baseline-2026-12-18-i` (commit `2faf272`, pins this round's "a session REAPPEARING in ui_state now back-fills its orphan ledger bucket": ui_state.json is the only source of the sid->workspace mapping and is an ephemeral front-end snapshot, so once a session leaves it the mapping is unrecoverable (measured: turn.jsonl / rounds.jsonl / recall-ledger.jsonl all lack the field) and the resurrecting POST is the only chance. Adds `ledger_acc.backfill_orphans` / `backfill_from_sessions` plus a best-effort `_api_store` hook (a back-fill failure must not downgrade an already-saved store into a 500).)
+> Current latest rollback point = `v-baseline-2026-12-18-j` (commit `411a30d`, pins this round's two deliverables: (1) a **reverse self-test** for the ui_state resurrection back-fill -- `tests/test_ui_store_hook_isolation.py` (H8: a non-OSError must still be swallowed / H9: OSError likewise degrades to a warning / H10: DECOY proving the protective try/except is load-bearing; all three drive the real GatewayHandler._api_store) -- and (2) fixes to two pre-existing gates polluted by an e2e synthetic bucket (the empty-sid invariant and a lagging speedview pointer). Full --full RC=0 with zero FAILs; post-green checked out v-baseline-2026-12-18-i and confirmed it is a working rollback point.)
+> Current latest rollback point = `v-baseline-2026-12-18-i` (previous) (commit `2faf272`, pins this round's "a session REAPPEARING in ui_state now back-fills its orphan ledger bucket": ui_state.json is the only source of the sid->workspace mapping and is an ephemeral front-end snapshot, so once a session leaves it the mapping is unrecoverable (measured: turn.jsonl / rounds.jsonl / recall-ledger.jsonl all lack the field) and the resurrecting POST is the only chance. Adds `ledger_acc.backfill_orphans` / `backfill_from_sessions` plus a best-effort `_api_store` hook (a back-fill failure must not downgrade an already-saved store into a 500).)
 > Current latest rollback point = `v-baseline-2026-12-18-h` (previous) (commit `6736c9da1e9dff98519f80bc2acf66f6a6df9b8b` = `6736c9d`, pins this round's "the Cremator history line now reports per-workspace accumulation". The task-panel subline used to show the whole-machine total (75.9 MB), which said nothing about the workspace actually open. `ledger_acc.totals_for_workspace(sids)` sums over a set of session ids with the same monotonic-only-grow / dedupe-by-id semantics as `totals()`. `runtime/http_server.py` adds `_cremator_ws_sids()`, which maps `sessions[].workspace` in `ui_state.json` back to session ids (ledger buckets store only bare session ids and carry no workspace field, so this is the only possible source of attribution) and adds an `acc_workspace` field to stats. Both front-end read sites prefer the new field and fall back to `acc_total`, then to the old figure, so an older gateway does not error. Both caveats are MEASURED, not assumed: the empty-session-id bucket is 46% of the whole machine but is a leftover from when folds carried no sid (the live ledger has 313 records with `empty-sid=0`, so it no longer grows) and is therefore EXCLUDED here; and only 33% of existing buckets can be attributed via `ui_state`, making this an honest "known-attribution" figure rather than an exact partition. Evidence: `/api/ledger` really returns `acc_workspace={723283 B,150}` against `acc_total={78363217 B,870}`; `tests/test_ledger_acc.py` 20/20 PASS including the exclude-empty-key DECOY; full `run_tests.py` -> `REGRESSION: ALL GREEN`.)
 > Current latest rollback point (previous) = `v-baseline-2026-12-18-g`
 > Current latest rollback point (previous) = `v-baseline-2026-12-18-f` (commit `7b1aa6498af4328261e5bf19712d04c9a189e1d1` = `7b1aa64`, pinning this round's "scope ladder as a single data table + a global entry's direct route back to its workspace". The root cause was three separate judgements: nextScopeUp/nextScopeDown were two hand-written functions kept in agreement by eye, and neither was tied to "which tiers this workspace actually holds". (1) app_utils.js gains the SCOPE_LADDER four-rung table (workspace->project->group->global); each rung declares both parent (narrower) and child (wider), and both directions are now derived from that one table, so they can no longer disagree. (2) The project rung is what turns nextScopeUpSkip from "not required" into genuinely load-bearing: an ungrouped workspace holds no project, so a group-tier line's adjacent rung is exactly that, the adjacent chain cannot reach anywhere, and only the skip helper crosses it. (3) The reported "a global entry can only come down to a group" follows from the same fact: global's adjacent rung below is project, which an ungrouped workspace does not hold, so the chain has nowhere to go -- hence nextScopeDownSkip, which steps over nameless rungs straight to the workspace. promoteEntry/demoteEntry now use the skip helpers too (the destination a button promises must be the destination it performs); storePath/auditPath gain the project branch (inside the workspace at .Nebula-memory/projects/), without which a line promoted to the project tier would be silently written back into the workspace file. Verification: tests/test_scope_move_dests.mjs rewritten against the real ladder, 49 checks all green, including a D-series DECOY (strip nextScopeUpSkip and an ungrouped workspace line has nowhere to go) and an E-series DECOY (strip nextScopeDownSkip and a global line cannot get home); the hardcoded tier names in test_auto_memory.mjs and test_memo_tips_jsdom.mjs are now read back from the ladder so a future rung cannot silently stale them; tools\run_tests.py --full reports REGRESSION (incl. post-green): ALL GREEN and VERDICT: TAG IS A WORKING ROLLBACK POINT; git diff --numstat equals --ignore-cr-at-eol (311/123), proving zero line-ending churn. Named from the real system date at git runtime, 2026-12-18, letter f. **Local tag, not pushed per convention; the E/F dual-drive bundles are the fallback.**)
@@ -2628,3 +2629,43 @@ git checkout -b restore-v0.1.5 v0.1.5
 # or inspect without switching: git show v0.1.5 --stat
 ```
 
+
+## Known un-attributable orphan buckets (three sources exhausted on 2026-12-18 -- do not re-query)
+
+`ledger_acc.json` holds 9 buckets carrying only `saved_bytes`/`count` with no `ws`. Every
+plausible source of the mapping has been measured and **none can rescue them**, so this batch
+is permanently marked "un-attributable" -- no need to re-check:
+
+| # | sid (truncated) | saved_bytes | count | note |
+|---|---|---|---|---|
+| 1 | `(empty string)` | 79121630 | 397 | 83.9% of all machine bytes, **un-splittable by construction**: the fold details predate de-duplication and there is no key left to distribute by |
+| 2 | `21276275-03d6-…` | 3313118 | 12 | |
+| 3 | `d2990115-c012-…` | 2683690 | 272 | |
+| 4 | `0bdff3c5-d0aa-…` | 2080218 | 22 | |
+| 5 | `ec0f03c0-968f-…` | 541806 | 17 | |
+| 6 | `2a2ebe6b-ee5e-…` | 315132 | 10 | |
+| 7 | `d7f68800-75c6-…` | 168210 | 5 | |
+| 8 | `convB` | 6790 | 1 | synthetic sentinel, not a real session |
+| 9 | `convA` | 5790 | 1 | synthetic sentinel, not a real session |
+
+**The three sources, all exhausted (all dead ends -- do not re-query)**
+
+1. `data/ui_state.json` -- its 11 live sessions have **zero overlap** with these 9 sids.
+   Diagnostic trap: testing presence with a substring `in raw_text` reports "all 9 present",
+   a **false signal**, because they appear only as the text of diagnostic output I had just
+   run inside a session's tool result. Match on "value exactly equals" instead.
+2. `data/audit.jsonl` -- MCP management audit; fields are only `ts`/`type`/`server`/`backup`,
+   no sid/workspace.
+3. The four backups `ledger_acc.json.prerecompute` / `.preclean.bak` / `.before-recompute` /
+   `.prededup.bak` -- all `with_ws=0`; every one predates the introduction of the `ws` field.
+
+**Root cause (by design, not an oversight)**: `ui_state.json` is the only source of the
+`sid->workspace` mapping and it is an ephemeral front-end snapshot; once a session leaves it
+the mapping is gone for good. `turn.jsonl` / `rounds.jsonl` / `recall-ledger.jsonl` were each
+measured to carry **no workspace field**. So the one and only chance is the save in which the
+session reappears in `ui_state` -- now handled by `ledger_acc.backfill_orphans()` and the
+`_api_store` hook (see commit 2faf272), so future folds will not become orphans at all.
+
+**Implication**: within the per-workspace denominator, these 88,236,384 bytes (94.8% of the
+ledger's 93,028,601) will never be attributable to a workspace. Keep this known gap in mind
+when reading per-workspace numbers; it is not a bug.

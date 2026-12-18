@@ -13,7 +13,8 @@ baseline tag 的名字一律用 git 命令**实际运行时的系统真实日期
 
 ## 当前回滚点（速览 · 以本节为准）
 > 当前发布点指针见下方独立节 `## v0.1.5（当前发布点）`：release 点 `v0.1.5`（commit `a48a59ebaf964fa34dd4483341bed8748789b564` = `a48a59e`），全套 --full 418 PASS / 0 FAIL，post-green 坐实 WORKING ROLLBACK POINT；release 点按惯例已推远端。
-> 当前最新回滚点 = `v-baseline-2026-12-18-i`（commit `2faf272`，固化本轮「会话从 ui_state 复活时自动回填孤儿账本桶」：ui_state 是 sid->workspace 的唯一真源且为前端快照，会话一旦离开即永久不可归属（实测 turn.jsonl / rounds.jsonl / recall-ledger.jsonl 三者均无该字段），故复活那次 POST 是唯一时机。新增 `ledger_acc.backfill_orphans` / `backfill_from_sessions` 与 `_api_store` best-effort 钩子（回填故障不得把已成功的保存降级成 500）。）
+> 当前最新回滚点 = `v-baseline-2026-12-18-j`（commit `411a30d`，固化本轮两项：①ui_state 复活回填的**反向自测** `tests/test_ui_store_hook_isolation.py`（H8 非 OSError 也必须被吞 / H9 OSError 同样降级 / H10 DECOY 证保护承重；三态均驱动真实 GatewayHandler._api_store），②被 e2e 合成桶污染的两处既有门禁修复（empty_sid 不变量、速览指针滞后）。全套 --full RC=0、0 条 FAIL，post-green 已 checkout v-baseline-2026-12-18-i 复验为可用回滚点。）
+> 当前最新回滚点 = `v-baseline-2026-12-18-i`（上一）（commit `2faf272`，固化本轮「会话从 ui_state 复活时自动回填孤儿账本桶」：ui_state 是 sid->workspace 的唯一真源且为前端快照，会话一旦离开即永久不可归属（实测 turn.jsonl / rounds.jsonl / recall-ledger.jsonl 三者均无该字段），故复活那次 POST 是唯一时机。新增 `ledger_acc.backfill_orphans` / `backfill_from_sessions` 与 `_api_store` best-effort 钩子（回填故障不得把已成功的保存降级成 500）。）
 > 当前最新回滚点 = `v-baseline-2026-12-18-h`（上一）（commit `6736c9da1e9dff98519f80bc2acf66f6a6df9b8b` = `6736c9d`，固化本轮「惜字炉历史行改为『本工作区累计折叠』」：任务面板副行原显示全机累计（75.9MB）而不反映当前工作区。`ledger_acc.totals_for_workspace(sids)` 按会话 id 集合求和（单调只增、按 id 去重，语义与 `totals()` 一致）。`runtime/http_server.py` 新增 `_cremator_ws_sids()`，从 `ui_state.json` 的 `sessions[].workspace` 反查会话 id（账本桶只存裸会话 id、不带工作区字段，此处是唯一归属来源），stats 新增 `acc_workspace`。前端两处取数优先读新字段并依次回退 `acc_total`、旧口径，旧网关不报错。口径约束均经实测得出：空会话 id 桶占全机 46% 但属「折叠记录不带 sid」时代的历史残留（现活跃账本 313 条 `empty-sid=0`，已不再增长）故本口径排除它；现存桶仅 33% 能被 `ui_state` 归属，故这是「已知归属部分」的诚实口径而非精确切分。证据：`/api/ledger` 真返回 `acc_workspace={723283 B,150}` 对 `acc_total={78363217 B,870}`；`tests/test_ledger_acc.py` 20/20 PASS（含排除空键桶的 DECOY 差分）；全套 `run_tests.py` -> `REGRESSION: ALL GREEN`。）
 > 当前最新回滚点（上一） = `v-baseline-2026-12-18-g`
 > 当前最新回滚点（上一） = `v-baseline-2026-12-18-f`（commit `7b1aa6498af4328261e5bf19712d04c9a189e1d1` = `7b1aa64`，固化本轮「作用域梯子改为单层数据表 + 全局条目直达工作区」。根因是三处各写各的判据：nextScopeUp/nextScopeDown 是两个手写函数靠肉眼保持一致，且与「工作区实际持有哪几层」的判据脱节。① app_utils.js 新增 SCOPE_LADDER 四层表（workspace→project→group→global），每层同时声明 parent（更窄）与 child（更宽），两个方向改为从同一张表推导，不可能再各说各话；② project 层的存在使 nextScopeUpSkip 从「非必需」变为真正 load-bearing——无分组工作区不持有 project，一条 group 层记忆的相邻层就是它，沿相邻链走不通，必须靠 skip 助手跨过去；③ 主人报的「全局条目只能降到分组」由此坐实：全局的相邻下一层是 project，无分组工作区不持有它，链上无路可走，故新增 nextScopeDownSkip 跨过无名称层直达工作区；promoteEntry/demoteEntry 同步改用 skip 助手（按钮承诺的落点必须等于实际落点）；storePath/auditPath 补 project 分支（工作区内 .Nebula-memory/projects/），否则升到 project 层的记忆会被静默写回工作区文件。验证：tests/test_scope_move_dests.mjs 重写为对照真实梯子共 49 项全绿，含 D 系列 DECOY（剥掉 nextScopeUpSkip 则无分组工作区记忆无处可去）与 E 系列 DECOY（剥掉 nextScopeDownSkip 则全局条目回不了家）；test_auto_memory.mjs / test_memo_tips_jsdom.mjs 的硬编码层名改为从梯子读回，日后增删层不会再让测试悄悄过期；tools\run_tests.py --full 跑出 REGRESSION (incl. post-green): ALL GREEN、VERDICT: TAG IS A WORKING ROLLBACK POINT；git diff --numstat 与 --ignore-cr-at-eol 两数相等（311/123）证零行尾污染。命名取 git 运行时系统真实日 2026-12-18，续位 f。**本地 tag、按惯例未推远端，E/F 双盘 bundle 兜底。**）
@@ -2868,3 +2869,38 @@ git checkout -b restore-v0.1.5 v0.1.5
 # 或只看不切：git show v0.1.5 --stat
 ```
 
+
+## 已知不可归属孤儿桶（2026-12-18 实测穷尽三源 · 后续勿重查）
+
+`ledger_acc.json` 中有 9 个桶只有 `saved_bytes`/`count` 而无 `ws`。已实测穷尽全部
+可能的归属来源，**三个源均无法救回**，故这批桶永久标记为「不可归属」，无需重查：
+
+| # | sid（截断） | saved_bytes | count | 备注 |
+|---|---|---|---|---|
+| 1 | `(空字符串)` | 79121630 | 397 | 占全机字节 83.9%，**按构造不可拆**：折叠明细早于去重已丢失，无任何键可分 |
+| 2 | `21276275-03d6-…` | 3313118 | 12 | |
+| 3 | `d2990115-c012-…` | 2683690 | 272 | |
+| 4 | `0bdff3c5-d0aa-…` | 2080218 | 22 | |
+| 5 | `ec0f03c0-968f-…` | 541806 | 17 | |
+| 6 | `2a2ebe6b-ee5e-…` | 315132 | 10 | |
+| 7 | `d7f68800-75c6-…` | 168210 | 5 | |
+| 8 | `convB` | 6790 | 1 | 合成哨兵，非真实会话 |
+| 9 | `convA` | 5790 | 1 | 合成哨兵，非真实会话 |
+
+**已穷尽的三个源（结论：全部无效，勿再重查）**
+
+1. `data/ui_state.json` —— 现存 11 个会话与这 9 个 sid **零交集**。
+   注意诊断陷阱：用子串 `in raw_text` 判存在会得到「9 个全部 present」的**假信号**，
+   因为它们只作为刚跑完的诊断输出文本出现在会话 tool result 里；须按「值精确等于」匹配。
+2. `data/audit.jsonl` —— MCP 管理审计，字段仅 `ts`/`type`/`server`/`backup`，无 sid/workspace。
+3. 四份历史备份 `ledger_acc.json.prerecompute` / `.preclean.bak` / `.before-recompute` /
+   `.prededup.bak` —— 全部 `with_ws=0`，它们都早于 `ws` 字段的引入。
+
+**根因（设计层面，不是遗漏）**：`ui_state.json` 是 `sid->workspace` 的唯一真源，而它是
+前端快照；会话一旦离开它，归属即永久不可恢复。`turn.jsonl` / `rounds.jsonl` /
+`recall-ledger.jsonl` 三者经实测**均不带 workspace 字段**。因此唯一时机就是会话在
+`ui_state` 中重新出现的那一次保存 —— 已由 `ledger_acc.backfill_orphans()` 与
+`_api_store` 钩子接管（见 commit 2faf272）；此后新产生的折叠不会再成为孤儿。
+
+**含义**：per-workspace 统计的分母里，这 88,236,384 字节（占全账本 93,028,601 的 94.8%）
+永远归不到具体工作区。看 per-workspace 数字时要记得这个已知缺口，它不是 bug。
