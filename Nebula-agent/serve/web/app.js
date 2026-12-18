@@ -6846,7 +6846,7 @@ async function discardDesignDraft() {
 // aggregate this chat's plan / next-steps blocks into one document, then save under <ws>/.design/.
 async function generateDesignFromChat() {
   const s = activeSession();
-  if (!s || !s.workspace || !mcpInfo.tools) { toast("warn", t("design.toast.nows"), "", 4000); return; }
+  if (!s || !mcpInfo.tools) { toast("warn", t("design.toast.nows"), "", 4000); return; }
   const designs = [], plans = [], steps = [];
   for (const m of messages) {
     if (m.role !== "assistant") continue;
@@ -6872,7 +6872,7 @@ async function generateDesignFromChat() {
     if (steps.length) parts.push("## 下一步建议\n" + steps.join("\n"));
     body = `# ${title}\n\n` + (parts.length ? parts.join("\n\n") : "_（本对话暂无 plan / next-steps 内容）_");
   }
-  const base = s.workspace.replace(/\/$/, "");
+  const base = (s.workspace && s.workspace.replace(/\/$/, "")) || GLOBAL_ROOT.replace(/\/\.Nebula-memory$/, "");
   const file = designFileName(title);
   await fsWrite(`${base}/.design/${file}`, body + "\n");
   toast("ok", t("design.toast.saved"), `${base}/.design/${file}`, 5000);
@@ -11229,11 +11229,15 @@ $("export-btn").onclick = () => {
     `\`\`\`json\n${JSON.stringify(tool.arguments || {}, null, 2)}\n\`\`\`\n\n\`\`\`\n${tool.result}\n\`\`\`\n\n</details>\n\n`).join("");
   const md = messages.map((m) => m.role === "user" ? `## You\n\n${m.text}\n` :
     `## ${health.model}\n\n${m.reasoning ? `<details><summary>Thinking</summary>\n\n${m.reasoning}\n\n</details>\n\n` : ""}${tools(m)}${m.text || m.error || ""}\n`).join("\n");
+  const fname = `strata-chat-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.md`;
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([md], {type: "text/markdown"}));
-  a.download = `strata-chat-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.md`;
+  a.download = fname;
+  document.body.appendChild(a);
   a.click();
+  a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  toast("ok", t("chat.export.ok"), fname, 4000);
 };
 
 // pictures and text files: the attach button, dropping them on the chat, or pasting a picture (issue #30)
