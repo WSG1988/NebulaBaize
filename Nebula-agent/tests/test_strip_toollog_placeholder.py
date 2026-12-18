@@ -40,4 +40,12 @@ ok("final = _strip_toollog_placeholders(final)" in DIST,"_distill 未净化 fina
 ok("user_message = _strip_toollog_placeholders(user_message)" in DIST,"_distill 未净化 user_message")
 # DECOY 负向: 若把净化调用去掉，对应断言应能翻红——静态确认调用点恰各1
 ok(DIST.count("_strip_toollog_placeholders(final)")==1,"final 净化调用非唯一")
+# C5 (root-cause 2026-12-18): SECOND leak form - bracketed truncation note is scrubbed
+ok("[truncated" not in s("真实结论 …[truncated to 60000 chars]"), "bracket 截断标记未净化")
+ok("真实结论" in s("真实结论 …[truncated to 60000 chars]"), "bracket 净化误删真实结论")
+ok(s("X[truncated to 600 chars — see (tool-log id=tl_9)]Y")=="XY", "嵌套括号+截断净化错")
+# C6: a legit sentence merely USING the word "truncated" (no bracket note) stays intact
+ok(s("超过上限则 truncated 一次")=="超过上限则 truncated 一次", "裸词 truncated 被误删")
+# C7: bare "[tool-log id=...]" bracket note also scrubbed
+ok("tool-log id=" not in s("结论[see tool-log id=tl_ab]"), "bare tool-log 方括号注释未净化")
 print("STRIPOUT-GATE: ALL %d CHECKS PASSED"%checks)

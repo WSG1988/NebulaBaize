@@ -301,7 +301,7 @@ INTERRUPT_LOG = os.environ.get("STRATA_INTERRUPT_LOG",
 # drop an earlier record. Lives under data/ (runtime state, gitignored); override with STRATA_LEDGER.
 LEDGER = os.environ.get("STRATA_LEDGER", os.path.join(ROOT, "data", "recall-ledger.jsonl"))
 LEDGER_TAIL_MAX = 500               # hard cap for GET ?n=
-LEDGER_MAX_BYTES = _LEDGER_CAP_BYTES_DEF   # 16MB factory default, single source = ledger_cap.CAP_BYTES_DEF.
+LEDGER_MAX_BYTES = _LEDGER_CAP_BYTES_DEF   # 8MB factory default, single source = ledger_cap.CAP_BYTES_DEF.
 # [snapshot-driven cap 2026-12-17] the LIVE rotation cap is read from the sampling snapshot
 # (ledgerCapMb, owner-tunable in 采样设置) via _ledger_cap_bytes(); this constant is only the fallback default.
 ILOG_MAX_BYTES = 2_000_000        # rotate past this size

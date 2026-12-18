@@ -87,7 +87,7 @@ _RESUME_TASK_PREFIXES = (
 _TOOLLOG_PH_PREFIX = "(FULL output saved as tool-log id="
 
 def _strip_toollog_placeholders(text: str) -> str:
-    if not text or _TOOLLOG_PH_PREFIX not in text:
+    if not text:
         return text
     out = []
     i = 0
@@ -106,7 +106,22 @@ def _strip_toollog_placeholders(text: str) -> str:
                     k += 1; break
             k += 1
         i = k
-    return "".join(out).strip()
+    out = "".join(out)
+    # [root-cause fix 2026-12-18] second leak form: a byte-truncation note such as
+    # "[truncated to N chars]" / "[truncated ... tool-log id=...]" is the SAME class of
+    # transport noise as the recall_tool_log placeholder above; it survives in session/
+    # episodic and re-distills into RULES.md (observed 3x). Lazy-import re + cache the
+    # pattern on the function so _strip stays self-contained (the gate execs this fn body
+    # without an injected re). Only the bracketed note is removed; real conclusion kept.
+    import re as _re
+    _pat = getattr(_strip_toollog_placeholders, "_trunc_re", None)
+    if _pat is None:
+        _pat = _re.compile(
+            r"\[[^\]]*\btruncated\b[^\]]*\]|"
+            r"\[[^\]]*\btool-log id=[^\]]*\]")
+        _strip_toollog_placeholders._trunc_re = _pat
+    out = _pat.sub("", out)
+    return out.strip()
 
 
 class AgentLoop:
