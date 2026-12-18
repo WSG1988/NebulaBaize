@@ -729,7 +729,7 @@ def _ledger_has_pair(path: str, recall_id: str, body: str) -> bool:
                 try:
                     _r = json.loads(_ln)
                 except ValueError:
-                    continue
+                    _r = None                      # corrupt line: not a match, keep scanning
                 if isinstance(_r, dict) and str(_r.get("id", "")) == recall_id \
                         and (_r.get("body") or "") == (body or ""):
                     return True
