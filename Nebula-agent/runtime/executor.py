@@ -31,6 +31,17 @@ except Exception:  # pragma: no cover - fallback if run outside the package layo
 PROTOCOL = "2025-06-18"
 DEFAULTS = {"timeout_s": 60.0, "max_result_chars": 30000, "cancel_grace_s": 2.0}
 
+# Bounds on the transport per-command timeout (mcp.timeout_s in config/mcp_servers.json,
+# read by configure() into DEFAULTS["timeout_s"]). Without bounds a config typo (0,
+# negative, 99999) is silently accepted and flows into every server ceiling derived from
+# it. Clamp to a sane range so one bad number cannot make the transport give up instantly
+# (0/negative) or effectively never (99999). The range's upper bound matches the per-server
+# ceiling clamp (shell_server/browser_server _env_int hi=3600); its lower bound (10s) is
+# the transport floor. NOTE the per-server ceiling keeps its own 30s floor + a 30s margin
+# from the transport -- those live in the server, not here.
+MCP_TIMEOUT_MIN = 10.0
+MCP_TIMEOUT_MAX = 3600.0
+
 # Per-tool wall-clock override for the per-command timeout (timeout_s). Keys are the
 # namespaced tool name (e.g. "websearch__download"). A long download must run "until it
 # finishes", which can exceed the global per-command cap, so it gets its own ceiling
@@ -130,7 +141,13 @@ def configure(defaults: dict | None) -> None:
         return
     if "timeout_s" in defaults:
         try:
-            DEFAULTS["timeout_s"] = float(defaults["timeout_s"])
+            v = float(defaults["timeout_s"])
+            clamped = max(MCP_TIMEOUT_MIN, min(v, MCP_TIMEOUT_MAX))
+            if clamped != v:
+                print("[mcp] timeout_s %s clamped to %s (allowed range "
+                      "[%g,%g])" % (v, clamped, MCP_TIMEOUT_MIN, MCP_TIMEOUT_MAX),
+                      file=sys.stderr)
+            DEFAULTS["timeout_s"] = clamped
         except (TypeError, ValueError):
             pass
     if "max_result_chars" in defaults:
