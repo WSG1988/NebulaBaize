@@ -416,3 +416,4 @@ B 方案「送回收站」按钮门禁落点：复用 test_mem_cold_frontend.mjs
 打 baseline tag 必须与「补登中英账本速览指针」同一轮完成：只打 tag 不补登会让 test_ledger_speedview_pointer S5 立刻红（本轮实测踩中）
 折叠账本=回春账(recall-ledger.jsonl,CREMATOR layer3)的轮转封顶 LEDGER_MAX_BYTES=8MB(http_server.py:303,env STRATA_LEDGER_MAX_BYTES 覆盖;park_folds 调用亦传 8M);封顶大小在此低找回命中率下不敏感,勿盲目升16MB——升封顶唯一确定代价是 /api/ledger GET 每次把 .1+active 全量读入内存 tail-wins 去重、翻倍即翻倍读取成本,换的只是更长找回窗口;实测 recall_tool_log 6191 条审计仅 2 次(命中率~0.14%,vs shell__exec 1407),且轮转只留 1 份 .1(第二次覆盖非追加);要调封顶前先确认找回命中率是否回升。注意:此"账本"≠baseline-tag-archive 回滚点账本,勿混。
 改 MEM_FIELD_SPECS 真源字段的 def 必然打破 tests/test_mem_field_specs_parity.mjs 的 `spec<field>.def === N` pin(以及同族 test_pure_modules/test_ledger_endpoint 的字节值断言)：按拍板把 pin 数字更新到新 def(锁新事实不锁旧形态)，其 DECOY 行(html 篡改 value=777)只要仍≠新 def 即保持有效无需改；改前先 date /t 取系统真实日写进 pin 措辞
+把 RULES.md/账本等文档修到「工作树净」必须先于打 tag/跑 --full：post-green 钩子会 checkout 最新 tag，别线 tracked 漂移会干扰端到端复验
