@@ -124,25 +124,25 @@
     </div>
   </div>
   <nav class="st-tabs" role="tablist" aria-label="Views" data-i18n-attr="aria-label:nav.views">
-    <button class="st-tab" role="tab" id="tab-btn-chat" aria-controls="view-chat" aria-selected="true" data-tab="chat">
+    <button class="st-tab" role="tab" id="tab-btn-chat" aria-controls="view-chat" aria-selected="true" data-i18n-attr="title:nav.tip.chat" data-tab="chat">
       <svg class="st-icon st-icon--sm"><use href="web/sprite.svg#i-chat"/></svg><span data-i18n="tab.chat">Chat</span></button>
-    <button class="st-tab" role="tab" id="tab-btn-images" aria-controls="view-images" aria-selected="false" data-tab="images" hidden>
+    <button class="st-tab" role="tab" id="tab-btn-images" aria-controls="view-images" aria-selected="false" data-i18n-attr="title:nav.tip.images" data-tab="images" hidden>
       <svg class="st-icon st-icon--sm"><use href="web/sprite.svg#i-image"/></svg><span data-i18n="tab.images">Images</span></button>
-    <button class="st-tab" role="tab" id="tab-btn-spark" aria-controls="view-spark" aria-selected="false" data-tab="spark">
+    <button class="st-tab" role="tab" id="tab-btn-spark" aria-controls="view-spark" aria-selected="false" data-i18n-attr="title:nav.tip.spark" data-tab="spark">
       <svg class="st-icon st-icon--sm"><use href="web/sprite.svg#i-bolt"/></svg><span data-i18n="tab.spark">Sparks</span><span class="tab-badge" id="spark-tab-badge" hidden></span></button>
     <button class="st-tab" role="tab" id="tab-btn-debug" aria-controls="view-debug" aria-selected="false" title="流式调试面板" data-tab="debug" data-i18n-attr="title:debug.title">
       <svg class="st-icon st-icon--sm"><use href="web/sprite.svg#i-tool"/></svg><span data-i18n="debug.title">Debug</span></button>
-    <button class="st-tab" role="tab" id="tab-btn-tools" aria-controls="view-tools" aria-selected="false" data-tab="tools">
+    <button class="st-tab" role="tab" id="tab-btn-tools" aria-controls="view-tools" aria-selected="false" data-i18n-attr="title:nav.tip.tools" data-tab="tools">
       <svg class="st-icon st-icon--sm"><use href="web/sprite.svg#i-layers"/></svg><span data-i18n="tab.tools">Tools</span></button>
-    <button class="st-tab" role="tab" id="tab-btn-memory" aria-controls="view-memory" aria-selected="false" data-tab="memory">
+    <button class="st-tab" role="tab" id="tab-btn-memory" aria-controls="view-memory" aria-selected="false" data-i18n-attr="title:nav.tip.memory" data-tab="memory">
       <svg class="st-icon st-icon--sm"><use href="web/sprite.svg#i-bookmark"/></svg><span data-i18n="tab.memory">Memory</span></button>
-    <button class="st-tab" role="tab" id="tab-btn-schedule" aria-controls="view-schedule" aria-selected="false" data-tab="schedule">
+    <button class="st-tab" role="tab" id="tab-btn-schedule" aria-controls="view-schedule" aria-selected="false" data-i18n-attr="title:nav.tip.schedule" data-tab="schedule">
       <svg class="st-icon st-icon--sm"><use href="web/sprite.svg#i-clock"/></svg><span data-i18n="tab.schedule">Schedule</span></button>
-    <button class="st-tab" role="tab" id="tab-btn-monitor" aria-controls="view-monitor" aria-selected="false" data-tab="monitor">
+    <button class="st-tab" role="tab" id="tab-btn-monitor" aria-controls="view-monitor" aria-selected="false" data-i18n-attr="title:nav.tip.monitor" data-tab="monitor">
       <svg class="st-icon st-icon--sm"><use href="web/sprite.svg#i-activity"/></svg><span data-i18n="tab.monitor">Monitor</span></button>
-    <button class="st-tab" role="tab" id="tab-btn-about" aria-controls="view-about" aria-selected="false" data-tab="about">
+    <button class="st-tab" role="tab" id="tab-btn-about" aria-controls="view-about" aria-selected="false" data-i18n-attr="title:nav.tip.about" data-tab="about">
       <svg class="st-icon st-icon--sm"><use href="web/sprite.svg#i-info"/></svg><span data-i18n="tab.about">About</span></button>
-    <button class="st-tab" role="tab" id="tab-btn-donate" aria-controls="view-donate" aria-selected="false" data-tab="donate">
+    <button class="st-tab" role="tab" id="tab-btn-donate" aria-controls="view-donate" aria-selected="false" data-i18n-attr="title:nav.tip.donate" data-tab="donate">
       <svg class="st-icon st-icon--sm"><use href="web/sprite.svg#i-heart"/></svg><span data-i18n="tab.donate">捐助</span></button>
   </nav>
   <span class="st-header__spacer"></span>
@@ -898,10 +898,10 @@
           <button class="st-btn st-btn--secondary" id="mem-auto-newgroup" data-i18n="mem.ne.open.group" hidden>新建组内条目</button>
         </div>
         <div class="seg mem-scope-filter" id="mem-auto-filter" role="group" aria-label="memory scope">
-          <button type="button" data-scope="all" aria-checked="true" data-i18n="mem.auto.filter.all">全部</button>
-          <button type="button" data-scope="workspace" aria-checked="false" data-i18n="mem.auto.filter.workspace">本工作区</button>
-          <button type="button" data-scope="group" aria-checked="false" data-i18n="mem.auto.filter.group">工作区间</button>
-          <button type="button" data-scope="global" aria-checked="false" data-i18n="mem.auto.filter.global">全局</button>
+          <button type="button" data-scope="all" aria-checked="true" data-i18n-attr="title:mem.auto.filter.all.tip" data-i18n="mem.auto.filter.all">全部</button>
+          <button type="button" data-scope="workspace" aria-checked="false" data-i18n-attr="title:mem.auto.filter.workspace.tip" data-i18n="mem.auto.filter.workspace">本工作区</button>
+          <button type="button" data-scope="group" aria-checked="false" data-i18n-attr="title:mem.auto.filter.group.tip" data-i18n="mem.auto.filter.group">工作区间</button>
+          <button type="button" data-scope="global" aria-checked="false" data-i18n-attr="title:mem.auto.filter.global.tip" data-i18n="mem.auto.filter.global">全局</button>
         </div>
         <div class="kb-panel__list" id="mem-auto-list"></div>
       </div>

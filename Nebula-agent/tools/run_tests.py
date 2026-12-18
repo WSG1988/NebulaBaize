@@ -181,6 +181,10 @@ SUITES = [
     "tests/test_dedup_guards_jsdom.mjs",   # 2026-12 dedup guards: lock the two de-dup defenses (mergeMemoryInto filter !lines.includes @5536 + moveMemoryEntry pre-write !dstLines.includes @5993) so a refactor cannot silently drop a dedup check; jsdom asserts an already-present line never re-appended / never grows its count, an absent line still appends once, and promoting an already-present line into the destination does not duplicate it
 
     "tests/test_group_card_jsdom.mjs",   # 2026-11-22: group spec card real-boot differential (no group -> card hidden; with group -> visible + Save posts the groupDir RULES.md path + read-back equals it)
+    "tests/test_memo_tips_jsdom.mjs",   # 2026-12 memory-card tooltips: the four action buttons and the four scope
+    # filter tabs must all carry a title, and the promote/demote tip must name the REAL destination
+    # (scopeLabel of nextScopeUp/Down), proven by a real-boot differential plus a DECOY that strips the
+    # title expressions and fails.
 
     "tests/test_group_name_display_lock.mjs",   # 2026-11-23: static lock - built-in group names must render through groupDisplayName (value stays the real id); ws-group is a real <select> not a datalist; decoy-diff proves each assertion load-bearing
 

@@ -7662,14 +7662,14 @@ async function renderAutoMemoryCard() {
         const up = nextScopeUp(scope, currentGroup);
         const down = nextScopeDown(scope, currentGroup);
         const move = (up !== scope)
-          ? `<button class="st-btn st-btn--ghost st-btn--sm" data-auto-promote="${idx}">${t("mem.auto.promote")} ▲</button>`
+          ? `<button class="st-btn st-btn--ghost st-btn--sm" data-auto-promote="${idx}" title="${esc(t("mem.auto.promote.tip").replace("{to}", scopeLabel(up)))}">${t("mem.auto.promote")} ▲</button>`
           : (down !== scope)
-            ? `<button class="st-btn st-btn--ghost st-btn--sm" data-auto-demote="${idx}">${t("mem.auto.demote")} ▼</button>`
+            ? `<button class="st-btn st-btn--ghost st-btn--sm" data-auto-demote="${idx}" title="${esc(t("mem.auto.demote.tip").replace("{to}", scopeLabel(down)))}">${t("mem.auto.demote")} ▼</button>`
             : "";
         html += `<div class="kb-source"><span class="kb-source__name" title="${esc(a.text)}">${esc(a.text)}</span>` +
           `<span class="muted small">${esc(a.ts || "")} · ${esc(cfg.title)} ${badge}</span>` +
-          `<button class="st-btn st-btn--ghost st-btn--sm" data-auto-undo="${idx}">${t("mem.auto.undo")}</button>` +
-          `<button class="st-btn st-btn--ghost st-btn--sm" data-auto-archive="${idx}">${t("mem.auto.archive")}</button>` +
+          `<button class="st-btn st-btn--ghost st-btn--sm" data-auto-undo="${idx}" title="${esc(t("mem.auto.undo.tip"))}">${t("mem.auto.undo")}</button>` +
+          `<button class="st-btn st-btn--ghost st-btn--sm" data-auto-archive="${idx}" title="${esc(t("mem.auto.archive.tip"))}">${t("mem.auto.archive")}</button>` +
           move + `</div>`;
       }
     }
