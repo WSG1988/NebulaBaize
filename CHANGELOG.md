@@ -7,7 +7,7 @@
 
 All notable changes to this project are documented in this file.
 
-## [Unreleased]
+## [0.1.5] - 2026-12-18
 
 ### Added / 新增
 - **修复：惜字炉「回春账」跨轮重复 park + 存量去重清理**（2026-12，后端 `runtime/cremator.py`）：`park_folds` 此前每轮对整个 history 重新 `fold_view` 并盲 append 到 `recall-ledger.jsonl`——`dedupe_identical` 的 `seen` 是单次调用局部、`fold_ledger_key` 对同一 body 恒定，于是同一 dedup 条目每轮被重新 park（实测同一 id 重复多达 29 次），且这些无 sid 的记录全落进累加器的 `""` 桶（即历史 DRY-RUN「sid="" 条目 29 条」来源）。现 `park_folds` 写前载入账本已有 id 集合并跳过重复（含单次列表内二次去重），跨轮 re-park 成 no-op。配套差分回归锁 `tests/test_park_idempotency.py`（T2 跨轮幂等 + DECOY T4 旧盲追加复现 2 行）证去重 load-bearing。存量：一次性按 id tail-wins 去重 `recall-ledger.jsonl`（实测 1183 条→149 条，删 1034 条重复；经核实 0 个 id 跨多 sid、重复 id 的 body 全 byte-identical、0 hash 碰撞，故按 id 去重≡按 (id,sid) 去重、绝不误删另一会话合法条目；改前物理备份原件留盘可还原）。quick 全套回归复核 ALL GREEN。
