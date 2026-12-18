@@ -1,6 +1,5 @@
 # 星云白泽 · Nebula Baize
-[![License: AGPL-3.0-only](https://img.shields.io/badge/License-AGPL--3.0--only-blue.svg)](LICENSE) [![Sponsor](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-pink.svg)](https://github.com/sponsors/WSG1988) [![ledger-tag](https://github.com/WSG1988/NebulaBaize/actions/workflows/ledger-tag.yml/badge.svg)](https://github.com/WSG1988/NebulaBaize/actions/workflows/ledger-tag.yml) [![tag-named-date](https://github.com/WSG1988/NebulaBaize/actions/workflows/tag-named-date.yml/badge.svg)](https://github.com/WSG1988/NebulaBaize/actions/workflows/tag-named-date.yml)
-
+[![License: AGPL-3.0-only](https://img.shields.io/badge/License-AGPL--3.0--only-blue.svg)](LICENSE) [![Sponsor](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-pink.svg)](https://github.com/sponsors/WSG1988) [![ledger-tag](https://github.com/WSG1988/NebulaBaize/actions/workflows/ledger-tag.yml/badge.svg)](https://github.com/WSG1988/NebulaBaize/actions/workflows/ledger-tag.yml) [![tag-named-date](https://github.com/WSG1988/NebulaBaize/actions/workflows/tag-named-date.yml/badge.svg)](https://github.com/WSG1988/NebulaBaize/actions/workflows/tag-named-date.yml) [![Release](https://img.shields.io/badge/release-v0.1.5-2ea44f.svg)](https://github.com/WSG1988/NebulaBaize/releases/tag/v0.1.5)
 > 一个**真正记得你**的本地智能体——它跨会话记住你的偏好与约定、自己从任务里学习、
 > 被打断能接着干，全程在你自己机器上跑、中文母语思考。
 >
@@ -82,6 +81,8 @@
 一句话：**纯 CLI 省的那点上下文，抵不过失去热重载、生态发现与审计可还原的代价。** 星云已经在最优的混合点上。
 
 > **数据来源**：上表数字由可复跑的探针脚本 [`Nebula-agent/tools/tool_count_probe.py`](Nebula-agent/tools/tool_count_probe.py) 现场实测——它按网关同款 `Executor` 拉起全部 MCP server 再计数（43 = 42 个 MCP 工具 + 1 个合成工具 `recall_tool_log`），token 为混合编码估算值。**工具数会随注册表增减而浮动**，跑一次该脚本即可重取最新快照。
+>
+> **版本与回滚点的数据源**：当前发布点为 [`v0.1.5`（CHANGELOG `[0.1.5] - 2026-12-18`）](https://github.com/WSG1988/NebulaBaize/releases/tag/v0.1.5)，对应 commit `a48a59e`；其发布要点与变更明细见 [`CHANGELOG.md`](CHANGELOG.md) 同名段落，与回滚点账本 [`Nebula-agent/docs/baseline-tag-archive.md`](Nebula-agent/docs/baseline-tag-archive.md)（英文对照 `.en.md`）保持一致。该点已经全套回归复验：`tools/run_tests.py --full` **418 PASS / 0 FAIL**，post-green 钩子 `VERDICT: TAG IS A WORKING ROLLBACK POINT (ALL GREEN)`；release 点按惯例推远端，并另有 E·F 双盘 bundle 容灾。它与 baseline 点的区别（命名、是否推远端）在上述账本中逐条列明。
 
 ---
 
