@@ -3545,6 +3545,28 @@ class GatewayHandler(BaseHTTPRequestHandler):
                     self._json(500, {"error": {"type": "internal",
                                         "message": f"cannot write ui_state: {e}"}})
                     return
+                # [attribution 2026-12-19] A session deleted from the UI and now REAPPEARING is the
+                # only moment its orphan accumulator bucket can be attributed: ui_state is the
+                # ephemeral front-end snapshot and nothing durable records the workspace, so once
+                # the session is gone for good the mapping is unrecoverable (measured across
+                # turn.jsonl / rounds.jsonl / recall-ledger.jsonl -- none carries the field).
+                # Best-effort: the ui_state write already succeeded, so a hook failure must not
+                # turn a good save into a 500.
+                try:
+                    _sid2ws = {}
+                    for _s in (doc.get("sessions") or []):
+                        if isinstance(_s, dict) and str(_s.get("id") or "").strip():
+                            _sid2ws[str(_s["id"]).strip()] = str(_s.get("workspace") or "")
+                    if _sid2ws:
+                        _stamped = _ledger_acc.backfill_from_sessions(_sid2ws)
+                        if _stamped:
+                            print("[attribution] back-filled %d orphan bucket(s) from "
+                                  "reappeared session(s): %s"
+                                  % (len(_stamped),
+                                     ", ".join(sorted(_x["sid"][:8] for _x in _stamped))))
+                except Exception as _e:
+                    print("[attribution] back-fill failed (store still ok): %s" % _e,
+                          file=sys.stderr)
             self._json(200, {"ok": True, "path": path})
             return
         if method != "GET":

@@ -369,7 +369,11 @@ SUITES = [
   # 空 sid 桶（占全机字节 83.9%）的归属不可拆性：折行只落 id/kind/tool/body，
   # 无 path 字段；且该桶 361 条明细仅剩 1 条、已不在账本中。双向证据表明其失效
   # 是「无料」而非「无方法」——同一提取器在别处能还原 62 个工作区名。
-  "tests/test_empty_sid_attribution.py",   # 2026-12-19 acc_workspace 降级链锁：旧网关无 acc_workspace 时必须回退 acc_total、再退可还原口径，且 DECOY 证明删掉 acc_total 档就掉档（两处取数各自独立）
+  "tests/test_empty_sid_attribution.py",
+  # 会话从 ui_state 复活时自动回填其孤儿账本桶：ui_state 是前端快照且无持久日志
+  # 记录工作区，故会话消失后归属永久不可恢复，复活的那次 POST 是唯一时机。
+  # 锁「已有盖章不改写历史 / 空工作区不猜 / 无桶不造桶 / 幂等不重复写盘」四态。
+  "tests/test_resurrection_backfill.py",   # 2026-12-19 acc_workspace 降级链锁：旧网关无 acc_workspace 时必须回退 acc_total、再退可还原口径，且 DECOY 证明删掉 acc_total 档就掉档（两处取数各自独立）
    # 2026-12-18 CREMATOR acc lost-update fix: monotonic add/create/negative-clamp + reset-one-leaves-others + T3 locked multiprocessing add lands EXACTLY N (deterministic, no overshoot) + DECOY T4 unlocked replica DROPS updates (count<N) proving _lock_file load-bearing
     "tests/test_park_idempotency.py",   # 2026-12-18 cross-turn park_folds idempotency: T2 re-parking same id across turns stays 1 line + T3 new id still appends + T3b in-call dup collapses + DECOY T4 old blind-append replica parks same id twice -> 2 lines (dedup load-bearing)
     "tests/test_chainB_concurrent_park.py",   # 2026-12-18 chain-B cross-PROCESS concurrent-park differential: M processes run a faithful replica of the FIXED http_server._ledger_append(dedup=True) against the SAME id -> exactly 1 line (advisory lock serializes read->dedup->append); T2 new id still appends; DECOY T3 same check but NO _lock_file -> duplicates (>1) proves the LOCK (not just the check) load-bearing for the cross-process case; S1/S2 static wiring locks (call site must pass dedup=True; signature defaults dedup=False so the panel POST stays append-only) + S1-dropping tamper proves load-bearing. multiprocessing stdlib, complements test_park_idempotency.py (single-process serial re-park).

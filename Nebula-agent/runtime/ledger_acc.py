@@ -235,6 +235,70 @@ def totals_for_workspace(sids, path: str = None, workspace: str = None) -> dict:
     return {"saved_bytes": total_saved, "count": total_count}
 
 
+def backfill_orphans(acc, sid2ws):
+    """Stamp workspaces onto buckets whose session is absent, from a session that REAPPEARED.
+
+    acc      -- the accumulator dict {sid: {"saved_bytes","count","seen_ids"[,"ws"]}},
+                mutated in place and returned.
+    sid2ws   -- {sid: workspace} taken from the CURRENT ui_state.json sessions.
+
+    ui_state.json is a front-end snapshot: a session that leaves it is still a real
+    session, and its fold bytes stay in the accumulator. So when such a session comes
+    back, its bucket becomes attributable again -- and this is the ONLY moment it can,
+    because nothing durable records the workspace (turn.jsonl, rounds.jsonl and
+    recall-ledger.jsonl all lack the field; measured).
+
+    A bucket that ALREADY carries a stamp is left alone: the same session may legitimately
+    move to another workspace later, and the accumulator's question is where those
+    particular folds happened, not where the session lives now.
+
+    Returns [{"sid":..., "ws":...}, ...] for the buckets actually stamped.
+    """
+    out = []
+    if not isinstance(acc, dict) or not isinstance(sid2ws, dict):
+        return out
+    for sid, ws in sid2ws.items():
+        s = str(sid).strip()
+        w = str(ws or "").strip()
+        if not s or not w:                        # nothing to learn from
+            continue
+        bucket = acc.get(s)
+        if not isinstance(bucket, dict):
+            continue
+        if str(bucket.get("ws") or "").strip():   # already attributed; do not rewrite history
+            continue
+        bucket["ws"] = w
+        out.append({"sid": s, "ws": w})
+    return out
+
+
+def backfill_from_sessions(sid2ws, path: str = None) -> list:
+    """Load the accumulator, back-fill orphan buckets from `sid2ws`, save if anything changed.
+
+    Returns the list of stamps applied (empty when there is nothing to do, so callers can log
+    only real events). Best-effort by design: this runs on the UI-store path, where the
+    write that just succeeded on disk must not be failed by a back-fill problem.
+    """
+    p = path or acc_path()
+    try:
+        with _lock_file(p):
+            data = _load(p)
+            if not data:
+                return []
+            stamped = backfill_orphans(data, sid2ws)
+            if not stamped:
+                return []
+            os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
+            tmp = p + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as fh:
+                json.dump(data, fh, ensure_ascii=False)
+            os.replace(tmp, p)   # same atomic idiom as add()
+            return stamped
+    except OSError as e:
+        print("  [ledger-acc-warn] back-fill write failed:", repr(e), file=sys.stderr)
+        return []
+
+
 def reset(sid, path: str = None) -> None:
     """Zero ONE conversation bucket back to 0 (owner-triggered 重置 only -- never automatic)."""
     p = path or acc_path()
