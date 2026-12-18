@@ -6549,12 +6549,18 @@ async function moveMemoryEntry(store, text, fromScope, toScope, base, group) {
   }
   try {
     // Audit mirror is best-effort; a failure here must not undo the store move done above.
+    // Both predicates MUST strip the row exactly the way parseAudit does -- it trims each line
+    // before matching. Comparing an untrimmed line means any leading/trailing whitespace makes the
+    // delete never fire, so the row survives in the source scope's audit file and the card keeps
+    // rendering the memory under its OLD badge after the move. auditRowEq() is the single shared
+    // normaliser so the removal and the destination de-dup can never drift apart again.
+    const auditRowEq = (l, t) => String(l).trim().replace(/^-\s*\[[^\]]*\]\s*/, "").trim() === String(t).trim();
     const srcAudit = (await fsRead(auditPath(store, fromScope, base, group))) || "";
-    const srcAuditKept = srcAudit.split("\n").filter((l) => l.replace(/^-\s*\[[^\]]*\]\s*/, "") !== text);
+    const srcAuditKept = srcAudit.split("\n").filter((l) => !auditRowEq(l, text));
     await fsWrite(auditPath(store, fromScope, base, group), srcAuditKept.join("\n"));
     if (removed) {
       const dstAudit = (await fsRead(auditPath(store, toScope, base, group))) || "";
-      if (!dstAudit.split("\n").some((l) => l.replace(/^-\s*\[[^\]]*\]\s*/, "") === text)) {
+      if (!dstAudit.split("\n").some((l) => auditRowEq(l, text))) {
         const stamp = new Date().toISOString().slice(0, 16).replace("T", " ");
         await fsWrite(auditPath(store, toScope, base, group), (dstAudit.trim() ? dstAudit.trimEnd() + "\n" : "") + `- [${stamp}] ${text}\n`);
       }
