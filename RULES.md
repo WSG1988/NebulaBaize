@@ -411,7 +411,6 @@ baseline 账本「速览最新回滚点」指针行正文绝不能含「上一�
 B 方案「送回收站」按钮门禁落点：复用 test_mem_cold_frontend.mjs（已 grab renderColdCard 喂 listing）补 [data-cold-trash] 计数+store key+DECOY，勿另造 boot；该 .mjs 是纯 CRLF（i/lf w/crlf），编辑用 normalize-to-LF 再写回转 CRLF，多行锚点三引号里须用 \n（文件纯 CRLF 故无损）
 前端「整组送回收站」类删除：复用现成 /api/recycle action:"trash"（notes 卡删
 …[truncated to 60000 chars]
-(FULL output saved as tool-log id=tl_d70136996f31; call recall_tool_log("tl_d70136996f31") to read all 60495 chars)
 诊断"某数据是否存在于别处"时，用「值精确等于」匹配，不能只用子串 `in raw_text`——刚跑过的诊断输出会被写进会话 tool result，令 sid 在原始文本里"present"却从未作为值出现（本轮 9 个孤儿全被此假信号骗过一次）
 反向自测的破坏锚必须保证「语法仍合法」：只改关键字留孤立 except、或整段摘除含深层缩进的 try 块，都会造成 SyntaxError 而红因不当；正解是改一个不影响的类型名（如 `except Exception` -> `except ZeroDivisionError`），让红因落在语义上
 打 baseline tag 必须与「补登中英账本速览指针」同一轮完成：只打 tag 不补登会让 test_ledger_speedview_pointer S5 立刻红（本轮实测踩中）
