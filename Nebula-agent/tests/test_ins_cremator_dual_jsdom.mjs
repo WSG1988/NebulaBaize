@@ -90,21 +90,21 @@ console.log("=== R6: fold count is load-bearing + DECOY zero-count still renders
   run(20000, 0, 0);   // count 0 -> still renders 折叠 0 次 (never omits the figure)
   check("DECOY: count 0 still renders 折叠 0 次 (count never dropped when zero)", el().innerHTML.includes("折叠 0 次"), JSON.stringify(el().innerHTML));
 
-console.log("=== R7: historical note shows the machine-wide restorable COUNT (same basis as its bytes) ===");
+console.log("=== R7: historical note shows the machine-wide DISTINCT-content COUNT (same basis as its bytes) ===");
   run(20000, 100000, 5, 12);   // 12 restorable records machine-wide (distinct), bytes 100000
   h = el().innerHTML;
-  check("historical span carries the machine-wide fold COUNT (折叠 12 次)",
-        h.includes("折叠 12 次"), JSON.stringify(h));
+  check("historical span carries the machine-wide DISTINCT-content COUNT (折叠 12 个唯一内容)",
+        h.includes("折叠 12 个唯一内容"), JSON.stringify(h));
   check("DECOY: the historical COUNT is on the SAME basis as its bytes (both present together)",
-        h.includes("折叠 12 次") && h.includes(cbTxt(100000)), JSON.stringify(h));
+        h.includes("折叠 12 个唯一内容") && h.includes(cbTxt(100000)), JSON.stringify(h));
 
-console.log("=== R8: historical fold span carries its own basis tooltip (not conflated with the main monotonic line) ===");
+console.log("=== R8: historical fold span carries its own ALL-TIME DISTINCT-content basis tooltip ===");
   run(20000, 100000, 5, 12);
   const histSpan = el().querySelector(".cremator-hist");
   const tip = histSpan && histSpan.getAttribute("title");
   check("historical span has a non-empty basis tooltip", !!tip && tip.length > 10, JSON.stringify(tip));
-  check("the tooltip names the CURRENTLY-RESTORABLE basis (防与主行单调口径混淆)",
-        !!tip && (tip.includes("仍可还原") || tip.includes("RESTORABLE")), JSON.stringify(tip));
+  check("the tooltip names the ALL-TIME DISTINCT-content basis (防与主行/旧可还原口径混淆)",
+        !!tip && (tip.includes("唯一内容") || tip.includes("DISTINCT")), JSON.stringify(tip));
   check("DECOY: that historical-basis tooltip is NOT also the whole-card cr.title",
         el().getAttribute("title") !== tip, "card-title===hist-tip? " + (el().getAttribute("title") === tip));
 

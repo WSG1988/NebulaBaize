@@ -3166,7 +3166,9 @@ class GatewayHandler(BaseHTTPRequestHandler):
                 return
             # [per-session cumulative 2026-12-18] monotonic per-conversation saving, keyed by sid.
             # A brand-new sid has no bucket -> its cumulative starts at 0 (新会话清0). add() never raises.
-            _ledger_acc.add(rec.get("sid", ""), _cremator_fold_saved(rec), 1)
+            # [dedup 2026-12-18] pass fold_id=rec["id"] so the SAME tool result re-folded across
+            # turns counts once -- stops the cumulative "saved" figure inflating with repeat-folds.
+            _ledger_acc.add(rec.get("sid", ""), _cremator_fold_saved(rec), 1, fold_id=rec.get("id"))
             self._json(200, {"ok": True, "id": rec["id"]})
             return
         if method == "DELETE":
@@ -3264,6 +3266,9 @@ class GatewayHandler(BaseHTTPRequestHandler):
             "dedup": len(_dedup),
             "seal": len(_seal),
             "saved_bytes": _cremator_saved(_uniq),
+            # [all-time 2026-12-18] machine-wide monotonic cumulative (sum of every
+            # conversation acc bucket; distinct content only, survives rotation/clear).
+            "acc_total": _ledger_acc.totals(),
         }
         # [dual-basis 2026-12] with a conversation sid ALSO return that conversation's savings
         # (its own id-dedup tail-wins bucket). A brand-new conversation has no records -> zeros

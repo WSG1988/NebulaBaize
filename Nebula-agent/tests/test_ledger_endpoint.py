@@ -17,6 +17,10 @@ RT = os.path.join(HERE, "runtime")
 sys.path.insert(0, RT)
 _tmp = os.path.join(tempfile.mkdtemp(), "recall-ledger.jsonl")
 os.environ["STRATA_LEDGER"] = _tmp
+# Isolate the per-session accumulator BEFORE the import so EVERY POST below (L1/L2/L6 as well
+# as L12) writes the temp acc file instead of polluting the real data/ledger_acc.json.
+_acc = os.path.join(os.path.dirname(_tmp), "ledger_acc.json")
+os.environ["STRATA_LEDGER_ACC"] = _acc
 
 import http_server as hs  # noqa: E402
 
@@ -192,11 +196,10 @@ ok((not os.path.exists(_bak)) and os.path.getsize(_tmp) > _before,
    "DECOY: snapshot cap 1024MB suppresses rotation past 8MB (cap is live snapshot, not hardcoded)")
 
 # L12 [per-session cumulative 2026-12-18] the per-sid accumulator (ledger_acc) is a SEPARATE
-#   monotonic ledger keyed by conversation sid. Isolate it via STRATA_LEDGER_ACC (add/get read
-#   this override every call). Differential locks: new-sid starts 0; monotonic-up; clearing the
-#   fold ledger does NOT roll it back; reset zeroes ONLY that bucket (per-sid isolation decoy).
-_acc = os.path.join(os.path.dirname(_tmp), "ledger_acc.json")
-os.environ["STRATA_LEDGER_ACC"] = _acc
+#   monotonic ledger keyed by conversation sid. STRATA_LEDGER_ACC is already isolated to the
+#   temp _acc above (before the import) so no POST in this test touches the real data file.
+#   Differential locks: new-sid starts 0; monotonic-up; clearing the fold ledger does NOT roll
+#   it back; reset zeroes ONLY that bucket (per-sid isolation decoy).
 _ACC = hs._ledger_acc
 _SID = "sessL12"
 _OTHER = "otherSid"

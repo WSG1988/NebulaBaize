@@ -110,12 +110,18 @@ def _load(path: str) -> dict:
     return data if isinstance(data, dict) else {}
 
 
-def add(sid, saved_bytes: int, n: int = 1, path: str = None) -> None:
+def add(sid, saved_bytes: int, n: int = 1, path: str = None, fold_id: str = None) -> None:
     """Accumulate one fold's saving into the conversation's bucket (monotonic).
 
     saved_bytes/n are clamped to >= 0 so a bogus negative can never lower a cumulative figure
     (that would violate the never-decrease contract).
+
+    fold_id: when given, the bucket keeps a set of already-counted fold ids; a fold whose id
+    is already present is SKIPPED, so the SAME tool result re-folded across turns counts once.
+    This stops the cumulative "saved" figure from inflating with repeat-folds of one payload.
+    When fold_id is None (legacy callers) behavior is unchanged: always accumulate.
     """
+    fid = str(fold_id) if fold_id not in (None, "") else None
     sid = str(sid or "")
     try:
         saved_bytes = int(saved_bytes)
@@ -132,6 +138,14 @@ def add(sid, saved_bytes: int, n: int = 1, path: str = None) -> None:
         bucket = data.get(sid)
         if not isinstance(bucket, dict):
             bucket = {"saved_bytes": 0, "count": 0}
+        seen = bucket.get("seen_ids")
+        if not isinstance(seen, list):
+            seen = []
+        if fid is not None:
+            if fid in seen:
+                return   # already counted this exact fold -> skip (dedup)
+            seen.append(fid)
+            bucket["seen_ids"] = seen
         bucket["saved_bytes"] = max(0, int(bucket.get("saved_bytes", 0))) + saved_bytes
         bucket["count"] = max(0, int(bucket.get("count", 0))) + n
         data[sid] = bucket
@@ -150,8 +164,27 @@ def get(sid, path: str = None) -> dict:
     bucket = _load(path or acc_path()).get(str(sid or ""))
     if not isinstance(bucket, dict):
         return {"saved_bytes": 0, "count": 0}
+    # seen_ids is internal dedup state -- never expose it in the read contract.
     return {"saved_bytes": max(0, int(bucket.get("saved_bytes", 0) or 0)),
             "count": max(0, int(bucket.get("count", 0) or 0))}
+
+
+def totals(path: str = None) -> dict:
+    """Sum every conversation's cumulative bucket -> the machine-wide monotonic total.
+
+    This is the "历史累计" (all-time) figure: it counts DISTINCT content only (because add()
+    dedups by fold_id), never decreases, and survives ledger rotation/clear. A machine with no
+    folds yet returns zeros. seen_ids is internal and never summed.
+    """
+    data = _load(path or acc_path())
+    total_saved = 0
+    total_count = 0
+    for _bucket in data.values():
+        if not isinstance(_bucket, dict):
+            continue
+        total_saved += max(0, int(_bucket.get("saved_bytes", 0) or 0))
+        total_count += max(0, int(_bucket.get("count", 0) or 0))
+    return {"saved_bytes": total_saved, "count": total_count}
 
 
 def reset(sid, path: str = None) -> None:

@@ -124,6 +124,35 @@ def main():
     check("DECOY T4: unlocked replica over %d processes DROPS updates (count < %d) -> lock load-bearing" % (M, M),
           unlocked_count < M, "count=%d (must be <%d; if it ==%d the window never opened -- rerun, not a code bug)" % (unlocked_count, M, M))
 
+    # ---- T5 dedup: same fold_id counted once, distinct ids each counted, no-fold_id never dedups ----
+    accfile4 = os.path.join(tmpdir, "acc_dedup.json")
+    ledger_acc.add("conv", 1000, 1, path=accfile4, fold_id="toolA")
+    ledger_acc.add("conv", 1000, 1, path=accfile4, fold_id="toolA")   # repeat of SAME id -> skip
+    ledger_acc.add("conv", 1000, 1, path=accfile4, fold_id="toolA")   # repeat again -> skip
+    dedup_b = ledger_acc.get("conv", path=accfile4)
+    check("T5a: same fold_id folded 3x counts ONCE (count==1)",
+          dedup_b["count"] == 1 and dedup_b["saved_bytes"] == 1000,
+          str(dedup_b))
+    ledger_acc.add("conv", 500, 1, path=accfile4, fold_id="toolB")    # distinct id -> counted
+    dedup_b2 = ledger_acc.get("conv", path=accfile4)
+    check("T5b: a distinct fold_id is still counted (count==2, saved==1500)",
+          dedup_b2["count"] == 2 and dedup_b2["saved_bytes"] == 1500,
+          str(dedup_b2))
+    # DECOY: WITHOUT fold_id, the same payload accumulates every time (proves fold_id is load-bearing)
+    accfile5 = os.path.join(tmpdir, "acc_nodedup.json")
+    ledger_acc.add("conv", 1000, 1, path=accfile5)
+    ledger_acc.add("conv", 1000, 1, path=accfile5)
+    ledger_acc.add("conv", 1000, 1, path=accfile5)
+    nodedup_b = ledger_acc.get("conv", path=accfile5)
+    check("DECOY T5c: no fold_id -> 3x accumulates (count==3) -> fold_id is load-bearing",
+          nodedup_b["count"] == 3, str(nodedup_b))
+    # get() must NOT leak the internal seen_ids list
+    raw_b = ledger_acc._load(accfile4)["conv"]
+    check("T5d: get() strips internal seen_ids (read contract has only saved_bytes/count)",
+          set(ledger_acc.get("conv", path=accfile4).keys()) == {"saved_bytes", "count"}
+          and "seen_ids" in raw_b,
+          str(sorted(ledger_acc.get("conv", path=accfile4).keys())))
+
     print("\nLEDGER-ACC: %s (%d fails)" % ("ALL PASS" if not FAILS else "FAILURES", len(FAILS)))
     if FAILS:
         print("  failed: " + ", ".join(FAILS))
