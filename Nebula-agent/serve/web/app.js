@@ -8828,6 +8828,7 @@ function renderSparkFavStrip() {
     '<div class="spark-fav__item" role="option" data-id="' + s.id + '" tabindex="0" draggable="true">' +
       '<span class="spark-fav__grip" aria-hidden="true"></span>' +
       '<span class="spark-fav__text"></span>' +
+      '<button type="button" class="st-btn st-btn--small st-btn--primary spark-fav__send" data-id="' + s.id + '" title="' + esc(t("chat.send")) + '" aria-label="' + esc(t("chat.send")) + '"><svg class="st-icon st-icon--sm"><use href="web/sprite.svg#i-send"/></svg></button>' +
       '<button type="button" class="st-btn st-btn--small st-btn--primary spark-fav__push" data-id="' + s.id + '" data-i18n="spark.fav.push">推入正文</button>' +
     "</div>").join("");
   for (const el of list.querySelectorAll(".spark-fav__item")) {
@@ -9174,6 +9175,8 @@ function bindSparks() {
     if (favList) favList.querySelectorAll(".spark-fav__item.dragging").forEach((el) => el.classList.remove("dragging"));
   });
   if (favList) favList.addEventListener("click", (e) => {
+    const sendBtn = e.target.closest(".spark-fav__send");
+    if (sendBtn) { executeSpark(sendBtn.dataset.id); return; }
     const btn = e.target.closest(".spark-fav__push");
     if (btn) { pushSparkToComposer(btn.dataset.id); return; }
     const item = e.target.closest(".spark-fav__item");
