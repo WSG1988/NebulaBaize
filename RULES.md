@@ -410,5 +410,7 @@ baseline 账本「速览最新回滚点」指针行正文绝不能含「上一�
 B 方案「送回收站」按钮门禁落点：复用 test_mem_cold_frontend.mjs（已 grab renderColdCard 喂 listing）补 [data-cold-trash] 计数+store key+DECOY，勿另造 boot；该 .mjs 是纯 CRLF（i/lf w/crlf），编辑用 normalize-to-LF 再写回转 CRLF，多行锚点三引号里须用 \n（文件纯 CRLF 故无损）
 前端「整组送回收站」类删除：复用现成 /api/recycle action:"trash"（notes 卡删
 …[truncated to 60000 chars]
-(FULL output saved as tool-log id=tl_937cbae438aa; call recall_tool_log("tl_937cbae438aa") to read all 60771 chars)
-按会话累计类特性用「独立单调账文件+按 sid 分桶」而非从可变主账本实时求和：主账本会轮转/清空致历史丢，单调账只 add+显式 reset，回归锁必含「主账本 clear 不回退累计」差分证其独立 load-bearing
+(FULL output saved as tool-log id=tl_efd89bb01532; call recall_tool_log("tl_efd89bb01532") to read all 60503 chars)
+本工作区（NebulaBaize/Nebula-agent）serve/web/app.js 是纯 LF（i/lf w/lf），与旧记忆「app.js 是 CRLF」不同；锚点编辑用 \n、写回保持 LF，node --check + 跑对应 jsdom 门禁后才算完成
+浮层「动作即关层」设计：关闭调用放按钮委托层（closest 命中分支内），不放被复用的业务函数内部——批量/键盘等其他调用方行为不变；先执行业务动作再关层（确保正文已接住内容）
+test_spark_fav_jsdom.mjs 的 T7/T8 拖拽排序断言依赖「fav 列表恰好 A/B 两项」的状态；新增断言若 addSpark/fav 新便签会扰动它，须把新断言排在 T8-DECOY2 之后而非 T6 之后

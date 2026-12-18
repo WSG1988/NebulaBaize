@@ -1,5 +1,5 @@
 {
-  "selected": "qwen3.8-flash-next-iq3_s-brilliance",
+  "selected": "qwen4-35b-a3b-balanced-abliterated.strata",
   "models": [
     {
       "id": "qwen3.8-flash-next-iq3_s",
@@ -39,11 +39,29 @@
       "context_window": 1024000
     },
     {
-      "id": "qwen4-35b-a3b-balanced-abliterated.strata",
-      "name": "qwen4-35b-a3b-ud-q4_k_xl",
+      "id": "qwen3.8-flash-next-iq3_s-brilliance",
+      "name": "qwen3.8-flash-next-iq3_s-brilliance",
       "kind": "local",
       "base_url": "http://127.0.0.1:8080/v1",
-      "model": "qwen4-35b-a3b-ud-q4_k_xl",
+      "model": "qwen3.8-flash-next-iq3_s-brilliance",
+      "tools": true,
+      "vision": true,
+      "think_modes": [
+        "off",
+        "low",
+        "medium",
+        "high"
+      ],
+      "think_default": "auto",
+      "ctx_in": 172032,
+      "context_window": 172032
+    },
+    {
+      "id": "qwen4-35b-a3b-balanced-abliterated.strata",
+      "name": "qwen4-35b-a3b-custom-ud-abl",
+      "kind": "local",
+      "base_url": "http://127.0.0.1:8080/v1",
+      "model": "qwen4-35b-a3b-custom-ud-abl",
       "tools": true,
       "vision": true,
       "think_modes": [
@@ -58,64 +76,10 @@
     },
     {
       "id": "qwen3.8-flash-next-unsloth-ud-iq4_xs",
-      "name": "qwen3.8-flash-next-unsloth-ud-iq4_xs",
+      "name": "qwen3.8-flash-next-custom-q3s50x",
       "kind": "local",
       "base_url": "http://127.0.0.1:8080/v1",
-      "model": "qwen3.8-flash-next-unsloth-ud-iq4_xs",
-      "tools": true,
-      "vision": true,
-      "think_modes": [
-        "off",
-        "low",
-        "medium",
-        "high"
-      ],
-      "think_default": "auto",
-      "ctx_in": 172032,
-      "context_window": 172032
-    },
-    {
-      "id": "iq3-s",
-      "name": "qwen3.8-flash-next-unsloth-ud-iq3_xxs",
-      "kind": "local",
-      "base_url": "",
-      "model": "qwen3.8-flash-next-unsloth-ud-iq3_xxs",
-      "tools": true,
-      "vision": true,
-      "think_modes": [
-        "off",
-        "low",
-        "medium",
-        "high"
-      ],
-      "think_default": "low",
-      "ctx_in": 172032,
-      "context_window": 172032
-    },
-    {
-      "id": "qwen4-35b-a3b-ud-q4_k_m",
-      "name": "qwen4-35b-a3b-ud-q4_k_m",
-      "kind": "local",
-      "base_url": "http://127.0.0.1:8080/v1",
-      "model": "qwen4-35b-a3b-ud-q4_k_m",
-      "tools": true,
-      "vision": true,
-      "think_modes": [
-        "off",
-        "low",
-        "medium",
-        "high"
-      ],
-      "think_default": "auto",
-      "ctx_in": 172032,
-      "context_window": 172032
-    },
-    {
-      "id": "qwen3.8-flash-next-iq3_s-brilliance",
-      "name": "qwen3.8-flash-next-iq3_s-brilliance",
-      "kind": "local",
-      "base_url": "http://127.0.0.1:8080/v1",
-      "model": "qwen3.8-flash-next-iq3_s-brilliance",
+      "model": "qwen3.8-flash-next-custom-q3s50x",
       "tools": true,
       "vision": true,
       "think_modes": [
