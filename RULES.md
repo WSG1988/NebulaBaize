@@ -415,3 +415,4 @@ B 方案「送回收站」按钮门禁落点：复用 test_mem_cold_frontend.mjs
 诊断"某数据是否存在于别处"时，用「值精确等于」匹配，不能只用子串 `in raw_text`——刚跑过的诊断输出会被写进会话 tool result，令 sid 在原始文本里"present"却从未作为值出现（本轮 9 个孤儿全被此假信号骗过一次）
 反向自测的破坏锚必须保证「语法仍合法」：只改关键字留孤立 except、或整段摘除含深层缩进的 try 块，都会造成 SyntaxError 而红因不当；正解是改一个不影响的类型名（如 `except Exception` -> `except ZeroDivisionError`），让红因落在语义上
 打 baseline tag 必须与「补登中英账本速览指针」同一轮完成：只打 tag 不补登会让 test_ledger_speedview_pointer S5 立刻红（本轮实测踩中）
+折叠账本=回春账(recall-ledger.jsonl,CREMATOR layer3)的轮转封顶 LEDGER_MAX_BYTES=8MB(http_server.py:303,env STRATA_LEDGER_MAX_BYTES 覆盖;park_folds 调用亦传 8M);封顶大小在此低找回命中率下不敏感,勿盲目升16MB——升封顶唯一确定代价是 /api/ledger GET 每次把 .1+active 全量读入内存 tail-wins 去重、翻倍即翻倍读取成本,换的只是更长找回窗口;实测 recall_tool_log 6191 条审计仅 2 次(命中率~0.14%,vs shell__exec 1407),且轮转只留 1 份 .1(第二次覆盖非追加);要调封顶前先确认找回命中率是否回升。注意:此"账本"≠baseline-tag-archive 回滚点账本,勿混。
