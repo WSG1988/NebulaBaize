@@ -318,6 +318,48 @@ SAMPLING_SNAPSHOT = os.environ.get("STRATA_SAMPLING_SNAPSHOT",
 # 类模型的解析默认：sampling=euler_a、scheduler=simple；换 Flux/SD3/Wan 类引擎时用户可设 euler）。
 SAMPLING_DEFAULTS = os.environ.get("STRATA_SAMPLING_DEFAULTS",
                                   os.path.join(ROOT, "data", "sampling_defaults.json"))
+
+# 方案B（2026-12-18）：原生「浏览文件夹/文件」对话框的上次位置，按 kind 分开记忆
+#（folder 与 file 各一条）。落 data/pick_history.json（data/ 被 gitignore，与 ui_state.json
+# 同族）。SHBrowseForFolderW 没有 lpstrInitialDir 字段（其 lpszRoot 是约束树而非打开它），
+# 所以位置只能由调用方经 start= 传入、由 native_picker 的 BFFM_SETSELECTION 落地。
+# 仅在用户真正确认（status=="native"）时写入；取消不覆盖已有记忆。
+PICK_HISTORY = os.environ.get("STRATA_PICK_HISTORY",
+                              os.path.join(ROOT, "data", "pick_history.json"))
+PICK_HISTORY_KINDS = ("folder", "file")
+
+
+def _pick_history_read():
+    """Return the remembered dialog locations as {kind: path}.
+
+    Anything unreadable yields {} -- a corrupt or missing file simply means "no memory yet",
+    never an error the caller has to handle. Mirrors the lenient-read convention used by
+    _read_json elsewhere in this module.
+    """
+    try:
+        with io.open(PICK_HISTORY, "r", encoding="utf-8") as fh:
+            doc = json.load(fh)
+    except Exception:
+        return {}
+    if not isinstance(doc, dict):
+        return {}
+    return {k: v for k, v in doc.items()
+            if k in PICK_HISTORY_KINDS and isinstance(v, str) and v.strip()}
+
+
+def _pick_history_write(kind, path):
+    """Record `path` as the remembered location for `kind`, preserving the other kinds.
+
+    Read-modify-write rather than a blind overwrite, so remembering a folder never erases the
+    separately remembered file dialog location.
+    """
+    doc = _pick_history_read()
+    doc[kind] = path
+    os.makedirs(os.path.dirname(PICK_HISTORY), exist_ok=True)
+    with io.open(PICK_HISTORY, "w", encoding="utf-8") as fh:
+        json.dump(doc, fh, ensure_ascii=False, indent=2)
+        fh.flush()
+        os.fsync(fh.fileno())
 SAMPLING_DEFAULTS_FALLBACK = {"sampling": "euler_a", "scheduler": "simple"}
 MEM_USAGE = os.environ.get("STRATA_MEM_USAGE",
                             os.path.join(ROOT, "data", "mem_usage.json"))
@@ -4197,6 +4239,15 @@ class GatewayHandler(BaseHTTPRequestHandler):
         title = (body.get("title") or "") or None
         start = (body.get("start") or "") or None
         ext = (body.get("ext") or "") or None
+
+        # Fall back to the remembered location for THIS kind when the caller passed no start.
+        # Only a directory that still exists can seed: a stale path makes SHBrowseForFolderW
+        # reject the selection and drop back to "This PC", which is worse than not seeding at all.
+        if not start:
+            remembered = _pick_history_read().get(kind) or ""
+            if remembered and os.path.isdir(remembered):
+                start = remembered
+
         p, st = None, "unavailable"
         try:
             import native_picker  # sibling module in runtime/ (sys.path[0])
@@ -4207,6 +4258,16 @@ class GatewayHandler(BaseHTTPRequestHandler):
         except Exception as e:
             print("[native_picker] dispatch failed: %r" % (e,))
             p, st = None, "unavailable"
+
+        # Remember where the user actually landed, but ONLY on a real confirmation. A cancel or an
+        # environment failure must not overwrite the memory -- one accidental Esc would otherwise
+        # wipe the location the user carefully chose last time.
+        if st == "native" and p and kind in PICK_HISTORY_KINDS:
+            try:
+                _pick_history_write(kind, p)
+            except Exception as e:
+                print("[native_picker] remember failed: %r" % (e,))
+
         self._json(200, {"path": p, "status": st})
 
     def _workspace_list(self):

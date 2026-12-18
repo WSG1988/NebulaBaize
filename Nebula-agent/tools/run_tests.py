@@ -188,6 +188,7 @@ SUITES = [
 
     "tests/test_scope_move_dests.mjs",   # 2026-12 scope-move destinations: the adjacent chain is
     "tests/test_audit_row_trim.mjs",   # 2026-12-18 audit-row trim parity: moveMemoryEntry's audit delete/de-dup predicate must normalise rows exactly the way parseAudit does, or a promoted line survives in its old scope and the card shows it under the wrong badge.
+    "tests/test_pick_history.mjs",   # 2026-12-18 native dialog remembers its last location PER KIND (BFFM_SETSELECTION seeds the folder dialog; data/pick_history.json is read back on an absent start and written only on a real confirmation).
         # unchanged, nextScopeUpSkip names the direct destination for every tier, the rendered
     # destination list never offers a line its own tier, and a DECOY that strips the helper proves
     # it never widens the list beyond the chain.

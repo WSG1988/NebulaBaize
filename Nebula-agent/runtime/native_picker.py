@@ -219,6 +219,11 @@ if _IS_WINDOWS:
 
     _BIF_RETURNONLYFSDIRS = 0x0001
     _BIF_NEWDIALOGSTYLE = 0x0040
+    # SHBrowseForFolderW exposes no lpstrInitialDir (its lpszRoot CONSTRAINS the tree rather than
+    # opening it), so seeding an initial folder goes through the documented callback: answer
+    # BFFM_INITIALIZED with BFFM_SETSELECTION. WM_USER = 0x0400, +9 = INITIALISED, +10 = SETSELECTION.
+    _BFFM_INITIALIZED = 0x0400 + 9
+    _BFFM_SETSELECTIONW = 0x0400 + 10
     _OFN_EXPLORER = 0x00080000
     _OFN_FILEMUSTEXIST = 0x00001000
     _OFN_PATHMUSTEXIST = 0x00000800
@@ -262,6 +267,29 @@ if _IS_WINDOWS:
             ("lpTemplateName", wintypes.LPCWSTR),
         ]
 
+    # Seed path for BFFM_SETSELECTION. Module-level (not a local) because the dialog callback
+    # fires from inside SHBrowseForFolderW, long after any local buffer could be collected.
+    _seed_path = [None]
+    _keepalive = [None]   # holds the CFUNCTYPE objects for the dialog's lifetime
+
+    def _bf_seed_proc(hwnd, msg, lp, _ref=None):
+        """Answer BFFM_INITIALIZED with BFFM_SETSELECTION so the tree opens at the seed path.
+
+        Returns 1 for the message we handle so the shell does not fall back to its own default
+        (which is always "This PC"); 0 lets everything else fall through to the dark-mode proc.
+        """
+        if msg == _BFFM_INITIALIZED and _seed_path[0]:
+            # BFFM_SETSELECTIONW's lParam is a pointer to a NUL-terminated wide string.
+            _user32.SendMessageW(hwnd, _BFFM_SETSELECTIONW, 1, _seed_path[0])
+            return 1
+        # Everything else -- including the INITIALISED we did not seed for -- falls through to the
+        # dark-mode painter, which is what bi.lpfn pointed at before this change.
+        try:
+            return _BF_PROC(hwnd, msg, lp)
+        except Exception as e:
+            print("[native_picker] dark-mode proc failed: %r" % (e,))
+            return 0
+
     _shell32.SHBrowseForFolderW.restype = ctypes.c_void_p
     _shell32.SHBrowseForFolderW.argtypes = [ctypes.POINTER(_BROWSEINFO)]
     _shell32.SHGetPathFromIDListW.restype = wintypes.BOOL
@@ -300,7 +328,17 @@ def _pick_folder_windows(title, start):
         bi.lpszRoot = None
         bi.lpszTitle = (title or "Select a folder")
         bi.ulFlags = _BIF_RETURNONLYFSDIRS | _BIF_NEWDIALOGSTYLE
-        bi.lpfn = ctypes.cast(_BF_PROC, ctypes.c_void_p)  # paint titlebar dark on init
+        # Seed the tree at `start` when the caller supplied one. Only an existing directory can
+        # seed: a stale/removed path would make the dialog reject the selection and fall back.
+        _seed = (start or "").strip()
+        _seed_path[0] = _seed if (_seed and os.path.isdir(_seed)) else None
+        # Chain both procs: seed first (it answers INITIALISED), then the dark-mode painter.
+        _bf_proc = ctypes.CFUNCTYPE(ctypes.c_int, wintypes.HWND, ctypes.c_uint,
+                                    ctypes.c_void_p, ctypes.c_void_p)(_bf_seed_proc)
+        _bf_dark = ctypes.CFUNCTYPE(ctypes.c_int, wintypes.HWND, ctypes.c_uint,
+                                    ctypes.c_void_p, ctypes.c_void_p)(_BF_PROC)
+        _keepalive[0] = (_bf_seed_proc, _bf_proc, _bf_dark)
+        bi.lpfn = ctypes.cast(_bf_proc, ctypes.c_void_p)
         item = _shell32.SHBrowseForFolderW(ctypes.byref(bi))
         with contextlib.suppress(Exception):
             if detach:
