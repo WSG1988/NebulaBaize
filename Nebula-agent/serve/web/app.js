@@ -7006,8 +7006,12 @@ async function refreshCrematorBadge() {
     if (!r.ok) return;
     const j = await r.json();
     if (j && j.stats && typeof j.stats === "object") {
-      crematorSavedBytes = (+j.stats.saved_bytes) || 0;
-      crematorSavedCount = (+j.stats.distinct) || 0;   // [fold-count-hist] machine-wide restorable count, same basis as the bytes
+      // [B-scheme 2026-12-18] secondary line = machine-wide ALL-TIME monotonic cumulative
+      // (acc_total: distinct content only, survives rotation/clear) -- NOT the still-restorable
+      // snapshot (saved_bytes/distinct), which shrinks as records rotate out. Fall back to the
+      // old basis only if an older gateway omits acc_total.
+      crematorSavedBytes = ((j.stats.acc_total && +j.stats.acc_total.saved_bytes) || (+j.stats.saved_bytes) || 0);
+      crematorSavedCount = ((j.stats.acc_total && +j.stats.acc_total.count) || (+j.stats.distinct) || 0);
       crematorSavedSessionBytes = ((j.stats.session && j.stats.session.acc && +j.stats.session.acc.saved_bytes) || (j.stats.session && +j.stats.session.saved_bytes) || 0);   // [basis-mismatch bugfix 2026-12-19] bytes mirror the count (monotonic acc.saved_bytes first)
       crematorSavedSessionCount = ((j.stats.session && j.stats.session.acc && j.stats.session.acc.count) || (j.stats.session && j.stats.session.distinct) || 0);
     }
@@ -7023,8 +7027,10 @@ async function renderLedgerManager() {
     const j = await r.json();
     entries = (j && Array.isArray(j.entries)) ? j.entries : [];
     stats = (j && j.stats && typeof j.stats === "object") ? j.stats : null;   // [方案A] cumulative savings
-    crematorSavedBytes = (stats && +stats.saved_bytes) || 0;                  // [CREMATOR badge] keep the panel in sync with this drawer view
-    crematorSavedCount = (stats && +stats.distinct) || 0;                    // [fold-count-hist] machine-wide restorable count, same basis as the bytes
+    // [B-scheme 2026-12-18] secondary line = machine-wide ALL-TIME monotonic cumulative (acc_total),
+    // not the still-restorable snapshot; fall back to the old basis if acc_total is absent.
+    crematorSavedBytes = ((stats && stats.acc_total && +stats.acc_total.saved_bytes) || (stats && +stats.saved_bytes) || 0);
+    crematorSavedCount = ((stats && stats.acc_total && +stats.acc_total.count) || (stats && +stats.distinct) || 0);
     crematorSavedSessionBytes = ((stats && stats.session && stats.session.acc && +stats.session.acc.saved_bytes) || (stats && stats.session && +stats.session.saved_bytes) || 0);   // [basis-mismatch bugfix 2026-12-19] bytes must mirror the count basis (both monotonic acc); was session.saved_bytes (restorable-only) -> under-counted & collided with the machine-wide line
     crematorSavedSessionCount = ((stats && stats.session && stats.session.acc && stats.session.acc.count) || (stats && stats.session && stats.session.distinct) || 0);   // [fold-count 2026-12-19] per-conversation fold count from the same fetch
   } catch (e) { entries = []; stats = null; }
@@ -8816,6 +8822,15 @@ function reorderFav(dragId, dropId) {
   store.set("spark.favOrder", cur);   // persist the full current fav order
   renderSparkFavStrip();
 }
+// [spark-close 2026-12-18] Auto-close the fav strip once a fav action has DONE its job
+// (sent as a task, or pushed into the composer). The action has already switched the user
+// to the chat view / focused the composer, so leaving the strip open just blocks the view.
+function closeSparkStrip() {
+  const strip = $("spark-strip");
+  if (strip) strip.hidden = true;
+  const c = $("spark-strip-composer");
+  if (c) c.hidden = true;
+}
 function renderSparkFavStrip() {
   const list = $("spark-fav-list");
   if (!list) return;
@@ -9176,11 +9191,11 @@ function bindSparks() {
   });
   if (favList) favList.addEventListener("click", (e) => {
     const sendBtn = e.target.closest(".spark-fav__send");
-    if (sendBtn) { executeSpark(sendBtn.dataset.id); return; }
+    if (sendBtn) { closeSparkStrip(); executeSpark(sendBtn.dataset.id); return; }
     const btn = e.target.closest(".spark-fav__push");
-    if (btn) { pushSparkToComposer(btn.dataset.id); return; }
+    if (btn) { pushSparkToComposer(btn.dataset.id); closeSparkStrip(); return; }
     const item = e.target.closest(".spark-fav__item");
-    if (item) pushSparkToComposer(item.dataset.id);
+    if (item) { pushSparkToComposer(item.dataset.id); closeSparkStrip(); }
   });
   if (favList) favList.addEventListener("keydown", (e) => {
     if ((e.key === "Enter" || e.key === " ") && e.target.closest && e.target.closest(".spark-fav__item")) {

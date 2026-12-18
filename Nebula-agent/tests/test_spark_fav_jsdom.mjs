@@ -159,6 +159,23 @@ const main = async () => {
   check("T8-DECOY2 unfav removes B from list AND favOrder (A sole, no ghost)",
         order4.length === 1 && order4[0] === aId, `order=${order4}`);
 
+  // T6b [spark-close 2026-12-18]: pushing a fav into the composer AUTO-CLOSES the strip --
+  // the action already focused #input, so the strip must not keep blocking the chat view.
+  // (After T8-DECOY2 only note A is still favoured, so push THAT one.)
+  const stripEl = $("#spark-strip");
+  stripEl.hidden = false;
+  doc.querySelector(`#spark-fav-list .spark-fav__push[data-id="${aId}"]`).click();
+  check("T6b push auto-closes the fav strip (strip.hidden===true)", stripEl.hidden === true, `hidden=${stripEl.hidden}`);
+
+  // T6c [spark-close 2026-12-18]: sending a fav as a task AUTO-CLOSES the strip too.
+  // addSpark makes a NON-sent spark, so executeSpark passes its !s.sent guard and fires.
+  addSpark("send-close probe");
+  const scId = stored()[0].id;
+  doc.querySelector(`#spark-list .spark-item[data-id="${scId}"] .spark-fav`).click();
+  stripEl.hidden = false;
+  doc.querySelector(`#spark-fav-list .spark-fav__send[data-id="${scId}"]`).click();
+  check("T6c send auto-closes the fav strip (strip.hidden===true)", stripEl.hidden === true, `hidden=${stripEl.hidden}`);
+
   // ---- C-series: contract locks (CSS centering + independent drag key) ----
   // Read the REAL app.css, normalize CRLF->LF so a needle never false-reds on
   // Windows line endings (app.css is CRLF).
