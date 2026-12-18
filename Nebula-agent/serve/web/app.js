@@ -1615,7 +1615,7 @@ const MEM_FIELD_SPECS = {
   memSelfUpMax:     { inputId: "s-selfupmax",   warnId: "s-selfupmax-warn",   min: 10,   max: 200,    def: 13,   floor: 10, rangeKey: "drawer.selfupmax.range" },
   fullModeMaxTurns:   { inputId: "s-fullturns",  warnId: "s-fullturns-warn",  min: 1,    max: 9999,   def: 500,  floor: 1,  rangeKey: "drawer.fullturns.range" },
   fullModeMaxMinutes: { inputId: "s-fullminutes", warnId: "s-fullminutes-warn", min: 1, max: 9999, def: 2880, floor: 1, rangeKey: "drawer.fullminutes.range" },
-  ledgerCapMb:      { inputId: "s-ledgercapmb", warnId: "s-ledgercapmb-warn", min: 1, max: 1024, def: 8, floor: 1, rangeKey: "drawer.ledgercapmb.range" }
+  ledgerCapMb:      { inputId: "s-ledgercapmb", warnId: "s-ledgercapmb-warn", min: 1, max: 1024, def: 16, floor: 1, rangeKey: "drawer.ledgercapmb.range" }
 };
 const DEFAULTS = {thinking: "low", temperature: 1.0, top_p: 0.95, top_k: 20, max: "", seed: "", show: true, esp: true, mcp: true,
                   recall: true, autolearn: true, autocompact: true, compactPct: 80, compactTarget: 3, precondenseMax: 2, sparkFreezeN: 15,

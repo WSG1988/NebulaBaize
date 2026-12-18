@@ -7,7 +7,7 @@ BOTH fold-ledger write chains (http_server._ledger_append and cremator.park_fold
 latter driven from loop.py) resolve the SAME cap from a single source of truth.
 
 Pure stdlib, best-effort: a missing/invalid/corrupt snapshot falls back to the shipped
-default (8 MB). Never raises -- a cap lookup must not fail a fold write.
+default (16 MB). Never raises -- a cap lookup must not fail a fold write.
 
 Field name `ledgerCapMb` mirrors app.js MEM_FIELD_SPECS.ledgerCapMb (single source there too).
 """
@@ -16,9 +16,9 @@ from __future__ import annotations
 import json
 import os
 
-# 8 MB factory default, kept in sync with http_server LEDGER_MAX_BYTES and
+# 16 MB factory default, kept in sync with http_server LEDGER_MAX_BYTES and
 # cremator.park_folds cap_bytes default. Domain: 1..1024 MB.
-CAP_MB_DEF = 8
+CAP_MB_DEF = 16
 CAP_MB_MIN = 1
 CAP_MB_MAX = 1024
 CAP_BYTES_DEF = CAP_MB_DEF * 1024 * 1024

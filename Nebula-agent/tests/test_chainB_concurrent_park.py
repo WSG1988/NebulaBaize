@@ -122,11 +122,13 @@ def main():
     # ---- S1/S2 STATIC wiring locks (anti-drift), read straight off the real source ----
     src = io.open(HTTP_SERVER, "r", encoding="utf-8", newline="").read()
 
-    # S1: the chain-B fold call site MUST pass dedup=True. We assert the de-duped fold append is wired:
-    #     the call passes dedup=True AND the definition gates the skip behind `dedup and ... _ledger_existing_ids`.
+    # S1: the fold call sites MUST pass dedup=True AND the definition must gate the skip behind
+    #     `dedup` using the (id, body) pair predicate _ledger_has_pair. [chain-C dedup 2026-12-18]
+    #     the pair gate replaces the old id-only _ledger_existing_ids check so a same-id re-POST with
+    #     a CHANGED body still appends (tail-wins), while an identical re-park is skipped.
     s1 = ("_ledger_append(LEDGER" in src) and ("dedup=True)" in src) and \
-         ("if dedup and _id and _id in _ledger_existing_ids(path):" in src)
-    check("S1 chain-B fold call site uses _ledger_append(LEDGER, ..., dedup=True) and the skip is gated on `dedup`",
+         ("if dedup and _id:" in src) and ("_ledger_has_pair(path, _id" in src)
+    check("S1 fold call sites pass dedup=True and the skip is gated on the (id, body) pair check",
           s1)
 
     # S2: the shared de-dup primitive must be imported by name (single source of truth with chain A),
@@ -138,9 +140,9 @@ def main():
           s2)
 
     # S1-DECOY: strip the `dedup=True)` from the fold call site -> S1 must flip RED (proves S1 load-bearing).
-    tampered = src.replace("dedup=True)", "dedup=False)   # tampered", 1)
+    tampered = src.replace("dedup=True)", "dedup=False)   # tampered")
     s1_tampered = ("_ledger_append(LEDGER" in tampered) and ("dedup=True)" in tampered) and \
-        ("if dedup and _id and _id in _ledger_existing_ids(path):" in tampered)
+        ("if dedup and _id:" in tampered) and ("_ledger_has_pair(path, _id" in tampered)
     check("DECOY S1-dropping: removing the only dedup=True call flips the S1 wiring match to False (lock load-bearing)",
           s1_tampered is False, "tampered match=%r (must be False)" % s1_tampered)
 

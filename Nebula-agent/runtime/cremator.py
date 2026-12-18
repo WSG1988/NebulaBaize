@@ -45,7 +45,7 @@ try:
     from ledger_cap import ledger_cap_bytes as _ledger_cap_bytes
 except ImportError:
     # cremator can be loaded by file path (tests / serve.* layouts) where runtime/ is not on
-    # sys.path; resolve the sibling ledger_cap.py next to this file, else a hard 8MB default.
+    # sys.path; resolve the sibling ledger_cap.py next to this file, else a hard 16MB default.
     try:
         import importlib.util as _ilu
         _lp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ledger_cap.py")
@@ -54,7 +54,7 @@ except ImportError:
         _spec.loader.exec_module(_m)
         _ledger_cap_bytes = _m.ledger_cap_bytes
     except Exception:
-        _ledger_cap_bytes = lambda path=None: 8 * 1024 * 1024
+        _ledger_cap_bytes = lambda path=None: 16 * 1024 * 1024
 
 try:
     import ledger_acc as _ledger_acc

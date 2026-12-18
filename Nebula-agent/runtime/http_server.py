@@ -301,7 +301,7 @@ INTERRUPT_LOG = os.environ.get("STRATA_INTERRUPT_LOG",
 # drop an earlier record. Lives under data/ (runtime state, gitignored); override with STRATA_LEDGER.
 LEDGER = os.environ.get("STRATA_LEDGER", os.path.join(ROOT, "data", "recall-ledger.jsonl"))
 LEDGER_TAIL_MAX = 500               # hard cap for GET ?n=
-LEDGER_MAX_BYTES = _LEDGER_CAP_BYTES_DEF   # 8MB factory default, single source = ledger_cap.CAP_BYTES_DEF.
+LEDGER_MAX_BYTES = _LEDGER_CAP_BYTES_DEF   # 16MB factory default, single source = ledger_cap.CAP_BYTES_DEF.
 # [snapshot-driven cap 2026-12-17] the LIVE rotation cap is read from the sampling snapshot
 # (ledgerCapMb, owner-tunable in 采样设置) via _ledger_cap_bytes(); this constant is only the fallback default.
 ILOG_MAX_BYTES = 2_000_000        # rotate past this size
@@ -676,8 +676,12 @@ def _ledger_append(path: str, entry: dict, dedup: bool = False) -> None:
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     with _ledger_lock(path):
         _id = str((entry or {}).get("id", ""))
-        if dedup and _id and _id in _ledger_existing_ids(path):
-            return   # fold-chain idempotency: this exact fold is already parked -> no duplicate
+        if dedup and _id:
+            # [chain-C dedup 2026-12-18] dedup on the (id, body) PAIR, not id alone: an identical
+            # re-park is skipped (the 577 dup lines), but a same-id re-POST with a CHANGED body
+            # still appends so the tail-wins update contract (test L2) keeps working.
+            if _ledger_has_pair(path, _id, (entry or {}).get("body") or ""):
+                return
         # (dedup=False -> the panel POST keeps its tail-wins APPEND-ONLY contract: re-POSTing an
         #  id appends a newer line; the GET already prefers the newest match.)
         with open(path, "a", encoding="utf-8") as fh:
@@ -704,6 +708,34 @@ def _ledger_rotate(path: str) -> None:
             fh.writelines(keep)
     except OSError:
         pass
+
+
+def _ledger_has_pair(path: str, recall_id: str, body: str) -> bool:
+    """[chain-C dedup 2026-12-18] True when an IDENTICAL (id, body) pair is already stored.
+    Complements _ledger_existing_ids: id-only dedup would also swallow a legitimate re-POST of the
+    same id with a CHANGED body (the tail-wins update path the endpoint contract allows), so the
+    fold writers check the pair instead. Skips the whole file once the pair is found.
+    best-effort -> a read blip yields False (caller appends), matching the never-raise contract."""
+    if not recall_id:
+        return False
+    try:
+        if not os.path.exists(path):
+            return False
+        with open(path, "r", encoding="utf-8", errors="replace") as fh:
+            for _ln in fh:
+                _ln = _ln.strip()
+                if not _ln:
+                    continue
+                try:
+                    _r = json.loads(_ln)
+                except ValueError:
+                    continue
+                if isinstance(_r, dict) and str(_r.get("id", "")) == recall_id \
+                        and (_r.get("body") or "") == (body or ""):
+                    return True
+    except OSError:
+        return False
+    return False
 
 
 def _ledger_find(path: str, recall_id: str):
@@ -3291,8 +3323,15 @@ class GatewayHandler(BaseHTTPRequestHandler):
                    # global total, never in a per-session bucket (fully backward-compatible).
                    "sid": str(entry.get("sid", "") or ""),
                    "body": entry.get("body") if isinstance(entry.get("body"), str) else json.dumps(entry.get("body", ""), ensure_ascii=False)}
+            # [chain-C dedup 2026-12-18] the BROWSER fold chain (app.js parkFoldLedger -> POST)
+            # re-parks the SAME body on every send: apiMessages() re-folds the whole wire copy each
+            # request, so a fold first posted in turn N is re-posted in N+1..N+k. Chains A and B
+            # already skip an id that is on disk; this third writer did not, which is where the
+            # 577 duplicate lines (56% of the live ledger) came from. dedup=True routes it through
+            # the same id check + advisory lock, so all three chains agree.
+            # chain-C dedup routes through the (id, body) pair check inside _ledger_append.
             try:
-                _ledger_append(path, rec)
+                _ledger_append(path, rec, dedup=True)
             except OSError as e:
                 self._json(500, {"error": {"type": "internal", "message": f"cannot write ledger: {e}"}})
                 return
