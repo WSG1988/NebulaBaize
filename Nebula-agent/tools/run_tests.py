@@ -596,6 +596,8 @@ SUITES = [
 
     "tests/test_shell_timeout_linkage.py",   # 2026-12-18 item-A single-source timeout linkage: shell ceiling DERIVES from transport (STRATA_TRANSPORT_TIMEOUT_S) minus margin [STRATA_SHELL_TIMEOUT_MARGIN, def 30], explicit pin wins, floor 30; published tools/list schema reflects derived ceiling (transport 900 -> 870 is load-bearing, backward-compat 330->300)
 
+    "tests/test_browser_timeout_linkage.py",   # 2026-12-19 item-2 same single-source linkage for browser/sim ceiling: _SIM_MAX_TIMEOUT DERIVES from STRATA_TRANSPORT_TIMEOUT_S minus margin [STRATA_SIM_TIMEOUT_MARGIN def 30], explicit pin wins, floor 30; published tools/list schema tracks derived ceiling (transport 900 -> 870 load-bearing, backward-compat 330->300)
+
     "tests/test_shell_utf8_trim.py",   # 2026-10-26: shell output byte-boundary UTF-8 trim (no mojibake)
     "tests/test_shell_child_unbuffered.py",   # 2026-12-11 ROOT-CAUSE hardening: _child_env must set PYTHONUNBUFFERED=1 so a child killed by timeout cannot lose block-buffered trailing stdout (no-UI session); runtime exec of extracted _child_env asserts env has it, decoy removing line flips (load-bearing)
     "tests/test_self_suicide_guard.py",   # 2026-11-08: shell_server self-suicide guard -- kill of OUR OWN ancestry must go detached (CIM walk proven, Toolhelp32 lists empty here); differential POS(refuse)/NEG(allow) + parse + call_tool-wiring-before-exec lock

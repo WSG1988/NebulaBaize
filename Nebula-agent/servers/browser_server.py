@@ -318,14 +318,28 @@ def _env_int(name, default, lo, hi):
     return max(lo, min(v, hi))
 
 
-# _SIM_MAX_TIMEOUT is NOT a baked literal: it reads STRATA_SIM_MAX_TIMEOUT (seconds) so an
-# operator can lift the page-sandbox ceiling for slow suites without editing code --
-# default 300, clamped to [30, 3600]. As in shell_server.py it MUST stay strictly below
-# the executor's mcp.timeout_s in config/mcp_servers.json (currently 330): if the ceiling
-# meets or exceeds the transport timeout the gateway drops the call first and this server
-# never reports its own timeout. Raise BOTH together leaving a margin, then reload this
-# server subprocess to apply.
-_SIM_MAX_TIMEOUT = _env_int("STRATA_SIM_MAX_TIMEOUT", 300, 30, 3600)
+# _SIM_MAX_TIMEOUT is the ceiling for the page-sim per-call timeout. SAME single-source
+# linkage as shell_server: it derives from the gateway transport timeout (mcp.timeout_s,
+# injected as STRATA_TRANSPORT_TIMEOUT_S when the executor spawns this server), so the
+# transport and this ceiling can never drift out of sync and an operator raises ONE place.
+# Precedence:
+#   1. STRATA_SIM_MAX_TIMEOUT -- explicit manual pin always wins (clamped [30,3600]).
+#   2. STRATA_TRANSPORT_TIMEOUT_S MINUS a margin (default 30s, override via
+#      STRATA_SIM_TIMEOUT_MARGIN). The margin leaves transport headroom to reap a wedged
+#      page sandbox even when this server's own wait is stuck -- otherwise the gateway
+#      drops first and you only see a causeless timeout.
+#   3. the legacy 300 fallback (standalone, no gateway env).
+# With the shipped config (transport 330, margin 30) this yields 300 -- byte-identical to
+# the previous literal, so behavior is unchanged until mcp.timeout_s is raised.
+def _effective_sim_max_timeout() -> int:
+    if os.environ.get("STRATA_SIM_MAX_TIMEOUT", "").strip():
+        return _env_int("STRATA_SIM_MAX_TIMEOUT", 300, 30, 3600)
+    transport = _env_int("STRATA_TRANSPORT_TIMEOUT_S", 0, 0, 100000)
+    if transport > 0:
+        margin = _env_int("STRATA_SIM_TIMEOUT_MARGIN", 30, 1, 600)
+        return max(30, min(3600, transport - margin))
+    return 300
+_SIM_MAX_TIMEOUT = _effective_sim_max_timeout()
 _SIM_MAX_CHARS = 4000
 
 
@@ -652,9 +666,10 @@ class BrowserServer(McpServerBase):
         # transport timeout), but surface it instead of swallowing -- the model otherwise
         # believes it got its longer budget. Tell it how to lift the ceiling.
         _clamped_note = "" if _req <= tmo else (
-            "\n[warn] requested timeout %ds clamped to ceiling %ds (raise "
-            "STRATA_SIM_MAX_TIMEOUT + mcp.timeout_s together, leaving a margin, then "
-            "reload the browser subprocess, to lift it)" % (_req, tmo))
+            "\n[warn] requested timeout %ds clamped to ceiling %ds. To lift it, "
+            "raise mcp.timeout_s in config/mcp_servers.json (the ceiling follows "
+            "automatically, minus the margin) or pin STRATA_SIM_MAX_TIMEOUT, then "
+            "reload the browser subprocess." % (_req, tmo))
 
         job = {"page": path, "params": params, "steps": args.get("steps", 60),
                "viewport": args.get("viewport"), "seed": args.get("seed"),
