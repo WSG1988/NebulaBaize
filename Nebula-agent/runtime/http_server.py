@@ -347,6 +347,33 @@ def _pick_history_read():
             if k in PICK_HISTORY_KINDS and isinstance(v, str) and v.strip()}
 
 
+def _pick_history_reset(kind=None):
+    """Forget the remembered dialog locations. Returns the paths that were dropped.
+
+    kind=None clears BOTH kinds (the "reset after switching projects" case); passing a kind
+    clears only that one. Removing the file is equivalent to writing {} -- the read helper
+    already treats a missing file as "no memory yet" -- but it keeps the directory clean rather
+    than leaving an empty stub behind.
+    """
+    doc = _pick_history_read()
+    dropped = dict(doc)
+    if kind is None:
+        doc = {}
+    else:
+        doc.pop(kind, None)
+    try:
+        if doc:
+            with io.open(PICK_HISTORY, "w", encoding="utf-8") as fh:
+                json.dump(doc, fh, ensure_ascii=False)
+                fh.flush()
+                os.fsync(fh.fileno())
+        elif os.path.exists(PICK_HISTORY):
+            os.remove(PICK_HISTORY)
+    except Exception as e:
+        print("[native_picker] pick-history reset failed: %r" % (e,))
+    return dropped
+
+
 def _pick_history_write(kind, path):
     """Record `path` as the remembered location for `kind`, preserving the other kinds.
 
@@ -1725,6 +1752,9 @@ class GatewayHandler(BaseHTTPRequestHandler):
         # navigation (or an iframe / fetch GET), no JSON body needed -- params
         # ride the query string. MUST precede the generic /api/ proxy so the
         # gateway runs the dialog ITSELF instead of forwarding /api/pick upstream.
+        if path == "/api/pick/reset":
+            self._api_pick_reset()
+            return
         if path == "/api/pick":
             self._api_pick()
             return
@@ -1770,6 +1800,9 @@ class GatewayHandler(BaseHTTPRequestHandler):
         # desktop (any mode -- the gateway process owns the desktop); the frontend
         # falls back to the in-app
         # /workspace/list browser when this returns status="unavailable".
+        if path == "/api/pick/reset":
+            self._api_pick_reset()
+            return
         if path == "/api/pick":
             self._api_pick()
             return
@@ -4203,6 +4236,34 @@ class GatewayHandler(BaseHTTPRequestHandler):
             pass
         with open(path, "w", encoding="utf-8") as f:
             json.dump(cfg, f, ensure_ascii=False, indent=2)
+
+    def _api_pick_reset(self):
+        """POST|GET /api/pick/reset -- forget the remembered dialog locations.
+
+        Optional ?kind=folder|file clears just that one kind; without it both are cleared,
+        which is the "I switched projects, stop opening the old folder" case. Reports what was
+        dropped so the UI can confirm concretely rather than just saying "ok".
+        """
+        body = {}
+        try:
+            body = self._read_json() or {}
+        except Exception:
+            body = {}
+        kind = (body.get("kind") or "").strip().lower()
+        if not kind:
+            try:
+                from urllib.parse import parse_qs, urlparse
+                kind = (parse_qs(urlparse(self.path).query).get("kind") or [""])[0]
+            except Exception:
+                kind = ""
+        kind = kind.lower()
+        if kind and kind not in PICK_HISTORY_KINDS:
+            self._json(400, {"ok": False, "error": "unknown kind: %r" % (kind,),
+                             "cleared": {}})
+            return
+        dropped = _pick_history_reset(kind or None)
+        self._json(200, {"ok": True, "cleared": dropped,
+                         "remaining": _pick_history_read()})
 
     def _api_pick(self):
         """POST /api/pick -- raise the OS native folder/file dialog in THIS

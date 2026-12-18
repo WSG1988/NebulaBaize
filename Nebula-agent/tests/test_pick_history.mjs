@@ -76,6 +76,55 @@ check("L4b _pick_history_write is called from exactly one place (the native gate
       writeCalls - defSites === 1,
       "calls=" + writeCalls + " defs=" + defSites);
 
+// ---- L7: the reset entry point (item 1 of the 2026-12-18 follow-up) ----
+// The dialog memory is per-project state; switching projects must not keep opening the old folder.
+check("L7a a reset helper exists and takes an optional kind",
+      /def _pick_history_reset\(kind=None\):/.test(hs));
+check("L7b reset with no kind clears BOTH kinds (the project-switch case)",
+      /if kind is None:\s*\n\s*doc = \{\}/.test(hs));
+check("L7c reset with a kind clears only that kind",
+      /doc\.pop\(kind, None\)/.test(hs));
+check("L7d reset reports what it dropped (so the UI can confirm concretely)",
+      /dropped = dict\(doc\)/.test(hs) && /return dropped/.test(hs));
+check("L7e reset removes the file when nothing remains (no empty stub left behind)",
+      /elif os\.path\.exists\(PICK_HISTORY\):\s*\n\s*os\.remove\(PICK_HISTORY\)/.test(hs));
+// The two dispatch sites (GET + POST) each call it; the def line carries no parens, so the call
+// pattern must appear exactly twice.
+check("L7f the reset route is registered at BOTH dispatch sites (GET + POST)",
+      (hs.match(/self\._api_pick_reset\(\)/g) || []).length === 2,
+      "expected exactly 2 route calls");
+check("L7g the reset handler exists", /def _api_pick_reset\(self\):/.test(hs));
+check("L7h an unknown kind is rejected rather than silently clearing everything",
+      /kind not in PICK_HISTORY_KINDS/.test(hs));
+
+// Front-end wiring: the button must exist, carry i18n, and confirm before discarding.
+const idx = fs.readFileSync(path.join(HERE, "..", "serve", "web", "index.html"), "utf8");
+check("L7i the reset button is present in the workspace modal",
+      /id="ws-pickreset"/.test(idx));
+check("L7j the button carries an i18n tooltip key (not hardcoded text only)",
+      /ws-pickreset[\s\S]{0,300}?ws\.pickreset\.tip/.test(idx));
+const appjs = fs.readFileSync(path.join(HERE, "..", "serve", "web", "app.js"), "utf8");
+check("L7k the button is wired to the reset endpoint",
+      /\$\("ws-pickreset"\)[\s\S]{0,600}?api\/pick\/reset/.test(appjs));
+check("L7l the wiring confirms via askConfirm before discarding state",
+      /\$\("ws-pickreset"\)[\s\S]{0,600}?askConfirm/.test(appjs));
+check("L7m the toast call uses the real (kind, title, text) argument order",
+      /\$\("ws-pickreset"\)[\s\S]{0,700}?toast\("ok"/.test(appjs) &&
+      /\$\("ws-pickreset"\)[\s\S]{0,700}?toast\("err"/.test(appjs));
+const i18n = fs.readFileSync(path.join(HERE, "..", "serve", "web", "i18n.js"), "utf8");
+check("L7n the i18n keys exist in BOTH language blocks",
+      (i18n.match(/"ws\.pickreset"/g) || []).length >= 2 &&
+      (i18n.match(/"ws\.pickreset\.tip"/g) || []).length >= 2);
+
+// ---- L8 DECOY: drop the reset and prove L7 turns red ----
+const decoyD = hs.replace(/def _pick_history_reset\(kind=None\):[\s\S]*?\n\n\ndef _pick_history_write/,
+                          "def _pick_history_write");
+check("L8a DECOY: without the helper, L7a/L7d go red",
+      !/def _pick_history_reset\(kind=None\):/.test(decoyD));
+const decoyE = hs.replace(/doc\.pop\(kind, None\)/, "pass");
+check("L8b DECOY: a kind-less reset would clear everything instead of one kind",
+      !/doc\.pop\(kind, None\)/.test(decoyE) && /if kind is None:/.test(decoyE));
+
 // ---- L5 DECOY: revert each fix and prove the checks turn red ----
 // (a) drop the SETSELECTION message -> L1c must fail
 const decoyA = np.replace(/SendMessageW\(\s*hwnd,\s*_BFFM_SETSELECTIONW[^\n]*\n/, "");

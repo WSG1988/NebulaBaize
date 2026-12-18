@@ -2379,6 +2379,21 @@ $("new-task-btn").onclick = () => {
 document.addEventListener("keydown", (e) => { if ($("ws-modal") && !$("ws-modal").hidden && e.key === "Escape") closeWorkspacePicker(); });
 $("ws-close").onclick = closeWorkspacePicker;
 $("ws-pick").onclick = () => browseInto("ws-path", $("ws-path").value.trim());
+// 清除记忆 -- forget the dialog's remembered locations so the next 浏览 opens somewhere fresh.
+// Confirmation goes through askConfirm because this discards state accumulated over several picks;
+// a stray click should not silently reset it. (toast is (kind, title, text) -- not (text, kind).)
+if ($("ws-pickreset")) $("ws-pickreset").onclick = async () => {
+  const ok = await askConfirm(t("ws.pickreset"), { title: t("ws.pickreset") });
+  if (!ok) return;
+  try {
+    const r = await fetch("api/pick/reset", { method: "POST", headers: headers() });
+    const j = await r.json();
+    const n = j && j.cleared ? Object.keys(j.cleared).length : 0;
+    toast("ok", t("ws.pickreset"), n ? String(n) : "");
+  } catch (e) {
+    toast("err", t("ws.pickreset"), String(e && e.message || e));
+  }
+};
 // The workspace needs the folder's REAL absolute path. The browser's own picker
 // (showDirectoryPicker) cannot give it -- a FileSystemDirectoryHandle carries only a
 // leaf name, so it would hand the agent a relative path that resolves against the
