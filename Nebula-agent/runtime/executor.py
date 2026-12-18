@@ -214,6 +214,13 @@ class StdioServer:
         merged = os.environ.copy()
         merged["PYTHONUTF8"] = "1"
         merged["PYTHONIOENCODING"] = WIRE_ENCODING
+        # [single-source timeout linkage 2026-12-18] surface the gateway's per-command
+        # transport ceiling (mcp.timeout_s, applied by configure()) so a child server can
+        # derive its OWN ceiling from it with a margin. Without this, a server had to bake a
+        # literal ceiling and the operator had to raise BOTH the literal AND mcp.timeout_s by
+        # hand leaving a margin -- miss one and the transport drops the call first (the
+        # "mysterious timeout"). See servers/shell_server._effective_max_timeout().
+        merged.setdefault("STRATA_TRANSPORT_TIMEOUT_S", str(int(DEFAULTS["timeout_s"])))
         for k, v in (self.env or {}).items():
             merged[str(k)] = str(v)
         return merged

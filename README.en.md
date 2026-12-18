@@ -19,6 +19,7 @@
 
 - **[docs/self-drive.en.md](docs/self-drive.en.md)** — the 5 self-drive switches explained (UI name / default / when it fires / fuses)
 - **[docs/MEMORY-GUIDE.en.md](docs/MEMORY-GUIDE.en.md)** — how memory & experience get smarter with use (the three stores’ lifecycle and curation)
+- **[docs/long-running-commands.en.md](docs/long-running-commands.en.md)** — long jobs (builds / huge downloads): single-source timeout linkage (tune one place, mcp.timeout_s) + the detached-launch & poll-the-log pattern
 
 ## Why it is different
 

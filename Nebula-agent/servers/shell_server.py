@@ -37,15 +37,30 @@ def _env_int(name, default, lo, hi):
     return max(lo, min(v, hi))
 
 
-# _MAX_TIMEOUT is NOT a baked literal: it reads STRATA_SHELL_MAX_TIMEOUT (seconds) so
-# an operator can lift the ceiling for genuinely slow suites (full regression, bundle,
-# model warm-up) without editing code -- default 300, clamped to [30, 3600] so a
-# mistyped env cannot make it absurd. It MUST stay strictly below the executor's
-# mcp.timeout_s in config/mcp_servers.json (currently 330): if the ceiling meets or
-# exceeds the transport timeout, the gateway drops the call first and this server never
-# reports its own timeout. Raise BOTH together leaving a margin, then reload the shell
-# subprocess to apply.
-_MAX_TIMEOUT = _env_int("STRATA_SHELL_MAX_TIMEOUT", 300, 30, 3600)
+# _MAX_TIMEOUT is the ceiling for the per-call `timeout` argument. It is a SINGLE-SOURCE
+# derivation from the gateway transport timeout (mcp.timeout_s in config/mcp_servers.json,
+# which the executor injects as STRATA_TRANSPORT_TIMEOUT_S when it spawns us) -- so the
+# transport and this server's ceiling can never silently drift out of sync, and an
+# operator raises ONE place (mcp.timeout_s) instead of two. Precedence:
+#   1. STRATA_SHELL_MAX_TIMEOUT -- an explicit manual pin always wins (operator override,
+#      clamped [30,3600] so a typo cannot make it absurd).
+#   2. STRATA_TRANSPORT_TIMEOUT_S MINUS a margin (default 30s, override via
+#      STRATA_SHELL_TIMEOUT_MARGIN). The margin leaves the transport headroom to reap a
+#      wedged command even when this server's own subprocess.wait is itself stuck -- if
+#      the ceiling met or exceeded the transport, the gateway would drop the call first
+#      and this server never reports its own timeout (the "mysterious timeout").
+#   3. the legacy 300 fallback (e.g. running this server standalone with no gateway env).
+# With the shipped config (transport 330, margin 30) this yields 300 -- byte-identical to
+# the previous literal, so behavior is unchanged until mcp.timeout_s is raised.
+def _effective_max_timeout() -> int:
+    if os.environ.get("STRATA_SHELL_MAX_TIMEOUT", "").strip():
+        return _env_int("STRATA_SHELL_MAX_TIMEOUT", 300, 30, 3600)
+    transport = _env_int("STRATA_TRANSPORT_TIMEOUT_S", 0, 0, 100000)
+    if transport > 0:
+        margin = _env_int("STRATA_SHELL_TIMEOUT_MARGIN", 30, 1, 600)
+        return max(30, min(3600, transport - margin))
+    return 300
+_MAX_TIMEOUT = _effective_max_timeout()
 # Raised 800KB -> 2MB (2026-10-26): daily outputs almost never reach 2MB, so truncation
 # -- and with it the multi-byte-boundary mojibake -- basically never fires now. The
 # _trim_incomplete_utf8_tail guard below covers the rare case it does.
@@ -289,7 +304,8 @@ class ShellServer(McpServerBase):
              "运行一条 shell 命令并返回 stdout/stderr。命令在 `timeout` 秒后被杀死"
              f"（默认 {_TIMEOUT}，最大 {_MAX_TIMEOUT}）；对于耗时较长的任务"
              "（模型调用、构建、安装）请传入更大的 timeout，"
-             "而不是后台运行后 `ping`/sleep 等待，那样永远拿不到可用输出。"),
+             "而不是后台运行后 `ping`/sleep 等待，那样永远拿不到可用输出。"
+             "更长的任务（编译 / 超大下载）：上限可调大只改一处 mcp.timeout_s，或走后台分离发射+日志轮询，详见 docs/long-running-commands.md。"),
          "inputSchema": {"type": "object",
                          "properties": {
                              "command": {"type": "string"},
@@ -325,9 +341,11 @@ class ShellServer(McpServerBase):
         # otherwise the model believes it got its longer budget and retries blindly
         # when the task is cut short. Tell it how to lift the ceiling.
         _clamped_note = "" if _req <= tmo else (
-            "\n[warn] requested timeout %ds clamped to ceiling %ds (raise "
-            "STRATA_SHELL_MAX_TIMEOUT + mcp.timeout_s together, leaving a margin, "
-            "then reload the shell subprocess, to lift it)" % (_req, tmo))
+            "\n[warn] requested timeout %ds clamped to ceiling %ds. To lift it, "
+            "raise mcp.timeout_s in config/mcp_servers.json (the ceiling follows "
+            "automatically, minus the margin) or pin STRATA_SHELL_MAX_TIMEOUT, then "
+            "reload the shell subprocess. For even longer jobs use detached launch + "
+            "log polling (see docs/long-running-commands.md)." % (_req, tmo))
 
         # Capture into temp FILES, not pipes. With a pipe, a background child started by
         # `start /b` inherits the write handle and keeps it open after the foreground
