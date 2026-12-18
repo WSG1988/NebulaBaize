@@ -240,6 +240,22 @@ naming rules, and known pitfalls:
 - Net effect: confirmed conventions take effect on every future conversation, wrong turns stay
   one-click reversible, and nothing is silently baked in.
 
+### It improves itself: real-time reinforcement learning over memory
+
+The part above makes it **remember**. This one makes it **remember accurately**. It does not train model weights — it turns your feedback into a reward signal that re-ranks **which memories get injected into the next turn**: online learning-to-rank, effective immediately, with no batch job.
+
+Three reward tiers, weights decreasing and a human always dominant (constants straight from the implementation, verifiable line by line):
+
+| Signal | Where it comes from | Weight |
+|---|---|---|
+| **Your thumbs up / down** | direct action on the memory page | ×(1±0.5); a thumbs-down floors at 25% |
+| **Automatic attribution** | post-task judgement that "this one really helped" | ×(1±0.1 / 0.2), 5× lighter than a human |
+| **Self-eval citation** | this turn verbatim cited a line (needs confidence ≥ 0.6 and textual evidence) | at most +30%, hard-capped |
+
+On top of that sits a recency-decayed heat score, `0.5^(age/14 days) × (1 + log1p(hits))`: only lines clearing the 1.0 threshold get their **full text** injected, the rest only a summary. **Give a line one thumbs-up and it is likelier to resurface in your very next conversation.**
+
+Three defenses keep it from "learning badly": a human thumbs-down zeroes the self-eval bonus (human always wins); the self-eval weight is only 0.04, so it can never outweigh a human or an automatic signal; and the 1.3 cap stops any single memory from monopolising the context. Lines that go unretrieved for a long time can be **auto-archived** (browsable and restorable, not deleted), while the memory page shows each line's heat and hit count — visible and reversible throughout.
+
 For the full mechanism, the three-library lifecycle, and how to curate it, see the
 **[full memory & experience guide](docs/MEMORY-GUIDE.en.md)**.
 
