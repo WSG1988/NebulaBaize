@@ -12,6 +12,7 @@
 baseline tag 的名字一律用 git 命令**实际运行时的系统真实日期**命名（先取所指 commit 的真实 ci 日定日、再续当日字母）。旧「按本账本『当前回滚点』速览节的业务记账日续字母」法**已废止**（主人 2026-12-04 首拍、2026-12-09 再次踩坑坐实：曾误按业务日打 12-10-a/-c 超前系统日一天的虚假日期、后改名 12-09-d/-e）。下方各历史节标题里的「业务记账日」仅为当时记账标签，与实际 tag 名的系统日并存属合理遗留（非错误）。门禁 `tests/test_tag_named_date_is_ci.py` + CI `.github/workflows/tag-named-date.yml` 在远端 push 时自动拦截「最新回滚点 tag 名日期 ≠ deref commit 真实系统日」的虚假日期。
 
 ## 当前回滚点（速览 · 以本节为准）
+> 当前发布点指针见下方独立节 `## v0.1.5（当前发布点）`：release 点 `v0.1.5`（commit `a48a59ebaf964fa34dd4483341bed8748789b564` = `a48a59e`），全套 --full 418 PASS / 0 FAIL，post-green 坐实 WORKING ROLLBACK POINT；release 点按惯例已推远端。
 > 当前最新回滚点 = `v-baseline-2026-12-18-d`（commit `a92574d6f470a495d40ba154aa3198848741a0a5` = `a92574d`，固化本轮「出厂默认人设更新为新版：删「本体是白泽神兽」「战斗时实力完全爆发恢复成神兽形态」改「外在形象是个性感的大美女」，其余身份逐字保留；门禁 test_default_persona_lock.py TOKENS 同步移除「白泽」保留 8 身份 token」+「链B跨进程并发差分回归 test_chainB_concurrent_park.py（M 进程并发断言恰落 1 行，DECOY 无锁重复出现证锁 load-bearing）+ context-subtraction-cremator.md(.en) 补两条 fold 写入链共用锁去重条目」。验证：node --check 过 + persona 门禁 ALL GREEN + --quick ALL GREEN（含 chainB PASS 行）；f47b5aa 已单独 --full ALL GREEN。命名取 git 运行时系统真实日 2026-12-18，续位 d。**本地 tag、按惯例不推远端，E/F 双盘 bundle 兜底。**）
 > 当前最新回滚点（上一） = `v-baseline-2026-12-18-c`（commit `0953ac050ed713ae4b3e057ce4ceba20a2fe726a` = `0953ac0`，固化本轮「链 B / 真生效路径：web 网关 `http_server._ledger_append` 按 id 去重 + 两链共用 `cremator` 锁/判据」——续做取证发现写同一 `recall-ledger.jsonl` 的有两条独立 append 链，链 A `loop.py->cremator.park_folds`（-b 已修）与链 B `http_server._ledger_append`（浏览器实际走的 8099 网关链，此前完全无去重、每轮盲 append），故仅修链 A 对生效路径无效（实测 -b 时代重启后仍新增重复 id）。治本：把「读已有 id 集合」抽成共用纯函数 `cremator._ledger_existing_ids(path)`、把跨平台 `.lock` 兄弟文件锁抽成 `cremator._lock_file(path)`，两链都在锁内读判据->跳重->append->rotate（单一真相源防漂移）；`_ledger_append` 还被面板 `POST /api/ledger` 共用，其契约是 tail-wins append-only，故去重 `dedup=False` 默认关、仅 web fold 调用点传 `dedup=True`，既修链 B 重复又不破面板契约。补 `tests/test_park_idempotency.py` T5-T8（驱动 cremator 真原语复刻修复体：同 id 5 次->1 行 + DECOY 旧盲 append 复现 5 行）。验证据实（未跑 --full 故不称 post-green）：`run_tests.py --quick` REGRESSION ALL GREEN；主动确认（新进程 import 重启后磁盘真实 http_server，驱动 `_ledger_append(dedup=True)` 真函数）同 id 5x->1 行 + 新 id 仍 append + DECOY 旧行为复现 2 行 + static 锁 web 调用点传 dedup=True + 面板靠默认 False 保 tail-wins，ALL PASS（被动 90s 快照 inconclusive 因网关空闲；主动确认坐实真函数真跑，强于读码）。改后端 http_server/cremator，04:32:37 已重启 8099 生效。链 B 确认无误后存量去重备份 `recall-ledger.jsonl.bak-pre-dedup-20261218`（8.04MB）已送回收站（可还原）。12-18-b 退居次位。命名取 git 运行时系统真实日 2026-12-18，续位 c。**本地 tag、按惯例不推远端，E/F 双盘 bundle 兜底。**）
 > 当前最新回滚点（上一） = `v-baseline-2026-12-18-b`（commit `e2ef97aba37923d0228138399692832345202e46` = `e2ef97a`，固化本轮「惜字炉 acc 加进程文件锁修无锁 RMW 丢桶 + park_folds 跨轮按 id 去重修同一 dedup 条目重复 park 29 次」：①`runtime/ledger_acc.py` add/reset 加跨平台进程文件锁（锁独立 `.lock` 兄弟文件，修 load->mutate->os.replace 的丢更新窗口；os.replace 换 inode 故绝不锁数据文件本身），补 `tests/test_ledger_acc.py`（T3 加锁 multiprocessing 精确 count==N 确定性无过冲 + DECOY T4 无锁复刻丢更新 count<N 差分证 load-bearing）；②`runtime/cremator.py` park_folds 写前载入 ledger 已有 id 集合去重（根因：`dedupe_identical` 的 seen 是单次 fold_view 局部、`fold_ledger_key` 对同一 body 恒定 -> 同一 lid 每轮重 park，append 又不查重 -> 29 轮 29 条；且 append 记录不含 sid 故全落 "" 桶 = 历史 DRY-RUN「sid="" 条目 29 条」来源），补 `tests/test_park_idempotency.py`（T2 跨轮 re-park 同 id 仍 1 行 + T3 新 id 仍 append + T3b 单列表内重复折叠成 1 + DECOY T4 旧盲追加复现 2 行差分）；③hygiene：park_folds 两处 silent swallow 改真处理（记 [park-folds-warn] stderr，未 --bless）；test_ledger_acc DECOY 多进程 os.replace 撞 WinError32 加固（pid-unique tmp + 重试，不丢丢更新语义）。验证据实（方案B，不谎称 post-green）：`run_tests.py --quick` REGRESSION ALL GREEN，本轮 4 个新测试单跑各 ALL PASS；`--full` 整体 414 PASS/2 FAIL=RED，因 post-green 钩子条件(all_ok and full)未触发；那 2 个 FAIL（test_self_suicide_guard、image_e2e_sentinel）已四重差分坐实为环境态非本轮代码（self_suicide 单跑 rc=0×2、image_e2e 引擎空闲单跑 PASSED、本轮 diff 仅碰 cremator/run_tests/test_ledger_acc/test_park_idempotency）。改后端 runtime/，须重启 8099 网关进程才生效。12-18-a 退居次位。命名取 git 运行时系统真实日 2026-12-18，续位 b。**本地 tag、按惯例不推远端，E/F 双盘 bundle 兜底。**）
@@ -2846,3 +2847,19 @@ git tag -a v-baseline-2026-12-07-m c706cdacda0a9ee7bad55db2210ba83acf6f0a35 -F <
 - 固化本轮「RL 缺口 B（agent 自评归因）完整实现」最终权威 HEAD：P1 只读归因账本 + P2 逐字证据提取 + P3 vote（默认 off）。
 - 门禁 test_mem_selfeval.mjs（22 断言）全绿；修一个 load-bearing bug（无票行自评标被 early-return 吞掉）；16 个相关门禁零改动仍全绿；/api/mem-selfeval 端点实测在线。
 - 按惯例仅本地保留、未推 origin（远端 refs/tags 查无），E/F 双盘 bundle 兜底。
+## v0.1.5（当前发布点）
+
+- 固化本轮发布 **Nebula 白泽 0.1.5** 的最终权威 HEAD `a48a59e`：`CHANGELOG.md` 的 `## [Unreleased]` 固定为 `## [0.1.5] - 2026-12-18`（段内变更说明原样保留）+ `Nebula-agent/VERSION` `0.1.4`→`0.1.5`（权威源，`/api/version` 实时读）+ `Nebula-agent/serve/web/index.html` 的 `#brand-version` 兜底文本 `v0.1.4`→`v0.1.5`。
+- 本发行点覆盖 0.1.4 之后累积的 **312 个 commit**（记忆强化学习 / 常用便签 / 惜字炉 / 自主推进 / app.js 模块化拆分 / E·F 双盘容灾等，详见 CHANGELOG `[0.1.5]` 段）。
+- **实测坐实**：`tools/run_tests.py --full` **418 PASS / 0 FAIL**（`REGRESSION: ALL GREEN`）；post-green 钩子 `VERIFY TAG = v0.1.5` → `TAG v0.1.5 -> commit a48a59e` → `VERDICT: TAG IS A WORKING ROLLBACK POINT (ALL GREEN)`，复验后工作树已恢复且 clean；`/api/version` 实测返回 `{"version": "0.1.5"}`；`node --check app.js` 通过；staged `git diff --numstat` == `--ignore-cr-at-eol`（1/1/1，零行尾污染）。
+- 与往常 baseline 不同，**release 点 `v0.1.*` 按惯例推远端**：已 `git push origin main`（`8f786de..a48a59e`）后单独 `git push origin v0.1.5`，`git ls-remote` 坐实远端 `refs/tags/v0.1.5 = 74bd196…`；E/F 双盘 bundle 另作容灾。
+- 上一回滚点 `v-baseline-2026-12-18-d`（commit `a92574d`）退居次位，仍在 master 链上可达，未删。
+
+### 重建命令（如需精确还原当前发布点 v0.1.5）
+
+```bash
+git fetch --tags origin          # 远端已含该 tag
+git checkout -b restore-v0.1.5 v0.1.5
+# 或只看不切：git show v0.1.5 --stat
+```
+
