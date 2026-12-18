@@ -82,6 +82,7 @@ SUITES = [
     "tests/test_scan_app_leaves.py",   # 2026-12-07 app.js split ext-gate: decoy fixture proves scan_app_leaves ext-classification is load-bearing; real app.js ext=0==0 must not regress (A-tier pure leaves stay harvested)
 
     "tests/test_code_hygiene.py",     # 2026-10-22: stub/swallow/todo must stay within _hygiene_baseline.json (anti-drift)
+    "tests/test_backup_encoding.py",    # 2026-12-18: backup scripts must pin stdout/stderr to UTF-8, not the console code page (backup.log mojibake root cause)
 
     "tests/test_skillhub.py",
 

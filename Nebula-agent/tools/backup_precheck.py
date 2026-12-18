@@ -21,6 +21,15 @@
 import subprocess
 import sys
 
+# Always emit UTF-8: the console code page must not decide the encoding of the bytes we
+# append to data/backup.log (a GBK console would write GBK and make every later reader
+# show mojibake). errors="replace" keeps a stray unmappable char from killing the run.
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass  # Python < 3.7 or a non-tty stream: fall back to whatever the console gave us
+
 # decide() 返回的退出码语义：0=放行备份，2=阻断（分叉需人工先整合）。
 EXIT_PASS = 0
 EXIT_BLOCK = 2

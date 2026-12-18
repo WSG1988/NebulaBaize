@@ -24,6 +24,15 @@ Chinese path in the command line -- subprocess passes paths as unicode argv).
 """
 import os, sys, subprocess, tempfile, shutil, datetime, hashlib
 
+# Always emit UTF-8: the console code page must not decide the encoding of the bytes we
+# append to data/backup.log (a GBK console would write GBK and make every later reader
+# show mojibake). errors="replace" keeps a stray unmappable char from killing the run.
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass  # Python < 3.7 or a non-tty stream: fall back to whatever the console gave us
+
 DEFAULT_DEST = "E:\\星云备份\\星云白泽"
 # Keep the most recent N bundles; older ones are pruned after a green run. Daily backup
 # for ~2 weeks. 0 disables pruning (keep everything).
