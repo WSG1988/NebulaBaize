@@ -446,6 +446,28 @@ def _resolve_ui_state_path():
 
 UI_STATE = _resolve_ui_state_path()
 
+def _active_workspace_name():
+    """The active session's workspace string, or "" when it cannot be determined.
+
+    Lives next to _cremator_ws_sids() on purpose: both answer from the same ui_state read,
+    and duplicating the lookup would let the two drift apart.
+    """
+    try:
+        with io.open(UI_STATE, encoding="utf-8") as fh:
+            doc = json.load(fh)
+    except Exception as e:
+        print("[cremator] active-workspace lookup failed: %s" % e, file=sys.stderr)
+        return ""
+    sessions = doc.get("sessions") if isinstance(doc, dict) else None
+    active = doc.get("session.active") if isinstance(doc, dict) else None
+    if not isinstance(sessions, list):
+        return ""
+    for s in sessions:
+        if isinstance(s, dict) and s.get("id") == active:
+            return str(s.get("workspace") or "")
+    return ""
+
+
 def _cremator_ws_sids(workspace=None):
     """Session ids that belong to `workspace` (default: the active one).
 
@@ -3383,7 +3405,12 @@ class GatewayHandler(BaseHTTPRequestHandler):
             # line, not a machine-wide one. Buckets carry no workspace field, so the mapping
             # comes from ui_state.json (sessions[].workspace); empty-sid buckets are excluded
             # as machine-wide residue. See ledger_acc.totals_for_workspace for the caveats.
-            "acc_workspace": _ledger_acc.totals_for_workspace(_cremator_ws_sids()),
+            # [attribution 2026-12-19] The workspace name is passed so a bucket carrying the
+            # durable "ws" stamp (written at fold time) still counts AFTER its session has
+            # left ui_state.json -- ui_state is a front-end snapshot, so without this the
+            # mapping is lost the moment the session is deleted.
+            "acc_workspace": _ledger_acc.totals_for_workspace(
+                _cremator_ws_sids(), workspace=_active_workspace_name()),
         }
         # [dual-basis 2026-12] with a conversation sid ALSO return that conversation's savings
         # (its own id-dedup tail-wins bucket). A brand-new conversation has no records -> zeros

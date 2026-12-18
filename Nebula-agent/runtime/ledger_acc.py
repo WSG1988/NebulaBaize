@@ -110,7 +110,8 @@ def _load(path: str) -> dict:
     return data if isinstance(data, dict) else {}
 
 
-def add(sid, saved_bytes: int, n: int = 1, path: str = None, fold_id: str = None) -> None:
+def add(sid, saved_bytes: int, n: int = 1, path: str = None,
+        fold_id: str = None, workspace: str = None) -> None:
     """Accumulate one fold's saving into the conversation's bucket (monotonic).
 
     saved_bytes/n are clamped to >= 0 so a bogus negative can never lower a cumulative figure
@@ -119,6 +120,7 @@ def add(sid, saved_bytes: int, n: int = 1, path: str = None, fold_id: str = None
     fold_id: when given, the bucket keeps a set of already-counted fold ids; a fold whose id
     is already present is SKIPPED, so the SAME tool result re-folded across turns counts once.
     This stops the cumulative "saved" figure from inflating with repeat-folds of one payload.
+    When fold_id is None (legacy callers) behavior is unchanged: always accumulate.
     When fold_id is None (legacy callers) behavior is unchanged: always accumulate.
     """
     fid = str(fold_id) if fold_id not in (None, "") else None
@@ -146,6 +148,11 @@ def add(sid, saved_bytes: int, n: int = 1, path: str = None, fold_id: str = None
                 return   # already counted this exact fold -> skip (dedup)
             seen.append(fid)
             bucket["seen_ids"] = seen
+        # [attribution 2026-12-19] Stamp the workspace while we still know it. ui_state.json is the ONLY
+        # sid->workspace source and it is a front-end snapshot: once a session leaves it, that bucket can
+        # never be attributed again (8 orphans today). This bucket outlives the session.
+        if workspace:
+            bucket["ws"] = str(workspace)
         bucket["saved_bytes"] = max(0, int(bucket.get("saved_bytes", 0))) + saved_bytes
         bucket["count"] = max(0, int(bucket.get("count", 0))) + n
         data[sid] = bucket
@@ -186,7 +193,7 @@ def totals(path: str = None) -> dict:
         total_count += max(0, int(_bucket.get("count", 0) or 0))
     return {"saved_bytes": total_saved, "count": total_count}
 
-def totals_for_workspace(sids, path: str = None) -> dict:
+def totals_for_workspace(sids, path: str = None, workspace: str = None) -> dict:
     """Sum only the conversations that belong to ONE workspace.
 
     [per-workspace 2026-12-19] The task panel's historical line used to report the
@@ -203,6 +210,11 @@ def totals_for_workspace(sids, path: str = None) -> dict:
     """
     want = {str(x) for x in (sids or []) if str(x)}
     data = _load(path or acc_path())
+    # [attribution 2026-12-19] A bucket counts when EITHER its sid is listed for this
+    # workspace (the live ui_state mapping) OR it carries the "ws" stamp written at fold
+    # time. The second clause is what makes attribution SURVIVE the session being deleted:
+    # ui_state.json is the only other source and it is a front-end snapshot.
+    want_ws = str(workspace or "").strip().rstrip("\\").lower()
     total_saved = 0
     total_count = 0
     for sid in sorted(want):
@@ -211,6 +223,15 @@ def totals_for_workspace(sids, path: str = None) -> dict:
             continue
         total_saved += max(0, int(bucket.get("saved_bytes", 0) or 0))
         total_count += max(0, int(bucket.get("count", 0) or 0))
+    if want_ws:
+        counted = {str(x) for x in want}
+        for sid, bucket in sorted(data.items()):
+            if sid in counted or not isinstance(bucket, dict):
+                continue
+            ws = str(bucket.get("ws") or "").strip().rstrip("\\").lower()
+            if ws == want_ws:
+                total_saved += max(0, int(bucket.get("saved_bytes", 0) or 0))
+                total_count += max(0, int(bucket.get("count", 0) or 0))
     return {"saved_bytes": total_saved, "count": total_count}
 
 

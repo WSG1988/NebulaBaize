@@ -207,6 +207,47 @@ def main():
     check("DECOY T7b: switching the active session changes the answer (proves it is not a constant)",
           other7 == {"saved_bytes": 7000, "count": 9}, str(other7))
 
+    # ---- T8: the DURABLE workspace stamp ------------------------------------------------
+    # ui_state.json is the ONLY other sid->workspace source and it is a front-end snapshot,
+    # so a bucket must carry its own "ws" or lose its attribution when the session is deleted.
+    acc8 = os.path.join(tmpdir7, "acc8.json")
+    ledger_acc.add("s8", 4321, 5, path=acc8, fold_id="t8-1", workspace="/ws/demo")
+    doc8 = json.load(io.open(acc8, encoding="utf-8"))
+    check("T8: add(..., workspace=...) stamps a durable ws field on the bucket",
+          doc8.get("s8", {}).get("ws") == "/ws" + os.sep + "demo"
+          or doc8.get("s8", {}).get("ws") == "/ws/demo", str(doc8.get("s8", {}).get("ws")))
+    check("T8: the stamp did not disturb the accounting",
+          doc8.get("s8", {}).get("saved_bytes") == 4321 and doc8.get("s8", {}).get("count") == 5,
+          str(doc8.get("s8")))
+
+    # T8b: a later add() with no workspace must NOT erase the stamp.
+    ledger_acc.add("s8", 10, 1, path=acc8, fold_id="t8b")
+    doc8b = json.load(io.open(acc8, encoding="utf-8"))
+    check("T8b: add() without workspace leaves the existing stamp untouched",
+          doc8b.get("s8", {}).get("ws") == doc8["s8"].get("ws"),
+          str(doc8b.get("s8", {}).get("ws")))
+    check("T8b: and still accumulates", doc8b["s8"]["saved_bytes"] == 4331,
+          str(doc8b.get("s8")))
+
+    # T8e: attribute by STAMP alone -- the sid is deliberately absent from the caller's list.
+    # This is exactly the session that ui_state has forgotten.
+    stamped = ledger_acc.totals_for_workspace(["someOtherSid"], path=acc8,
+                                              workspace=doc8["s8"].get("ws"))
+    check("T8e: a bucket whose sid is NOT listed still counts via its stamp",
+          stamped["saved_bytes"] == 4331 and stamped["count"] == 6, str(stamped))
+
+    # T8f: DECOY -- a different workspace must not pick it up.
+    wrong = ledger_acc.totals_for_workspace(["someOtherSid"], path=acc8,
+                                            workspace="/some/other/ws")
+    check("T8f: DECOY a different workspace yields 0 (the stamp is load-bearing)",
+          wrong == {"saved_bytes": 0, "count": 0}, str(wrong))
+
+    # T8g: no workspace argument at all == the old sid-only behaviour (no regression).
+    plain = ledger_acc.totals_for_workspace(["someOtherSid"], path=acc8)
+    check("T8g: without a workspace argument the old sid-only result is unchanged (0)",
+          wrong == {"saved_bytes": 0, "count": 0} and plain["saved_bytes"] == 0,
+          str(plain))
+
     print("\nLEDGER-ACC: %s (%d fails)" % ("ALL PASS" if not FAILS else "FAILURES", len(FAILS)))
     if FAILS:
         print("  failed: " + ", ".join(FAILS))
