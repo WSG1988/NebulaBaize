@@ -165,15 +165,15 @@ hs._ledger_cap_bytes._cache = None
 io.open(_snap, "w", encoding="utf-8").write(json.dumps({"ledgerCapMb": 1}))
 ok(hs._ledger_cap_bytes() == 1 * 1024 * 1024,
    "reader resolves 1MB from snapshot ledgerCapMb (backend reads the snapshot, L11a)")
-# corrupt/missing ledgerCapMb -> falls back to the 16MB factory default
+# corrupt/missing ledgerCapMb -> falls back to the 8MB factory default
 io.open(_snap, "w", encoding="utf-8").write(json.dumps({"somethingElse": 1}))
 hs._ledger_cap_bytes._cache = None
-ok(hs._ledger_cap_bytes() == 16 * 1024 * 1024,
-   "reader falls back to 16MB default when ledgerCapMb is absent (L11a)")
+ok(hs._ledger_cap_bytes() == 8 * 1024 * 1024,
+   "reader falls back to 8MB default when ledgerCapMb is absent (L11a)")
 io.open(_snap, "w", encoding="utf-8").write("{ not json")
 hs._ledger_cap_bytes._cache = None
-ok(hs._ledger_cap_bytes() == 16 * 1024 * 1024,
-   "reader falls back to 16MB default on corrupt snapshot (L11a)")
+ok(hs._ledger_cap_bytes() == 8 * 1024 * 1024,
+   "reader falls back to 8MB default on corrupt snapshot (L11a)")
 # rotation ACTUALLY honours the snapshot cap: set 1MB, append big records until past it
 if os.path.exists(_tmp): os.remove(_tmp)
 if os.path.exists(_bak): os.remove(_bak)

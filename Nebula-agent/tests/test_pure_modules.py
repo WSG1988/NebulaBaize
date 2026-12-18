@@ -1112,17 +1112,17 @@ def test_ledger_cap_reader_contract():
     # a valid ledgerCapMb is resolved to bytes
     io.open(snap, "w", encoding="utf-8").write(json.dumps({"ledgerCapMb": 1}))
     assert LC.ledger_cap_bytes() == 1 * 1024 * 1024, "1MB from snapshot"
-    # missing file -> 16MB factory default
+    # missing file -> 8MB factory default
     os.remove(snap)
-    assert LC.ledger_cap_bytes() == LC.CAP_BYTES_DEF == 16 * 1024 * 1024, "missing -> default 16MB"
+    assert LC.ledger_cap_bytes() == LC.CAP_BYTES_DEF == 8 * 1024 * 1024, "missing -> default 8MB"
     # absent field -> default; out-of-domain (0, 9999) -> default; corrupt json -> default
     for bad in [{"x": 1}, {"ledgerCapMb": 0}, {"ledgerCapMb": 9999}, "{nope"]:
         io.open(snap, "w", encoding="utf-8").write(bad if isinstance(bad, str) else json.dumps(bad))
-        assert LC.ledger_cap_bytes() == 16 * 1024 * 1024, "bad value -> default"
+        assert LC.ledger_cap_bytes() == 8 * 1024 * 1024, "bad value -> default"
     # cache is keyed by (path, mtime, size): rewriting the file (different content/size) is picked up
     io.open(snap, "w", encoding="utf-8").write(json.dumps({"ledgerCapMb": 2}))
     assert LC.ledger_cap_bytes() == 2 * 1024 * 1024, "cache invalidates on rewrite"
-    print("LEDGER_CAP reader: snapshot value / fallback-to-16MB / cache invalidation")
+    print("LEDGER_CAP reader: snapshot value / fallback-to-8MB / cache invalidation")
 
 
 def test_cremator_park_folds_snapshot_cap():
