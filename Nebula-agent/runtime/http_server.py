@@ -445,6 +445,41 @@ def _resolve_ui_state_path():
     return os.path.join(UI_STATE_DIR, "ui_state.json")
 
 UI_STATE = _resolve_ui_state_path()
+
+def _cremator_ws_sids(workspace=None):
+    """Session ids that belong to `workspace` (default: the active one).
+
+    [per-workspace 2026-12-19] The fold-ledger buckets are keyed by sid and carry no
+    workspace field, so the only session->workspace mapping is ui_state.json's
+    sessions[].workspace. Read failures degrade to an empty list -- the caller then reports
+    zeros rather than crashing the stats endpoint (an except-pass here would trip the
+    code-hygiene ratchet, so the failure is printed instead).
+    """
+    try:
+        with open(UI_STATE, encoding="utf-8") as fh:
+            doc = json.load(fh)
+    except Exception as e:
+        print("[cremator] ui_state unreadable, workspace folds report 0: %s" % e, file=sys.stderr)
+        return []
+    sessions = doc.get("sessions") if isinstance(doc, dict) else None
+    if not isinstance(sessions, list):
+        return []
+    active = doc.get("session.active")
+    if workspace is None:
+        workspace = next((s.get("workspace") for s in sessions
+                         if isinstance(s, dict) and s.get("id") == active), None)
+    if not workspace:
+        return []
+    want = workspace.rstrip("\\").lower()
+    out = []
+    for s in sessions:
+        if not isinstance(s, dict):
+            continue
+        ws = str(s.get("workspace") or "").rstrip("\\").lower()
+        sid = str(s.get("id") or "")
+        if ws == want and sid:
+            out.append(sid)
+    return out
 _UI_STATE_LOCK = threading.Lock()   # serialises the read-merge-write so two tabs' POSTs never clobber each other
 
 # Per-ROUND output cap sent to the engine. It used to be a hardcoded 4096 that ALSO ignored the
@@ -3344,6 +3379,11 @@ class GatewayHandler(BaseHTTPRequestHandler):
             # [all-time 2026-12-18] machine-wide monotonic cumulative (sum of every
             # conversation acc bucket; distinct content only, survives rotation/clear).
             "acc_total": _ledger_acc.totals(),
+            # [per-workspace 2026-12-19] The task panel shows a WORKSPACE-scoped historical
+            # line, not a machine-wide one. Buckets carry no workspace field, so the mapping
+            # comes from ui_state.json (sessions[].workspace); empty-sid buckets are excluded
+            # as machine-wide residue. See ledger_acc.totals_for_workspace for the caveats.
+            "acc_workspace": _ledger_acc.totals_for_workspace(_cremator_ws_sids()),
         }
         # [dual-basis 2026-12] with a conversation sid ALSO return that conversation's savings
         # (its own id-dedup tail-wins bucket). A brand-new conversation has no records -> zeros

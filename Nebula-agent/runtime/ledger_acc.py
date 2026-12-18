@@ -186,6 +186,33 @@ def totals(path: str = None) -> dict:
         total_count += max(0, int(_bucket.get("count", 0) or 0))
     return {"saved_bytes": total_saved, "count": total_count}
 
+def totals_for_workspace(sids, path: str = None) -> dict:
+    """Sum only the conversations that belong to ONE workspace.
+
+    [per-workspace 2026-12-19] The task panel's historical line used to report the
+    machine-wide total, which reads as if every fold ever happened here. This restricts
+    the same monotonic, distinct-only basis to the given session ids.
+
+    Two honest caveats callers must not paper over:
+      * Buckets are keyed by session id and carry NO workspace field, so the caller has
+        to supply which sessions live in that workspace (ui_state.json's sessions[].workspace).
+        A session that is no longer listed cannot be attributed and drops out.
+      * Buckets with an EMPTY sid (written before folds carried a sid) are machine-wide
+        residue. They are deliberately EXCLUDED here: including them would charge the
+        whole machine's early folds to whichever workspace the caller asks about.
+    """
+    want = {str(x) for x in (sids or []) if str(x)}
+    data = _load(path or acc_path())
+    total_saved = 0
+    total_count = 0
+    for sid in sorted(want):
+        bucket = data.get(sid)
+        if not isinstance(bucket, dict):
+            continue
+        total_saved += max(0, int(bucket.get("saved_bytes", 0) or 0))
+        total_count += max(0, int(bucket.get("count", 0) or 0))
+    return {"saved_bytes": total_saved, "count": total_count}
+
 
 def reset(sid, path: str = None) -> None:
     """Zero ONE conversation bucket back to 0 (owner-triggered 重置 only -- never automatic)."""

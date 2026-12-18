@@ -7049,12 +7049,14 @@ async function refreshCrematorBadge() {
     if (!r.ok) return;
     const j = await r.json();
     if (j && j.stats && typeof j.stats === "object") {
-      // [B-scheme 2026-12-18] secondary line = machine-wide ALL-TIME monotonic cumulative
-      // (acc_total: distinct content only, survives rotation/clear) -- NOT the still-restorable
-      // snapshot (saved_bytes/distinct), which shrinks as records rotate out. Fall back to the
-      // old basis only if an older gateway omits acc_total.
-      crematorSavedBytes = ((j.stats.acc_total && +j.stats.acc_total.saved_bytes) || (+j.stats.saved_bytes) || 0);
-      crematorSavedCount = ((j.stats.acc_total && +j.stats.acc_total.count) || (+j.stats.distinct) || 0);
+      // [B-scheme 2026-12-18] secondary line = ALL-TIME monotonic cumulative -- NOT the
+      // still-restorable snapshot (saved_bytes/distinct), which shrinks as records rotate out.
+      // [per-workspace 2026-12-19] prefer acc_workspace so this line means THIS workspace's
+      // history rather than the whole machine's; acc_workspace is scoped to the active
+      // session's workspace and excludes empty-sid machine-wide residue. Fall back to
+      // acc_total (older gateway), then to the still-restorable basis.
+      crematorSavedBytes = ((j.stats.acc_workspace && +j.stats.acc_workspace.saved_bytes) || (j.stats.acc_total && +j.stats.acc_total.saved_bytes) || (+j.stats.saved_bytes) || 0);
+      crematorSavedCount = ((j.stats.acc_workspace && +j.stats.acc_workspace.count) || (j.stats.acc_total && +j.stats.acc_total.count) || (+j.stats.distinct) || 0);
       crematorSavedSessionBytes = ((j.stats.session && j.stats.session.acc && +j.stats.session.acc.saved_bytes) || (j.stats.session && +j.stats.session.saved_bytes) || 0);   // [basis-mismatch bugfix 2026-12-19] bytes mirror the count (monotonic acc.saved_bytes first)
       crematorSavedSessionCount = ((j.stats.session && j.stats.session.acc && j.stats.session.acc.count) || (j.stats.session && j.stats.session.distinct) || 0);
     }
@@ -7070,10 +7072,11 @@ async function renderLedgerManager() {
     const j = await r.json();
     entries = (j && Array.isArray(j.entries)) ? j.entries : [];
     stats = (j && j.stats && typeof j.stats === "object") ? j.stats : null;   // [方案A] cumulative savings
-    // [B-scheme 2026-12-18] secondary line = machine-wide ALL-TIME monotonic cumulative (acc_total),
-    // not the still-restorable snapshot; fall back to the old basis if acc_total is absent.
-    crematorSavedBytes = ((stats && stats.acc_total && +stats.acc_total.saved_bytes) || (stats && +stats.saved_bytes) || 0);
-    crematorSavedCount = ((stats && stats.acc_total && +stats.acc_total.count) || (stats && +stats.distinct) || 0);
+    // [B-scheme 2026-12-18] secondary line = ALL-TIME monotonic cumulative, not the
+    // still-restorable snapshot. [per-workspace 2026-12-19] prefer acc_workspace (this
+    // workspace's own history) over acc_total (the whole machine's), then the old basis.
+    crematorSavedBytes = ((stats && stats.acc_workspace && +stats.acc_workspace.saved_bytes) || (stats && stats.acc_total && +stats.acc_total.saved_bytes) || (stats && +stats.saved_bytes) || 0);
+    crematorSavedCount = ((stats && stats.acc_workspace && +stats.acc_workspace.count) || (stats && stats.acc_total && +stats.acc_total.count) || (stats && +stats.distinct) || 0);
     crematorSavedSessionBytes = ((stats && stats.session && stats.session.acc && +stats.session.acc.saved_bytes) || (stats && stats.session && +stats.session.saved_bytes) || 0);   // [basis-mismatch bugfix 2026-12-19] bytes must mirror the count basis (both monotonic acc); was session.saved_bytes (restorable-only) -> under-counted & collided with the machine-wide line
     crematorSavedSessionCount = ((stats && stats.session && stats.session.acc && stats.session.acc.count) || (stats && stats.session && stats.session.distinct) || 0);   // [fold-count 2026-12-19] per-conversation fold count from the same fetch
   } catch (e) { entries = []; stats = null; }

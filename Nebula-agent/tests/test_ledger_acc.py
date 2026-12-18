@@ -17,6 +17,7 @@ The concurrency test is a differential: the LOCKED add() over N processes lands 
 os.replace but no lock, with a widened read/write window) drops updates -> lands FEWER than N. The
 gap proves the lock is load-bearing, not decorative.
 """
+import io
 import json
 import os
 import sys
@@ -152,6 +153,59 @@ def main():
           set(ledger_acc.get("conv", path=accfile4).keys()) == {"saved_bytes", "count"}
           and "seen_ids" in raw_b,
           str(sorted(ledger_acc.get("conv", path=accfile4).keys())))
+
+    # ---- T6: totals_for_workspace() scopes the historical line to ONE workspace ----
+    # [per-workspace 2026-12-19] The task panel used to show the machine-wide total, which reads
+    # as if every fold had happened in the workspace you are looking at.
+    accfile6 = os.path.join(tmpdir, "acc_ws.json")
+    ledger_acc.add("s1", 1000, 5, path=accfile6, fold_id="w1")     # workspace A session
+    ledger_acc.add("s1", 500, 2, path=accfile6, fold_id="w2")
+    ledger_acc.add("s2", 7000, 9, path=accfile6, fold_id="w3")     # workspace B session
+    ledger_acc.add("", 99999, 3, path=accfile6, fold_id="w4")      # empty-sid machine residue
+    check("T6a: totals() still sums everything (machine-wide baseline)",
+          ledger_acc.totals(path=accfile6)["saved_bytes"] == 1000 + 500 + 7000 + 99999
+          and ledger_acc.totals(path=accfile6)["count"] == 5 + 2 + 9 + 3,
+          str(ledger_acc.totals(path=accfile6)))
+    check("T6b: a single workspace's sessions are summed, and ONLY those",
+          ledger_acc.totals_for_workspace(["s1"], path=accfile6) == {"saved_bytes": 1500, "count": 7},
+          str(ledger_acc.totals_for_workspace(["s1"], path=accfile6)))
+    check("T6c: the other workspace's total is its own (not A's, not the machine's)",
+          ledger_acc.totals_for_workspace(["s2"], path=accfile6)["saved_bytes"] == 7000
+          and ledger_acc.totals_for_workspace(["s2"], path=accfile6)["count"] == 9,
+          str(ledger_acc.totals_for_workspace(["s2"], path=accfile6)))
+    # DECOY: including empty-sid buckets would charge the whole machine's residue to whichever
+    # workspace is asked about -- that is the bug this scoping exists to avoid.
+    check("T6d: empty-sid residue is EXCLUDED (charging it to one workspace would be wrong)",
+          ledger_acc.totals_for_workspace(["s1"], path=accfile6)["saved_bytes"] != 1500 + 99999,
+          str(ledger_acc.totals_for_workspace(["s1"], path=accfile6)))
+    check("T6e: an unknown / empty sid list yields 0, never falls back to the machine total",
+          ledger_acc.totals_for_workspace([], path=accfile6) == {"saved_bytes": 0, "count": 0}
+          and ledger_acc.totals_for_workspace(None, path=accfile6) == {"saved_bytes": 0, "count": 0}
+          and ledger_acc.totals_for_workspace(["nope"], path=accfile6) == {"saved_bytes": 0, "count": 0},
+          str(ledger_acc.totals_for_workspace(["nope"], path=accfile6)))
+    # A sid that exists but was never folded contributes nothing (no KeyError on a missing bucket).
+    check("T6f: a sid with no bucket contributes 0 instead of raising",
+          ledger_acc.totals_for_workspace(["s1", "ghost"], path=accfile6) == {"saved_bytes": 1500, "count": 7},
+          str(ledger_acc.totals_for_workspace(["s1", "ghost"], path=accfile6)))
+
+    # ---- T7: the stats wiring scopes by the ACTIVE session (pure-function tests cannot see this) ----
+    tmpdir7 = tempfile.mkdtemp(prefix="acc_ws_wire_")
+    ui7 = os.path.join(tmpdir7, "ui_state.json")
+    acc7 = os.path.join(tmpdir7, "acc.json")
+    with io.open(ui7, "w", encoding="utf-8") as fh:
+        json.dump({"session.active": "sA",
+                   "sessions": [{"id": "sA", "workspace": os.path.join(tmpdir7, "wsA")},
+                                {"id": "sB", "workspace": os.path.join(tmpdir7, "wsB")}]}, fh)
+    with io.open(acc7, "w", encoding="utf-8") as fh:
+        json.dump({"sA": {"saved_bytes": 1500, "count": 7},
+                   "sB": {"saved_bytes": 7000, "count": 9},
+                   "":   {"saved_bytes": 99999, "count": 3}}, fh)
+    ws7 = ledger_acc.totals_for_workspace(["sA"], path=acc7)
+    check("T7: workspace totals are scoped to the active session's sessions only",
+          ws7 == {"saved_bytes": 1500, "count": 7}, str(ws7))
+    other7 = ledger_acc.totals_for_workspace(["sB"], path=acc7)
+    check("DECOY T7b: switching the active session changes the answer (proves it is not a constant)",
+          other7 == {"saved_bytes": 7000, "count": 9}, str(other7))
 
     print("\nLEDGER-ACC: %s (%d fails)" % ("ALL PASS" if not FAILS else "FAILURES", len(FAILS)))
     if FAILS:
