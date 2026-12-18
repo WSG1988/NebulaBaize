@@ -7,6 +7,20 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.1.5.1] - 2026-12-18
+
+### Added / 新增
+- **README 中英两版补上记忆实时强化学习的对外介绍**：该功能早已落地在跑（`data/mem_feedback.json`、`mem_self_eval.json`、`mem_usage.json` 均有真实数据），但 README 对它零介绍，对外文档与变更记录严重脱节。现在公开三级奖励信号权重（人工 ±0.5 且点踩 floor 0.25 / 自动 ±0.1、0.2 / 自评 0.04 且 conf≥0.6 需原文证据、硬封顶 1.3）、时间衰减热度分 `0.5^(age/14天) × (1 + log1p(hits))`（过阈 1.0 才全文注入、其余仅摘要）、三道防「学坏」防线与可还原的自动归档。数值均取自实现真身 `serve/web/app_utils.js`，非据记忆。
+  *READMEs now document the real-time reinforcement learning over memory* — the feature had long been live (`data/mem_feedback.json`, `mem_self_eval.json`, `mem_usage.json` all carry real data) yet the READMEs said nothing about it. They now spell out the three reward tiers (human ±0.5 with a 0.25 floor on a thumbs-down / automatic ±0.1 and 0.2 / self-eval 0.04 needing confidence ≥ 0.6 with textual evidence, hard-capped at 1.3), the recency-decayed heat score `0.5^(age/14 days) × (1 + log1p(hits))` (only lines clearing 1.0 get their full text injected), the three defences against "learning badly", and the restorable auto-archiving. Every figure is taken from `serve/web/app_utils.js`, not from memory.
+- **新增 `RELEASE-NOTES-0.1.5.md` 与 `.en.md`，README 补上版本与回滚点的数据源段落**：发布说明从「只在 CHANGELOG 里」升级为中英对照的独立文档，并在 README 明确当前发布点与其 418 PASS / 0 FAIL 的复验依据。
+  *Added `RELEASE-NOTES-0.1.5.md` plus its English counterpart, and a release/rollback data-source paragraph in the READMEs* — the release notes graduate from a CHANGELOG section into a standalone bilingual document, and the READMEs now state the current release point together with its 418 PASS / 0 FAIL re-verification.
+
+### Fixed / 修复
+- **根治 `data/backup.log` 乱码：备份脚本显式钉住 stdout/stderr 为 UTF-8**（2026-12-18，`tools/backup-bundle.py`、`backup_parity_check.py`、`backup_precheck.py`、`rotate_log.py` 各加两行）。根因：这些脚本打印中文盘符路径时未指定编码，Python 便按控制台代码页写出；GBK 控制台下写出的字节是 GBK，之后任何按 UTF-8 读的读者都看到 `鏄熶簯鐧芥辰`。A/B 实测坐实：未修的子进程写出 GBK、已修的写出 UTF-8，即使清空 `PYTHONIOENCODING`/`PYTHONUTF8` 也一样。
+  *Root-caused the `backup.log` mojibake: the backup scripts now pin stdout/stderr to UTF-8* — these scripts printed CJK drive paths with no explicit encoding, so under a GBK console Python wrote GBK bytes into the log and any later UTF-8 reader showed `鏄熶簯鐧芥辰`. An A/B run proved it: the unpatched child emits GBK, the patched one UTF-8, even with `PYTHONIOENCODING`/`PYTHONUTF8` cleared.
+- **备份编码门禁补齐读侧检查，并记录乱码的第二层真因**（`tests/test_backup_encoding.py`）：除了已修的写入侧，PowerShell 5.1 的 `Get-Content` 默认用系统 ANSI 代码页解码，所以即便文件本身是好的 UTF-8，不加 `-Encoding UTF8` 读出来仍然乱码。门禁现在同时断言「`data/backup.log` 本身必须是纯 UTF-8」，某个写入方回退即报错。
+  *Extended the backup-encoding gate to the reader side and documented the second root cause* — beyond the already-fixed writer side, PowerShell 5.1's `Get-Content` decodes with the system ANSI code page, so a perfectly good UTF-8 log still looks mojibake without `-Encoding UTF8`. The gate now also asserts that `data/backup.log` itself is pure UTF-8, so a writer regressing fails loudly.
+
 ## [0.1.5] - 2026-12-18
 
 ### Added / 新增
