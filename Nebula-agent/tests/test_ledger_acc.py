@@ -162,10 +162,39 @@ def main():
     ledger_acc.add("s1", 500, 2, path=accfile6, fold_id="w2")
     ledger_acc.add("s2", 7000, 9, path=accfile6, fold_id="w3")     # workspace B session
     ledger_acc.add("", 99999, 3, path=accfile6, fold_id="w4")      # empty-sid machine residue
-    check("T6a: totals() still sums everything (machine-wide baseline)",
-          ledger_acc.totals(path=accfile6)["saved_bytes"] == 1000 + 500 + 7000 + 99999
-          and ledger_acc.totals(path=accfile6)["count"] == 5 + 2 + 9 + 3,
-          str(ledger_acc.totals(path=accfile6)))
+    # [attribution split 2026-12-20] totals() no longer folds unattributable buckets into the
+    # headline figure: with the live session ids supplied, the machine-wide baseline is the sum
+    # of BOTH halves (nothing is lost), and the empty-sid bucket is reported as residue.
+    _t6a = ledger_acc.totals(path=accfile6, sids=["s1", "s2"])
+    check("T6a: totals() still accounts for everything (machine-wide baseline)",
+          _t6a["saved_bytes"] + _t6a["unattributed_saved_bytes"] == 1000 + 500 + 7000 + 99999
+          and _t6a["count"] + _t6a["unattributed_count"] == 5 + 2 + 9 + 3,
+          str(_t6a))
+    check("T6a2: the empty-sid bucket is reported as RESIDUE, not as real history",
+          _t6a["saved_bytes"] == 1000 + 500 + 7000
+          and _t6a["unattributed_saved_bytes"] == 99999
+          and _t6a["unattributed_count"] == 3,
+          str(_t6a))
+    # DECOY: WITHOUT sids nothing is attributable, so the whole total lands in residue. This is
+    # what proves the split is load-bearing rather than a decorative extra key.
+    _t6a3 = ledger_acc.totals(path=accfile6)
+    check("T6a3: DECOY - totals() with no sids attributes NOTHING (all residue)",
+          _t6a3["saved_bytes"] == 0 and _t6a3["count"] == 0
+          and _t6a3["unattributed_saved_bytes"] == 1000 + 500 + 7000 + 99999,
+          str(_t6a3))
+    # A bucket carrying the "ws" stamp stays attributable even after its session is gone
+    # (backfill_orphans relies on this), so it must NOT be counted as residue. Separate file:
+    # adding to accfile6 would leak a second bucket into the T6b..T6f fixtures below.
+    accfile6b = os.path.join(tmpdir, "acc_ws_stamp.json")
+    ledger_acc.add("s1", 1000, 5, path=accfile6b, fold_id="v1")
+    ledger_acc.add("ghost", 400, 2, path=accfile6b, fold_id="v2", workspace="wsX")
+    ledger_acc.add("", 99999, 3, path=accfile6b, fold_id="v3")
+    _t6a4 = ledger_acc.totals(path=accfile6b, sids=["s1"])
+    check("T6a4: a deleted session's bucket with a ws stamp is still attributable",
+          _t6a4["saved_bytes"] == 1000 + 400
+          and _t6a4["unattributed_saved_bytes"] == 99999
+          and _t6a4["unattributed_count"] == 3,
+          str(_t6a4))
     check("T6b: a single workspace's sessions are summed, and ONLY those",
           ledger_acc.totals_for_workspace(["s1"], path=accfile6) == {"saved_bytes": 1500, "count": 7},
           str(ledger_acc.totals_for_workspace(["s1"], path=accfile6)))

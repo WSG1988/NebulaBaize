@@ -176,23 +176,51 @@ def get(sid, path: str = None) -> dict:
             "count": max(0, int(bucket.get("count", 0) or 0))}
 
 
-def totals(path: str = None) -> dict:
-    """Sum every conversation's cumulative bucket -> the machine-wide monotonic total.
+def totals(path: str = None, sids=None) -> dict:
+    """Sum every conversation's cumulative saving -> machine-wide, SPLIT BY ATTRIBUTION.
 
-    This is the "历史累计" (all-time) figure: it counts DISTINCT content only (because add()
-    dedups by fold_id), never decreases, and survives ledger rotation/clear. A machine with no
+    This is the "历史累计" (all-time) figure: it counts DISTINCT content only (because add())
+    dedups by fold_id, never decreases, and survives ledger rotation/clear. A machine with no
     folds yet returns zeros. seen_ids is internal and never summed.
+
+    [attribution split 2026-12-20] `saved_bytes`/`count` are the ATTRIBUTABLE subtotal; the
+    remainder is reported separately as `unattributed_saved_bytes`/`unattributed_count`.
+
+    Why a split and NOT a retention window (an earlier proposal that could not work):
+      * buckets carry NO timestamp, and the backend never sees the front-end delete, so there
+        is no signal to write a deleted_at from;
+      * the leak is small: a bucket costs ~758 bytes, so ten deleted sessions a day is ~2.7 MB
+        a year, while ledger ROTATION alone produces 8-15 MB/day. Rotation is the real
+        bottleneck, not this file;
+      * a bucket may still become attributable later (backfill_orphans), so dropping it on
+        "delete" would destroy data on a guess.
+    `sids` is the live session-id set. A bucket whose sid is absent from it AND carries no
+    "ws" stamp belongs to no workspace -> residue. Passing sids=None attributes NOTHING
+    (everything lands in unattributed); sum both halves to recover the old undivided total.
     """
     data = _load(path or acc_path())
+    known = {str(x) for x in (sids or []) if str(x)}
     total_saved = 0
     total_count = 0
-    for _bucket in data.values():
+    unattributed_saved = 0
+    unattributed_count = 0
+    for _sid, _bucket in data.items():
         if not isinstance(_bucket, dict):
             continue
-        total_saved += max(0, int(_bucket.get("saved_bytes", 0) or 0))
-        total_count += max(0, int(_bucket.get("count", 0) or 0))
-    return {"saved_bytes": total_saved, "count": total_count}
-
+        _saved = max(0, int(_bucket.get("saved_bytes", 0) or 0))
+        _count = max(0, int(_bucket.get("count", 0) or 0))
+        # Attributable when the sid is a LIVE session (ui_state.json is the only mapping and
+        # it is a front-end snapshot) or the bucket carries the "ws" stamp written at fold
+        # time (see totals_for_workspace).
+        if str(_sid) in known or str(_bucket.get("ws") or "").strip():
+            total_saved += _saved
+            total_count += _count
+        else:
+            unattributed_saved += _saved
+            unattributed_count += _count
+    return {"saved_bytes": total_saved, "count": total_count,
+            "unattributed_saved_bytes": unattributed_saved,
+            "unattributed_count": unattributed_count}
 def totals_for_workspace(sids, path: str = None, workspace: str = None) -> dict:
     """Sum only the conversations that belong to ONE workspace.
 

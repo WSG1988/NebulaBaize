@@ -502,6 +502,33 @@ def _cremator_ws_sids(workspace=None):
         if ws == want and sid:
             out.append(sid)
     return out
+
+
+def _cremator_all_sids():
+    """Every live session id on this machine, regardless of workspace.
+
+    [attribution split 2026-12-20] The machine-wide acc_total basis needs this: _cremator_ws_sids
+    is scoped to ONE workspace, so using it there would mislabel every other workspace's live
+    sessions as residue. Read failures degrade to [] exactly as the sibling does -- the caller
+    then reports everything as unattributed rather than crashing the stats endpoint.
+    """
+    try:
+        with open(UI_STATE, encoding="utf-8") as fh:
+            doc = json.load(fh)
+    except Exception as e:
+        print("[cremator] ui_state unreadable, acc_total attribution unknown: %s" % e,
+              file=sys.stderr)
+        return []
+    sessions = doc.get("sessions") if isinstance(doc, dict) else None
+    if not isinstance(sessions, list):
+        return []
+    out = []
+    for s in sessions:
+        if isinstance(s, dict):
+            sid = str(s.get("id") or "")
+            if sid:
+                out.append(sid)
+    return out
 _UI_STATE_LOCK = threading.Lock()   # serialises the read-merge-write so two tabs' POSTs never clobber each other
 
 # Per-ROUND output cap sent to the engine. It used to be a hardcoded 4096 that ALSO ignored the
@@ -3439,7 +3466,10 @@ class GatewayHandler(BaseHTTPRequestHandler):
             "saved_bytes": _cremator_saved(_uniq),
             # [all-time 2026-12-18] machine-wide monotonic cumulative (sum of every
             # conversation acc bucket; distinct content only, survives rotation/clear).
-            "acc_total": _ledger_acc.totals(),
+            # [attribution split 2026-12-20] a deleted session leaves a bucket with no
+            # workspace and no way to backfill it, so it is reported as residue instead of
+            # being folded silently into the machine-wide figure. See ledger_acc.totals.
+            "acc_total": _ledger_acc.totals(sids=_cremator_all_sids()),
             # [per-workspace 2026-12-19] The task panel shows a WORKSPACE-scoped historical
             # line, not a machine-wide one. Buckets carry no workspace field, so the mapping
             # comes from ui_state.json (sessions[].workspace); empty-sid buckets are excluded
