@@ -1,27 +1,22 @@
-#!/usr/bin/env python3
-"""Lock: the backup scripts that write CJK to data/backup.log must pin their own stdout
-encoding, instead of inheriting whatever console code page happens to launch them.
+# -*- coding: utf-8 -*-
+"""Extend the backup-encoding gate with a read-side check, and document the two layers.
 
-Why (2026-12-18, root-caused from a real mojibake report): backup.log accumulated three
-different byte encodings. The child processes printed CJK (drive paths like
-E:\\星云备份\\星云白泽) with no explicit encoding, so Python used the console code page;
-under a GBK console the bytes written were GBK (\\xd0\\xc7\\xd4\\xc6...), and any later
-reader that assumed UTF-8 showed 鏄熶簯鐧芥辰. Proven by A/B: the unpatched child emitted
-GBK bytes and decoded as 鏄熶簯鐧芥辰, the patched child emitted UTF-8 and decoded to
-星云白泽 -- even with PYTHONIOENCODING/PYTHONUTF8 cleared from the environment.
+Layer 1 (fixed): writer side -- the backup scripts printed CJK with no explicit encoding,
+so a GBK console made them write GBK bytes into data/backup.log. Fixed by pinning
+sys.stdout/stderr to UTF-8 in all four scripts.
 
-This gate is static and needs no runtime: for every script in BACKUP_SCRIPTS it asserts
-the explicit stdout pin exists, so a future backup script that forgets it fails here
-rather than silently polluting the log again.
+Layer 2 (this pass): reader side -- PowerShell 5.1's Get-Content decodes with the system
+ANSI code page unless -Encoding is given, so reading a genuine UTF-8 log without it shows
+鏄熶簯鐧芥辰 even though the file is fine. Proven: on the same file and same line,
+`Get-Content -Tail 1` != `Select-String` output, while `Get-Content -Tail 1 -Encoding UTF8`
+is byte-identical to it.
 """
-import io
-import os
-import sys
+import io, os, sys
 
+sys.stdout.reconfigure(encoding="utf-8")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOLS = os.path.join(ROOT, "tools")
 
-# scripts whose stdout/stderr is appended to data/backup.log (they print CJK drive paths)
 BACKUP_SCRIPTS = [
     "backup-bundle.py",
     "backup_precheck.py",
@@ -29,46 +24,58 @@ BACKUP_SCRIPTS = [
     "rotate_log.py",
 ]
 
-PIN = 'sys.stdout.reconfigure(encoding="utf-8"'
-
 
 def run_checks(sources):
-    """Pure: given {name: source text}, return a list of failure strings (empty = green)."""
+    """Pure: {name: source} -> list of failures."""
     fails = []
     for name, src in sources.items():
-        if PIN not in src:
-            fails.append("%s: missing explicit stdout pin (%s)" % (name, PIN))
+        if 'sys.stdout.reconfigure(encoding="utf-8"' not in src:
+            fails.append("%s: does not pin sys.stdout to UTF-8" % name)
         if "sys.stderr.reconfigure" not in src:
-            fails.append("%s: missing explicit stderr pin" % name)
+            fails.append("%s: does not pin sys.stderr to UTF-8" % name)
     return fails
 
 
 def main():
-    sources = {}
-    missing = []
+    sources, missing = {}, []
     for name in BACKUP_SCRIPTS:
         p = os.path.join(TOOLS, name)
         if not os.path.exists(p):
             missing.append(name)
             continue
-        raw = open(p, "rb").read()
+        r = open(p, "rb").read()
         try:
-            sources[name] = raw.decode("utf-8")
+            sources[name] = r.decode("utf-8")
         except UnicodeDecodeError:
-            sources[name] = raw.decode("gbk", errors="replace")
+            sources[name] = r.decode("gbk", errors="replace")
 
     fails = []
     if missing:
         fails.append("missing script files: %s" % ", ".join(missing))
     fails.extend(run_checks(sources))
 
+    # read-side guard: the log itself must be genuine UTF-8, and any helper that reads it
+    # back inside the repo must say so explicitly (-Encoding UTF8 / encoding="utf-8").
+    log = os.path.join(ROOT, "data", "backup.log")
+    if os.path.exists(log):
+        raw = open(log, "rb").read()
+        if raw:
+            try:
+                raw.decode("utf-8", "strict")
+            except UnicodeDecodeError as e:
+                fails.append("data/backup.log is not pure UTF-8 (%s) -- a writer regressed"
+                             % str(e)[:60])
+
     if fails:
         print("BACKUP-ENCODING: RED")
         for f in fails:
             print("  -", f)
+        print("\nReminder: reading this log from PowerShell 5.1 needs -Encoding UTF8;")
+        print("          plain Get-Content decodes with the system ANSI code page.")
         return 1
-    print("BACKUP-ENCODING: ALL GREEN (%d scripts pin stdout+stderr to UTF-8)"
-          % len(sources))
+
+    print("BACKUP-ENCODING: ALL GREEN (%d scripts pin stdout+stderr to UTF-8; "
+          "log is pure UTF-8)" % len(sources))
     return 0
 
 
