@@ -1,6 +1,6 @@
-# Nebula Baize v0.1.6 Release Notes
+# Nebula Baize v0.1.6 Change Notes (pending release)
 
-**Released**: 2026-12-18　|　**Version**: `0.1.6`　|　**Tag**: `v0.1.6`
+**Compiled**: 2026-12-18　|　**Planned version**: `0.1.6`　|　**Current version**: `0.1.5.1`　|　**Tag**: none yet
 
 Nebula Baize is a **genuinely remembers-you** local agent: it keeps your conventions across sessions, learns from your tasks on its own, picks up where it left off when interrupted — all on your own machine, thinking in Chinese natively. It connects to a **Strata** inference engine of your own through an OpenAI-compatible endpoint.
 
@@ -22,8 +22,8 @@ Nebula Baize is a **genuinely remembers-you** local agent: it keeps your convent
 
 ## Rollback point
 
-This release corresponds to tag `v0.1.6`; the per-commit rollback points before it are in `docs/baseline-tag-archive.md` (bilingual), the current latest being `v-baseline-2026-12-18-k`.
+The authoritative rollback point for this batch of changes is `v-baseline-2026-12-18-k`; earlier per-commit rollback points are listed in `docs/baseline-tag-archive.md` (bilingual).
 
 ```bash
-git checkout v0.1.6
+git checkout v-baseline-2026-12-18-k
 ```
