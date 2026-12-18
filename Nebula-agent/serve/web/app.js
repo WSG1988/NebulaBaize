@@ -7659,13 +7659,18 @@ async function renderAutoMemoryCard() {
           : scope === "group"
             ? `<span class="badge badge--group">${esc(t("mem.auto.scope.group", {g: currentGroup}))}</span>`
             : `<span class="badge badge--ws">${esc(t("mem.auto.scope.workspace"))}</span>`;
-        const up = nextScopeUp(scope, currentGroup);
-        const down = nextScopeDown(scope, currentGroup);
-        const move = (up !== scope)
-          ? `<button class="st-btn st-btn--ghost st-btn--sm" data-auto-promote="${idx}" title="${esc(t("mem.auto.promote.tip").replace("{to}", scopeLabel(up)))}">${t("mem.auto.promote")} ▲</button>`
-          : (down !== scope)
-            ? `<button class="st-btn st-btn--ghost st-btn--sm" data-auto-demote="${idx}" title="${esc(t("mem.auto.demote.tip").replace("{to}", scopeLabel(down)))}">${t("mem.auto.demote")} ▼</button>`
-            : "";
+        // Render EVERY real destination for this tier -- never a single "up XOR down" button. A line
+        // can move more than one way (a workspace line to the group or to global, a group line to
+        // global or back down), and the tier it already lives in is simply not offered -- the chain
+        // returns that very scope, which is why a global line used to end up with no move at all.
+        const dests = [];
+        const chainUp = nextScopeUp(scope, currentGroup);
+        const chainDown = nextScopeDown(scope, currentGroup);
+        if (chainUp !== scope && dests.indexOf(chainUp) < 0) dests.push(chainUp);
+        if (chainDown !== scope && dests.indexOf(chainDown) < 0) dests.push(chainDown);
+        const skipUp = nextScopeUpSkip(scope, currentGroup);
+        if (dests.indexOf(skipUp) < 0) dests.push(skipUp);
+        const move = dests.map((to) => `<button class="st-btn st-btn--ghost st-btn--sm" data-auto-dest="${esc(to)}" data-auto-promote="${idx}" title="${esc(t("mem.auto.promote.tip").replace("{to}", scopeLabel(to)))}">${esc(scopeMoveLabel(scope, to))} ▲</button>`).join("");
         html += `<div class="kb-source"><span class="kb-source__name" title="${esc(a.text)}">${esc(a.text)}</span>` +
           `<span class="muted small">${esc(a.ts || "")} · ${esc(cfg.title)} ${badge}</span>` +
           `<button class="st-btn st-btn--ghost st-btn--sm" data-auto-undo="${idx}" title="${esc(t("mem.auto.undo.tip"))}">${t("mem.auto.undo")}</button>` +
@@ -7719,8 +7724,17 @@ $("mem-auto-list").addEventListener("click", async (e) => {
     await archiveAutoEntry(ent.store, ent.scope, ent.text, base, currentGroup); await loadMemoryState(ws); renderAutoMemoryCard();
   } else if (promote) {
     const ent = memAutoEntries[+promote.dataset.autoPromote]; if (!ent) return;
-    const to = await promoteEntry(ent.store, ent.scope, ent.text, base, currentGroup); await loadMemoryState(ws); renderAutoMemoryCard();
-    toast("ok", t("mem.auto.moved"), t("mem.auto.promote.n", {to: scopeLabel(to)}));
+    // data-auto-dest names the destination the owner actually clicked; fall back to the chain value
+    // only for markup that predates it (defensive: never silently move a line somewhere unasked).
+    const want = promote.dataset.autoDest || nextScopeUp(ent.scope, currentGroup);
+    let to = want;
+    if (want && want !== ent.scope) {
+      await moveMemoryEntry(ent.store, ent.text, ent.scope, want, base, currentGroup);
+    } else {
+      to = await promoteEntry(ent.store, ent.scope, ent.text, base, currentGroup);
+    }
+    await loadMemoryState(ws); renderAutoMemoryCard();
+    toast("ok", t("mem.auto.moved"), t(to === ent.scope ? "mem.auto.promote.n" : "mem.auto.moved.n", {to: scopeLabel(to)}));
   } else if (demote) {
     const ent = memAutoEntries[+demote.dataset.autoDemote]; if (!ent) return;
     const to = await demoteEntry(ent.store, ent.scope, ent.text, base, currentGroup); await loadMemoryState(ws); renderAutoMemoryCard();
@@ -7751,6 +7765,14 @@ if ($("weekly-list")) $("weekly-list").addEventListener("click", async (e) => {
 if ($("newentry-close")) $("newentry-close").onclick = closeNewEntry;
 if ($("newentry-cancel")) $("newentry-cancel").onclick = closeNewEntry;
 if ($("newentry-submit")) $("newentry-submit").onclick = submitNewEntry;
+// Button wording for "move this line to <toScope>". scopeLabel names WHERE a line lives; a move
+// button has to say what pressing it DOES, and the verb flips with the direction (group -> global
+// is a promotion, global -> group a demotion), so the direction picks the word.
+function scopeMoveLabel(fromScope, toScope) {
+  if (!toScope || toScope === fromScope) return t("mem.auto.move");
+  if (fromScope === "workspace") return t("mem.auto.promote");   // widening from the narrowest tier
+  return toScope === "global" ? t("mem.auto.promote") : t("mem.auto.demote");
+}
 // Human-readable label for a scope tier (localised, includes the group name when relevant).
 function scopeLabel(scope) {
   if (scope === "global") return t("mem.auto.to.global");

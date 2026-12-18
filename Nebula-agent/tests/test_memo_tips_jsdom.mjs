@@ -54,25 +54,26 @@ for (const k of ["mem.auto.promote.tip", "mem.auto.demote.tip", "mem.auto.undo.t
   check(`i18n.js defines ${k}`, i18nSrc.includes(`"${k}"`));
 }
 
-const hasTitle = (name) => new RegExp(`data-auto-${name}="\\$\\{idx\\}"\\s+title="`).test(src);
+// A moving button now carries BOTH its destination and its title; the title is what names the
+// destination to the owner, so "has a title" and "names the destination" are one assertion here.
+const hasTitle = (name) => new RegExp(`data-auto-${name}="\\$\\{idx\\}"[^>]*?title="`).test(src);
 check("undo button has a title", hasNoGap("undo"));
 check("archive button has a title", hasNoGap("archive"));
-check("promote button has a title", hasNoGap("promote"));
-check("demote button has a title", hasNoGap("demote"));
+check("the moving button has a title", hasTitle("promote"));
+// One button per destination: the destination is carried on the button itself.
+check("the moving button carries its destination", /data-auto-dest="\$\{esc\(to\)\}"/.test(src));
 
 function hasNoGap(name) {
   return new RegExp(`data-auto-${name}="\\$\\{idx\\}"\\s+title="`).test(src);
 }
 
 // The load-bearing part: the moving buttons compute their tip from the NEXT scope.
-check("promote tip derives its target from scopeLabel(up)",
-      /data-auto-promote[\s\S]{0,200}scopeLabel\(up\)/.test(src));
-check("demote tip derives its target from scopeLabel(down)",
-      /data-auto-demote[\s\S]{0,200}scopeLabel\(down\)/.test(src));
-check("promote tip substitutes the destination into the {to} placeholder",
-      /data-auto-promote[\s\S]{0,200}replace\("\{to\}"/.test(src));
-check("demote tip substitutes the destination into the {to} placeholder",
-      /data-auto-demote[\s\S]{0,200}replace\("\{to\}"/.test(src));
+// The tip is built per destination from scopeLabel(to), so it can never name a tier the button does
+// not move the line to -- which is exactly what the old fixed `up`/`down` locals could get wrong.
+check("the moving tip derives its target from scopeLabel(to)",
+      /data-auto-promote[\s\S]{0,300}scopeLabel\(to\)/.test(src));
+check("the moving tip substitutes the destination into the {to} placeholder",
+      /data-auto-promote[\s\S]{0,300}replace\("\{to\}"/.test(src));
 
 // DECOY: remove the title expressions the way the fix added them; the title assertions must
 // then fail. (Removing only a literal `title="` would be too weak — the moving buttons build
@@ -83,8 +84,8 @@ check("demote tip substitutes the destination into the {to} placeholder",
 const decoy = src.replace(/ title="\$\{[^}]*\}"/g, "");
 check("DECOY: stripped titles no longer satisfy the promote title assertion",
       !/data-auto-promote="\$\{idx\}"\s+title="/.test(decoy));
-check("DECOY: stripped titles no longer satisfy the demote title assertion",
-      !/data-auto-demote="\$\{idx\}"\s+title="/.test(decoy));
+check("DECOY: stripped titles no longer satisfy the moving-button title assertion",
+      !/data-auto-promote="\$\{idx\}"[^>]*?title="/.test(decoy));
 check("DECOY: the buttons themselves still exist (the strip was title-specific)",
       /data-auto-promote="\$\{idx\}"/.test(decoy) && /data-auto-undo="\$\{idx\}"/.test(decoy));
 

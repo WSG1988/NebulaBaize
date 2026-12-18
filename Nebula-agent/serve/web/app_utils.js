@@ -143,6 +143,19 @@ function nextScopeDown(scope, group) {
   if (scope === "group") return "workspace";
   return "workspace";
 }
+// The DIRECT skip-tier destination: where a line would go if it could jump the tier next to it
+// instead of walking the adjacent chain (a workspace line straight to GLOBAL, bypassing the group;
+// a group line straight to GLOBAL without first dropping to its workspace).
+// nextScopeUp/nextScopeDown already cover most of this -- they are what makes the panel offer more
+// than one destination per tier -- so this helper is NOT load-bearing for any single tier today.
+// It exists so the "which destinations are real" question has one answer that the renderer and any
+// future tier-aware UI can both read, rather than each caller re-deriving it. With no group set it
+// degrades to the chain value, so the two-tier case never invents a group tier.
+function nextScopeUpSkip(scope, group) {
+  if (scope === "group") return "global";
+  if (scope === "workspace") return group ? "group" : "global";
+  return "global";
+}
 
 function clone(o) { try { return JSON.parse(JSON.stringify(o)); } catch (e) { return Array.isArray(o) ? o.slice() : o; } }
 

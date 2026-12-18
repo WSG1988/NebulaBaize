@@ -186,6 +186,11 @@ SUITES = [
     # (scopeLabel of nextScopeUp/Down), proven by a real-boot differential plus a DECOY that strips the
     # title expressions and fails.
 
+    "tests/test_scope_move_dests.mjs",   # 2026-12 scope-move destinations: the adjacent chain is
+    # unchanged, nextScopeUpSkip names the direct destination for every tier, the rendered
+    # destination list never offers a line its own tier, and a DECOY that strips the helper proves
+    # it never widens the list beyond the chain.
+
     "tests/test_group_name_display_lock.mjs",   # 2026-11-23: static lock - built-in group names must render through groupDisplayName (value stays the real id); ws-group is a real <select> not a datalist; decoy-diff proves each assertion load-bearing
 
     "tests/test_sidebar_tree.mjs",
