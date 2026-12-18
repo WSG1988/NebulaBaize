@@ -1,3 +1,4 @@
+【术语消歧·勿混】本仓库「账本」一词有两种义,须据上下文判指哪个:(A) 回春账=recall-ledger.jsonl,即惜字炉 CREMATOR layer3 折叠原文找回账,受 LEDGER_MAX_BYTES=8MB 轮转封顶管辖;(B) baseline 账本=docs/baseline-tag-archive.md,即 v-baseline-* 回滚点登记账本(中英双版、账本 tag 速览节)。二者存储、门禁、推送惯例完全不同,写规则/读源码/改测试时见到「账本」先确认是 A 还是 B,勿跨用。
 星云前端唯一权威源是工作区 serve/web/，改前端只改这里；Strata-main\serve\web 是 robocopy /MIR 同步的副本，禁止手改
 前端改动后通过双击 deploy_to_strata.bat 同步到寄生模式 Strata-main；后端/skills/mcp_servers.json 改动不需部署，重启进程即生效（寄生模式需重启 Strata）
 含中文路径（星云白泽）的 robocopy 命令行直调会因代码页失败，优先双击 bat 执行；自动化脚本需先 chcp 65001
