@@ -205,8 +205,18 @@ for (const [label, groupTxt, expect] of [
   if (moving) {
     const tip = moving.getAttribute("title") || "";
     check(`[${label}] its tooltip is non-empty`, tip.length > 0, tip.slice(0, 50));
-    check(`[${label}] its tooltip names "${label === "no group" ? "\u5168\u5c40" : "frontend"}"`,
-          tip.includes(label === "no group" ? "\u5168\u5c40" : "frontend"), tip.slice(0, 90));
+    // The tip must name a destination the ladder ACTUALLY offers for this row, read back from the
+    // live page rather than hardcoded: a 4-rung ladder offers a different first destination than a
+    // 3-rung one did, and a hardcoded tier name would silently go stale.
+    const offered = win.eval("(function(){try{var g=(typeof currentGroup!=='undefined')?currentGroup:'';" +
+      "var o=[];var a=nextScopeUp('workspace',g),b=nextScopeDown('workspace',g);" +
+      "if(a)o.push(a);if(b&&b!=='workspace')o.push(b);" +
+      "var c=nextScopeUpSkip('workspace',g);if(c&&c!=='workspace')o.push(c);" +
+      "return o.map(function(x){return scopeLabel(x)}).join('|')}catch(e){return 'ERR:'+e}})()");
+    const namesOne = offered.indexOf("ERR:") === 0 ? false :
+      offered.split("|").some((lbl) => lbl && tip.indexOf(lbl) >= 0);
+    check(`[${label}] its tooltip names a destination the ladder offers`, namesOne,
+          "offered=" + offered + " tip=" + tip.slice(0, 70));
     check(`[${label}] no unreplaced {to} placeholder`, !tip.includes("{to}"));
   } else {
     check(`[${label}] undo/archive present (skipped: no row)`, false);

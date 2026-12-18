@@ -3974,6 +3974,10 @@ let pendingDraft = [];
 // Precedence (lowest first): global -> group -> workspace (later overrides earlier on conflict).
 let globalRules = "", globalKnowledge = "", globalExperience = "";
 let groupRules = "", groupKnowledge = "", groupExperience = "";
+// The project tier: a directory INSIDE the workspace, shared by every workspace in the same
+// project. Declared alongside the other tiers so the promotion chain has a real store to move
+// into rather than silently writing back into the workspace file.
+let projectRules = "", projectKnowledge = "", projectExperience = "";
 let workspaceKnowledge = "", workspaceExperience = "";
 let currentGroup = "";   // the active workspace's group label ("" => no group tier)
 // Draft lines ticked in the approval banner, keyed by CONTENT (stable when other
@@ -5772,16 +5776,24 @@ function storeMaxLines(store) {
 function groupDir(group) { return `${GLOBAL_ROOT}/groups/${safeGroup(group)}`; }
 // Scope-aware paths. `base` is the active workspace (used only for the workspace scope); `group`
 // is the active workspace's group label (used only for the group scope).
+// Resolve where a scope's store lives. The `project` rung is a directory INSIDE the workspace (one
+// per project), so it needs its own branch: without it a line promoted to the project rung would be
+// written back into the workspace store and the move would silently do nothing.
+function projectDir(base, group) {
+  return (base || "") + "/.Nebula-memory/projects/" + (group || "");
+}
 function storePath(store, scope, base, group) {
   const cfg = MEMORY_STORES[store];
   if (scope === "global") return `${GLOBAL_ROOT}/${cfg.gfile}`;
   if (scope === "group")  return `${groupDir(group)}/${cfg.gfile}`;
+  if (scope === "project") return `${projectDir(base, group)}/${cfg.file}`;
   return `${base}/${cfg.file}`;
 }
 function auditPath(store, scope, base, group) {
   const cfg = MEMORY_STORES[store];
   if (scope === "global") return `${GLOBAL_ROOT}/auto-${store}.md`;
   if (scope === "group")  return `${groupDir(group)}/auto-${store}.md`;
+  if (scope === "project") return `${projectDir(base, group)}/auto-${store}.md`;
   return `${base}/${cfg.audit}`;
 }
 // Pull the lines out of a store's proposal fenced block (one `- item` per line).
@@ -5985,6 +5997,11 @@ async function loadMemoryState(ws) {
   // Group tier: explicit group.txt wins; otherwise (Plan C) a front-end workspace is auto-mapped
   // to the shared "frontend" group read-only, so new front-end workspaces get the spec with no
   // user action and no group.txt is ever written by us. Non-front-end / no group → no group tier.
+  // Project tier: read this workspace's project store (a directory inside the workspace) so a
+  // line promoted to the project rung is visible after reload instead of vanishing.
+  projectRules = await fsRead(`${projectDir(base, currentGroup)}/RULES.md`);
+  projectKnowledge = await fsRead(`${projectDir(base, currentGroup)}/knowledge.md`);
+  projectExperience = await fsRead(`${projectDir(base, currentGroup)}/experience.md`);
   currentGroup = await deriveGroup(base);
   if (currentGroup) {
     groupRules = await fsRead(`${groupDir(currentGroup)}/RULES.md`);
@@ -6552,12 +6569,17 @@ async function moveMemoryEntry(store, text, fromScope, toScope, base, group) {
   }
 }
 async function promoteEntry(store, fromScope, text, base, group) {
-  const to = nextScopeUp(fromScope, group);
+  // nextScopeUpSkip, NOT the adjacent chain: the chain stops at a rung this workspace cannot name
+  // (an ungrouped workspace holds no project tier), which would move the line nowhere. The renderer
+  // offers the skip destination, so the move has to use the same one or the button would lie.
+  const to = nextScopeUpSkip(fromScope, group);
   if (to !== fromScope) await moveMemoryEntry(store, text, fromScope, to, base, group);
   return to;
 }
 async function demoteEntry(store, fromScope, text, base, group) {
-  const to = nextScopeDown(fromScope, group);
+  // Mirror of promoteEntry: the direct narrower destination, so a global line can actually get back
+  // to a workspace in one move instead of landing on a rung that is not there.
+  const to = nextScopeDownSkip(fromScope, group);
   if (to !== fromScope) await moveMemoryEntry(store, text, fromScope, to, base, group);
   return to;
 }
@@ -7670,6 +7692,12 @@ async function renderAutoMemoryCard() {
         if (chainDown !== scope && dests.indexOf(chainDown) < 0) dests.push(chainDown);
         const skipUp = nextScopeUpSkip(scope, currentGroup);
         if (dests.indexOf(skipUp) < 0) dests.push(skipUp);
+        // Item 4: the mirror direction. A global line's only chain neighbour is `group`, so in an
+        // UNGROUPED workspace it had NO move at all -- it could never get back to the workspace it
+        // was promoted from, because the rung between global and workspace is not held there. This
+        // offers that direct way home, walking past nameless rungs downward.
+        const skipDown = nextScopeDownSkip(scope, currentGroup);
+        if (dests.indexOf(skipDown) < 0) dests.push(skipDown);
         const move = dests.map((to) => `<button class="st-btn st-btn--ghost st-btn--sm" data-auto-dest="${esc(to)}" data-auto-promote="${idx}" title="${esc(t("mem.auto.promote.tip").replace("{to}", scopeLabel(to)))}">${esc(scopeMoveLabel(scope, to))} ▲</button>`).join("");
         html += `<div class="kb-source"><span class="kb-source__name" title="${esc(a.text)}">${esc(a.text)}</span>` +
           `<span class="muted small">${esc(a.ts || "")} · ${esc(cfg.title)} ${badge}</span>` +

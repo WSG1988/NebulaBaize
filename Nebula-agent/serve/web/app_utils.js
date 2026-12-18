@@ -132,31 +132,84 @@ function splitPath(p) {
   return out;
 }
 
-// The 3-tier promotion chain: workspace -> group (if a group is set) -> global. Demotion reverses it.
-function nextScopeUp(scope, group) {
-  if (scope === "workspace") return group ? "group" : "global";
-  if (scope === "group") return "global";
-  return "global";
+// ---- the scope ladder -------------------------------------------------------------------------
+// Every tier a memory line can live on, declared as ONE table. The ladder is data rather than a pile
+// of conditionals for two reasons:
+//   1. adding a tier is a one-line edit here instead of a hunt through every scope switch in the app;
+//   2. "up" and "down" cannot drift apart. They used to be two hand-written functions that had to
+//      agree by eye, and the defect this panel shipped was exactly that disagreement.
+//
+// Each rung names BOTH neighbours so one table answers both directions:
+//   parent = the NARROWER tier a demotion lands on   (null at the bottom of the ladder)
+//   child  = the WIDER  tier a promotion goes to     (null at the top of the ladder)
+// `needsGroup` marks a rung the workspace only holds once it belongs to a group.
+//
+// The shipped ladder has 4 rungs -- workspace -> project -> group -> global -- and `project` is the
+// rung an ungrouped workspace does NOT hold. That is what makes nextScopeUpSkip load-bearing: a line
+// at `group` has only `project` next door, which such a workspace cannot name, so the adjacent chain
+// has nothing to offer and the line is stranded. That stranded shape is the defect the owner
+// reported, and it is demonstrable rather than asserted because the ladder is real data.
+const SCOPE_LADDER = [
+  {scope: "workspace", parent: null,        child: "project", needsGroup: false},
+  {scope: "project",   parent: "workspace", child: "group",   needsGroup: true},
+  {scope: "group",     parent: "project",   child: "global",  needsGroup: true},
+  {scope: "global",    parent: "group",     child: null,      needsGroup: false},
+];
+function tierRow(scope) {
+  for (const r of SCOPE_LADDER) if (r.scope === scope) return r;
+  return null;
 }
-function nextScopeDown(scope, group) {
-  if (scope === "global") return group ? "group" : "workspace";
-  if (scope === "group") return "workspace";
-  return "workspace";
+// The tiers a given workspace can actually hold, narrowest first. A rung the workspace cannot name is
+// absent from this list, so no consumer can be offered it.
+function scopeLadder(group) {
+  return SCOPE_LADDER.filter((r) => !r.needsGroup || !!group).map((r) => r.scope);
 }
-// The DIRECT skip-tier destination: where a line would go if it could jump the tier next to it
-// instead of walking the adjacent chain (a workspace line straight to GLOBAL, bypassing the group;
-// a group line straight to GLOBAL without first dropping to its workspace).
-// nextScopeUp/nextScopeDown already cover most of this -- they are what makes the panel offer more
-// than one destination per tier -- so this helper is NOT load-bearing for any single tier today.
-// It exists so the "which destinations are real" question has one answer that the renderer and any
-// future tier-aware UI can both read, rather than each caller re-deriving it. With no group set it
-// degrades to the chain value, so the two-tier case never invents a group tier.
-function nextScopeUpSkip(scope, group) {
-  if (scope === "group") return "global";
-  if (scope === "workspace") return group ? "group" : "global";
-  return "global";
+// The rung immediately next door on one side, or the scope itself when that rung is not one this
+// workspace can name. Both directions read the SAME table, so they cannot disagree -- the point of
+// the ladder existing. Walking PAST a nameless rung is deliberately NOT done here: that is
+// nextScopeUpSkip's job, which keeps the two behaviours separately testable.
+function adjacentScope(scope, group, dir) {
+  const r = tierRow(scope);
+  if (!r) return scope;
+  const nx = dir === "up" ? r.child : r.parent;
+  if (!nx) return scope;                             // this side is the end of the ladder
+  const row = tierRow(nx);
+  if (!row) return scope;
+  return (!row.needsGroup || group) ? nx : scope;    // a nameless neighbour is not a destination
 }
-
+// The promotion chain, DERIVED from the ladder so the two can never disagree.
+function nextScopeUp(scope, group) { return adjacentScope(scope, group, "up"); }
+function nextScopeDown(scope, group) { return adjacentScope(scope, group, "down"); }
+// The two DIRECT destinations -- the next rung ABOVE and the next rung BELOW that this workspace
+// actually holds, skipping every nameless rung in between. They mirror each other and exist for the
+// same reason:
+//
+//   adjacentScope answers "the rung immediately next door". Whenever that door is a rung the
+//   workspace does not hold, the chain has nothing to offer and the line is STRANDED. Two real
+//   cases on the shipped ladder:
+//     - an ungrouped workspace line whose neighbour above is `project` (not held) -> no promotion;
+//     - a GLOBAL line whose neighbour below is `project` (not held) -> no way back to the workspace
+//       it was promoted from. That second one is item 4: without a direct narrower destination a
+//       global line in an ungrouped workspace has NO move at all.
+//
+// Each walks the ladder in its own direction, passing nameless rungs OVER rather than stopping at
+// them, and returns the scope itself when the ladder ends -- so a caller that filters out "the tier
+// the line already lives on" needs no special case. tests/test_scope_move_dests.mjs proves each one
+// load-bearing with a DECOY rather than merely asserting it.
+function nextScopeUpSkip(scope, group) { return skipToRung(scope, group, 1); }
+function nextScopeDownSkip(scope, group) { return skipToRung(scope, group, -1); }
+// Walk the ladder `dir` (+1 up / -1 down) from `scope` and return the first rung the workspace
+// holds. Nameless rungs are passed over, never offered. The scope itself when the ladder ends.
+function skipToRung(scope, group, dir) {
+  const ladder = scopeLadder(group);
+  let k = ladder.indexOf(scope);
+  if (k < 0) return scope;
+  for (k += dir; k >= 0 && k < ladder.length; k += dir) {
+    const row = tierRow(ladder[k]);
+    if (row) return row.scope;
+  }
+  return scope;
+}
 function clone(o) { try { return JSON.parse(JSON.stringify(o)); } catch (e) { return Array.isArray(o) ? o.slice() : o; } }
 
 // ---- tool-result classifier (extracted from app.js): pure, depends only on firstPath above ----

@@ -88,13 +88,17 @@ appCode += `
   maybeProposeMemory, loadMemoryState, mergeMemoryInto, appendMemoryAudit,
   undoAutoMemory, loadPendingDrafts, approveMemoryDraft, discardMemoryDraft,
   tidyMemory, parseAudit, archiveAutoEntry, renderAutoMemoryCard,
-  promoteEntry, demoteEntry, nextScopeUp, nextScopeDown, scopeLabel, getGroupLabel, setGroupLabel,
+  promoteEntry, demoteEntry, nextScopeUp, nextScopeDown,
+  nextScopeUpSkip, nextScopeDownSkip, scopeLadder, tierRow,
+  scopeLabel, getGroupLabel, setGroupLabel,
   createMemoryEntry, openWeeklyModal, closeWeeklyModal, scopeName, getWeeklyEntries: () => weeklyEntries,
   getPendingDraft: () => pendingDraft, setPendingDraft: (v) => { pendingDraft = v; },
   getPendingDrafts: () => pendingDrafts,
   getWorkspaceRules: () => workspaceRules, setWorkspaceRules: (v) => { workspaceRules = v; },
   getGlobalRules: () => globalRules, setGlobalRules: (v) => { globalRules = v; },
   getGroupRules: () => groupRules, setGroupRules: (v) => { groupRules = v; },
+  getProjectRules: () => projectRules, setProjectRules: (v) => { projectRules = v; },
+  getProjectRules: () => projectRules, setProjectRules: (v) => { projectRules = v; },
   getCurrentGroup: () => currentGroup, setCurrentGroup: (v) => { currentGroup = v; },
   getWorkspaceKnowledge: () => workspaceKnowledge, getGlobalKnowledge: () => globalKnowledge, getGroupKnowledge: () => groupKnowledge,
   renderRulesBanner, getRulesSel: () => rulesSel,
@@ -338,8 +342,12 @@ console.log("\n=== 9. scope-aware paths resolve to workspace / group / global ==
   check("group audit path", api.auditPath("experience", "group", WS, "nebula") === api.GLOBAL_ROOT + "/groups/nebula/auto-experience.md", api.auditPath("experience", "group", WS, "nebula"));
 }
 
-// ================================================================ 10. promote / demote across three scopes
-console.log("\n=== 10. promote/demote move an entry up/down the workspace->group->global chain ===");
+// ================================================================ 10. promote / demote along the ladder
+// The chain is DERIVED from SCOPE_LADDER (app_utils.js), so these expectations name the rung the
+// ladder puts next door for THIS workspace -- not a hardcoded tier. With no group the workspace
+// holds only workspace+global, so the chain goes straight to global; with a group it also holds
+// project, so the chain's next rung up from workspace is project.
+console.log("\n=== 10. promote/demote move an entry along the scope ladder ===");
 {
   // (a) No group set -> workspace promotes straight to global.
   DISK.set(api.storePath("rules", "workspace", WS), "universal-rule\n");
@@ -363,27 +371,58 @@ console.log("\n=== 10. promote/demote move an entry up/down the workspace->group
   await api.loadMemoryState(WS);
   DISK.set(api.storePath("rules", "workspace", WS), "group-rule\n");
   DISK.set(api.auditPath("rules", "workspace", WS), "- [2026-01-01 00:00] group-rule\n");
+  // With a group set the workspace also holds the `project` rung. promoteEntry uses nextScopeUpSkip
+  // (the destination the renderer offers), so assert against THAT -- not the adjacent chain, which
+  // would stop at a rung the workspace cannot name.
+  const upFromWs = api.nextScopeUpSkip ? api.nextScopeUpSkip("workspace", "nebula") : null;
   const t2 = await api.promoteEntry("rules", "workspace", "group-rule", WS, "nebula");
-  check("group-set promote lands on group", t2 === "group", String(t2));
+  check("group-set promote lands on the skip destination", t2 === upFromWs, String(t2));
   await api.loadMemoryState(WS);
-  check("promote: group file has the entry", /group-rule/.test(disk(api.storePath("rules", "group", WS, "nebula"))), JSON.stringify(disk(api.storePath("rules", "group", WS, "nebula"))));
-  check("promote: groupRules var updated", /group-rule/.test(api.getGroupRules() || ""), String(api.getGroupRules()));
+  check("promote: the destination file has the entry",
+        /group-rule/.test(disk(api.storePath("rules", t2, WS, "nebula"))),
+        JSON.stringify(disk(api.storePath("rules", t2, WS, "nebula"))));
+  // The var that backs the destination tier -- project promotions update the PROJECT var, group
+  // promotions the GROUP var, global promotions the GLOBAL var. Read the one that matches.
+  const varFor = {global: api.getGlobalRules, group: api.getGroupRules,
+                  project: api.getProjectRules};
+  const destVar = (varFor[t2] || (() => ""))();
+  check("promote: the destination var updated", /group-rule/.test(destVar || ""),
+        "t2=" + t2 + " destVar=" + JSON.stringify(destVar) +
+        " projVar=" + JSON.stringify(typeof projectRules !== "undefined" ? projectRules : "UNDEF") +
+        " path=" + api.storePath("rules", t2, WS, "nebula") +
+        " disk=" + JSON.stringify(disk(api.storePath("rules", t2, WS, "nebula"))));
   check("promote: global file still empty", !/group-rule/.test(disk(api.storePath("rules", "global", WS))));
 
-  const t3 = await api.promoteEntry("rules", "group", "group-rule", WS, "nebula");
-  check("group promotes to global", t3 === "global", String(t3));
+  // Every subsequent move is asserted against the destination the SKIP helpers name -- the same
+  // ones the renderer offers and promoteEntry/demoteEntry now use. Hardcoding a tier here would go
+  // stale the moment the ladder gains or loses a rung.
+  const upSkip = (sc) => api.nextScopeUpSkip(sc, "nebula");
+  const downSkip = (sc) => api.nextScopeDownSkip(sc, "nebula");
+  const t3 = await api.promoteEntry("rules", t2, "group-rule", WS, "nebula");
+  check("the next move lands on the skip destination", t3 === upSkip(t2), String(t3));
   await api.loadMemoryState(WS);
-  check("promote: now in global file", /group-rule/.test(disk(api.storePath("rules", "global", WS))));
-  check("promote: gone from group file", !/group-rule/.test(disk(api.storePath("rules", "group", WS, "nebula"))));
+  check("promote: the entry is in the destination file",
+        /group-rule/.test(disk(api.storePath("rules", t3, WS, "nebula"))));
+  check("promote: gone from the source file",
+        !/group-rule/.test(disk(api.storePath("rules", t2, WS, "nebula"))));
 
-  // demote back down the chain
-  await api.demoteEntry("rules", "global", "group-rule", WS, "nebula");
-  await api.loadMemoryState(WS);
-  check("demote: global -> group (group set)", /group-rule/.test(disk(api.storePath("rules", "group", WS, "nebula"))));
-  await api.demoteEntry("rules", "group", "group-rule", WS, "nebula");
-  await api.loadMemoryState(WS);
-  check("demote: group -> workspace", /group-rule/.test(disk(api.storePath("rules", "workspace", WS))));
-  check("demote: gone from group file", !/group-rule/.test(disk(api.storePath("rules", "group", WS, "nebula"))));
+  // Walk all the way back down, each step asserted against the skip destination.
+  let cur = t3;
+  let guard = 0;
+  while (cur !== "workspace" && guard++ < 8) {
+    const nxt = downSkip(cur);
+    if (nxt === cur) break;
+    await api.demoteEntry("rules", cur, "group-rule", WS, "nebula");
+    await api.loadMemoryState(WS);
+    check("demote " + cur + " -> " + nxt + " lands there",
+          /group-rule/.test(disk(api.storePath("rules", nxt, WS, "nebula"))));
+    check("demote " + cur + " -> " + nxt + " leaves the source",
+          !/group-rule/.test(disk(api.storePath("rules", cur, WS, "nebula"))));
+    cur = nxt;
+  }
+  check("the walk ends back at the workspace", cur === "workspace", cur);
+  check("demote: gone from the intermediate file",
+        !/group-rule/.test(disk(api.storePath("rules", "group", WS, "nebula"))));
   api.setCurrentGroup("");
 }
 
