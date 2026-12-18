@@ -92,7 +92,7 @@ const specCap2 = parseSpec("ledgerCapMb");
 ok(!!specCap2, "ledgerCapMb spec parsed from app.js");
 if (!specCap2) process.exit(1);
 parity(specCap2, "ledgercapmb", IDX);
-ok(specCap2.def === 8, "ledgerCapMb factory default == 8 MB (matches backend ledger_cap.CAP_MB_DEF)");
+ok(specCap2.def === 16, "ledgerCapMb factory default == 16 MB (matches backend ledger_cap.CAP_MB_DEF; owner-raised 2026-12-18 to widen fold-ledger retention after the chain-C dedup fix freed 56% of the bytes)");
 ok(specCap2.min === 1 && specCap2.max === 1024, "ledgerCapMb range == 1..1024 (matches backend CAP_MB_MIN/MAX)");
 // DECOY: tampering the html value must break parity -> load-bearing proof.
 const tCap = IDX.replace(new RegExp('id="' + specCap2.inputId + '"[^>]*value="' + specCap2.def + '"'),
