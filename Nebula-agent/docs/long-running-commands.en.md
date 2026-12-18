@@ -25,6 +25,28 @@ the gateway transport timeout, so you tune ONE place:
 - How it takes effect: this edits the mcp block of `config/mcp_servers.json` → press
   "Reload subprocess" on the MCP panel (no gateway restart needed).
 
+### Two timeout layers: transport clamp + per-server ceiling
+
+The shell/browser ceiling derived above and the gateway's own `mcp.timeout_s` are **two
+different layers** — don't conflate them while debugging:
+
+| Layer | Source | Shipped | Clamp range |
+|---|---|---|---|
+| transport (outer; gateway per-call) | `mcp.timeout_s` in `config/mcp_servers.json` | 330 | executor clamps it on read to **[10,3600]** (`MCP_TIMEOUT_MIN/MAX`); out-of-range prints a stderr clamp warning, never silently accepted |
+| per-server ceiling (inner; shell/browser) | server `_MAX_TIMEOUT` derivation | `transport - margin[def 30]` | clamped server-side to **[30,3600]** (floor 30 keeps this server reaping before the transport) |
+
+- **Both upper bounds are 3600 on purpose**: `tests/test_mcp_timeout_clamp.py` C13 is a
+  cross-file upper-bound parity differential — change one and not the other, the gate goes
+  red, so the two ceilings can't silently drift apart again.
+- **Don't set the two layers equal**: `margin` is load-bearing. If `transport == ceiling`
+  (margin=0) the gateway drops before this server, regressing into that causeless timeout.
+- Debug rule: on a mysterious timeout, first confirm `mcp.timeout_s > per-server ceiling`
+  (i.e. the margin wasn't flattened); if you fed an absurd timeout, check gateway stderr for
+  a clamp line.
+- How it takes effect: `mcp.timeout_s` is read by the gateway -> press "Reload subprocess"
+  on the MCP panel so the transport clamp applies to the new spawn; the clamp logic itself
+  lives in gateway code (runtime/executor.py) and needs an 8099 restart to reach live tools.
+
 ## Choosing: one longer timeout, or background+poll?
 
 | Size | Recommendation |

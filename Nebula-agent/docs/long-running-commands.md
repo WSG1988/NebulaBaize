@@ -19,6 +19,20 @@ shell 工具单次 `timeout` 的上限（**上限**值）**不再写死**，而�
 - 为什么留 `margin`：留一点传输余量去回收卡死的调用——否则网关会先于本 server 放弃，你就只看到一个没头没尾的「超时」而不知真实原因。
 - 改完生效方式：改的是 `config/mcp_servers.json` 的 mcp 块 → 在 MCP 面板点「重载子进程」即可（不必重启网关）。
 
+### 超时有两层：transport 钳制 + per-server 上限
+
+上面派生出的 shell/browser 上限与网关自身的 `mcp.timeout_s` 是**两层不同语义**，排障时别混：
+
+| 层 | 真源 | 出厂值 | 钳制范围 |
+|---|---|---|---|
+| transport（外层·网关 per-call 传输超时） | `config/mcp_servers.json` 的 `mcp.timeout_s` | 330 | executor 读入时钳到 **[10,3600]**（`MCP_TIMEOUT_MIN/MAX`）；越界在网关 stderr 打 clamp 警告，绝不静默吞 |
+| per-server 上限（内层·shell/browser 派生） | server 内 `_MAX_TIMEOUT` 派生 | `transport − margin[默认30]` | server 侧钳到 **[30,3600]**（下限 30 保证本 server 永远比 transport 先收） |
+
+- **两层上界都对齐 3600 是故意的**：`tests/test_mcp_timeout_clamp.py` 的 C13 做跨文件上界对齐差分——任一处改而另一处没跟上即红，防「两层天花板悄悄漂移」复发。
+- **不要把两层数值设成一样**：`margin` 是 load-bearing。若 `transport == ceiling`（margin=0），网关会**先于**本 server 放弃，又退化成那个没头没尾的「神秘超时」。
+- 排障口诀：看到「神秘超时」先确认 `mcp.timeout_s > per-server 上限`（即 margin 未被抹平）；填了离谱的 timeout 看网关 stderr 有没有 clamp 行。
+- 生效方式：`mcp.timeout_s` 由网关读 → 改完在 MCP 面板点「重载子进程」让 transport 钳制在新 spawn 生效；executor 钳制逻辑本身属网关代码（runtime/executor.py），改动要重启 8099 才进实时工具。
+
 ## 选路：单次长 timeout 还是后台分离？
 
 | 任务体量 | 建议 |
