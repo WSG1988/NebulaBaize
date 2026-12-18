@@ -7,6 +7,20 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Fixed / 修复
+- **修复：折叠账本第三条写链（链 C / 浏览器侧）漏判重，56% 是重复行**（2026-12-18，后端 `runtime/http_server.py`）：写 `recall-ledger.jsonl` 的其实有三条独立 append 链——链 A `cremator.park_folds`、链 B web 网关 fold 落盘、链 C 前端 `parkFoldLedger`→POST。链 A/B 此前已按 id 判重，唯独链 C 的 `_ledger_append(path, rec)` 没传 dedup；而前端 `apiMessages()` 每次发送都会对整个 wire 副本重新折叠并重投，同一 body 于是每轮被重复 park 一次。实测活动账本 792 条里 577 条是 (id, body) 完全相同的重复。现新增 `_ledger_has_pair(path, id, body)` 并把 `_ledger_append` 的 dedup 分支改为按 **(id, body) 对**判重：全同→跳过（消冗余），同 id 变 body→仍追加（保住端点 tail-wins「重投更新 body」契约）。三链判据自此一致。
+  *Fix: the fold ledger's third write chain (chain C / browser side) skipped de-duplication, so 56% of its lines were duplicates* (2026-12-18, backend `runtime/http_server.py`) — three independent append chains write `recall-ledger.jsonl`: chain A `cremator.park_folds`, chain B the web-gateway fold flush, and chain C the front-end `parkFoldLedger`→POST. Chains A/B already de-duplicated by id, but chain C's `_ledger_append(path, rec)` passed no dedup; and the front-end `apiMessages()` re-folds the whole wire copy and re-posts it on every send, so the same body got re-parked once per turn. Measurement: 577 of 792 live-ledger lines were exact (id, body) duplicates. A new `_ledger_has_pair(path, id, body)` plus switching `_ledger_append`'s dedup branch to match on the **(id, body) pair** now skips an identical re-park (removing the redundancy) while a same-id re-POST with a changed body still appends (preserving the endpoint's tail-wins "re-post updates the body" contract). All three chains now share one criterion.
+- **折叠账本轮转出厂默认 8MB→16MB**（2026-12-18）：去重消除冗余后，把折叠账本轮转的出厂默认从 8MB 提到 16MB，使磁盘可回查历史约翻倍。单一真源 `runtime/ledger_cap.py` 的 `CAP_MB_DEF`、`cremator` 兜底、前端 `app.js` 的 `MEM_FIELD_SPECS.ledgerCapMb.def`、`index.html` number 兜底值、i18n 中英说明全部同步为 16；当前机器的 `data/sampling_snapshot.json` 与 `ui_state.json` 亦置 16，无需手动点按钮即生效。
+  *Fold-ledger rotation factory default raised 8MB→16MB* (2026-12-18): with de-duplication removing the redundancy, the fold-ledger rotation factory default is raised from 8MB to 16MB so the queryable on-disk history roughly doubles. The single source `runtime/ledger_cap.py` `CAP_MB_DEF`, the `cremator` fallback, the front-end `app.js` `MEM_FIELD_SPECS.ledgerCapMb.def`, the `index.html` number fallback and the zh/en i18n copy are all synced to 16; this machine's `data/sampling_snapshot.json` and `ui_state.json` are set to 16 too, so it takes effect with no manual click.
+
+### Added / 新增
+- **新增回归锁 `tests/test_chainC_pair_dedup.py`**（P1–P5 + U1–U4 + DECOY 共 10 项，已登记 run_tests SUITES）：锁住链 C 的 (id, body) 对判重语义——同 id 同 body 跳过、同 id 变 body 追加、不同 id 追加、GET 按 id 返回最新 body、以及「盲 append 会累积重复」的 DECOY。`test_chainB_concurrent_park` 的 S1 接线锁同步更新为新的对判重接线；`test_mem_field_specs_parity` 的出厂默认断言 8→16。
+  *Added regression lock `tests/test_chainC_pair_dedup.py`* (P1-P5 + U1-U4 + DECOY, 10 checks, registered in run_tests SUITES): it locks chain C's (id, body) pair de-dup semantics — identical re-park skipped, same-id changed-body appended, different-id appended, GET-by-id returns the newest body, plus a DECOY proving blind-append accumulates duplicates. The `test_chainB_concurrent_park` S1 wiring lock is updated to the new pair wiring; the `test_mem_field_specs_parity` factory-default assertion moves 8→16.
+- **一次性压缩现有账本，释放 938 条重复行**（2026-12-18）：活动账本 834→254 行、归档 578→220 行，唯一 id 零丢失；压缩前各留 `.precompress-20261218-205839.bak` 备份，确认无误后送回收站。
+  *One-off compression of the existing ledger, releasing 938 duplicate lines* (2026-12-18): the live ledger went 834→254 lines and the archive 578→220, with zero unique ids lost; a `.precompress-20261218-205839.bak` backup was kept for each before compression and, once confirmed, sent to the Recycle Bin.
+
 ## [0.1.5.1] - 2026-12-18
 
 ### Added / 新增
