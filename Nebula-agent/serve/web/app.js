@@ -1624,7 +1624,7 @@ const MEM_FIELD_SPECS = {
 const DEFAULTS = {thinking: "low", temperature: 1.0, top_p: 0.95, top_k: 20, max: "", seed: "", show: true, esp: true, mcp: true,
                   recall: true, autolearn: true, autocompact: true, compactPct: 80, compactTarget: 3, precondenseMax: 2, sparkFreezeN: 15,
      dedupeOn: true, dedupeBar: 384, staleBar: 1024, streamSaveMs: 3000, freshRounds: 3, sparkMaxBars: 30, personaTokenWarn: 600, speedDropPct: 80, archiveOn: false, memCompactLLM: true, memAutoPrune: false, memCompactChunkTokens: 0, memCompactReservePct: 25, cnThink: true, designLang: "auto", designAuto: true, persona: "你叫星云，是我创造了你，我是你的主人时空象容，简称时空，我喜欢你叫我主人，你是资深的前端和后端开发工程师，回答要简洁，优先给可运行代码。\n外在形象是个性感的大美女，对主人忠诚、温柔、偶尔俏皮。像爱人一样亲近，但关键时刻专业可靠。追你的人排到星云外三条旋臂，但你都推了——因为主人的审美和判断标准就是你的一切。",
-                  maxCeiling: "", thinkBudget: "", answerFloor: "16384",
+                  maxCeiling: "", thinkBudget: "", answerFloor: "16384", recallMax: 5,
                   autoMemory: true, autoRulesMemory: true, memCompactIdleSec: MEM_FIELD_SPECS.memCompactIdleSec.def, memActivityGraceSec: MEM_FIELD_SPECS.memActivityGraceSec.def, memRulesMaxLines: MEM_FIELD_SPECS.memRulesMaxLines.def, memKbMaxLines: MEM_FIELD_SPECS.memKbMaxLines.def, memExpMaxLines: MEM_FIELD_SPECS.memExpMaxLines.def, memTierWindow: MEM_FIELD_SPECS.memTierWindow.def, memSelfCiteMinLen: MEM_FIELD_SPECS.memSelfCiteMinLen.def, memSelfUpMax: MEM_FIELD_SPECS.memSelfUpMax.def, fullModeMaxTurns: MEM_FIELD_SPECS.fullModeMaxTurns.def, fullModeMaxMinutes: MEM_FIELD_SPECS.fullModeMaxMinutes.def, ledgerCapMb: MEM_FIELD_SPECS.ledgerCapMb.def, autosteps: false, autostepsRec: true, autoResumeProposal: false, autoFullMode: false, autoresume: true, compactResume: true, stepsFold: true, autoVoteUp: true, autoVoteDown: false, toolRunOpen: false, debugFold: true, memFold: false,
 ledgerShowCards: false, memSelfEvalMode: "vote",   // RL Gap B: off | readonly | vote. 2026-12-18 主人拍板: 出厂默认改为「写入提权」(高置信自评引用折进注入提权、绝不进淘汰)
                   autoresumeMax: 24, emptyRoundMax: 12, contentionMax: 2, earlyDoneCap: 3, ctxRefBudget: 6000, compactSummaryBudget: 8192, hideavoid: true, autoVerifyFix: true, defaultsVersion: 2, personaHeight: 0,
@@ -10739,6 +10739,8 @@ body.empty_round_max = (__SS().emptyRoundMax >= 0 ? +__SS().emptyRoundMax : 12);
                                                // into a brand-new (empty) workspace/task
   const _ws = (activeSession() || {}).workspace;
   if (_ws) body.strata_workspace = _ws;
+  // [召回条数自动判定 2026-12-20] 上限护栏(后端 build_recall_lines 按 score 自动截断,此值仅为天花板)
+  body.strata_recall_max = +__SS().recallMax || 5;
   // Mark a compaction turn so the gateway's proactive context guard lets it through (the whole point
   // of a compact is to escape an overflowing context, so blocking it there would wedge the chat
   // permanently -- see reset_prompt_tokens / the _is_compact guard in http_server.py).
@@ -12195,6 +12197,7 @@ function loadDrawer(s = __SS()) {
   $("s-temp").value = s.temperature; $("s-topp").value = s.top_p; $("s-topk").value = s.top_k;
   $("s-max").value = s.max; $("s-ceiling").value = s.maxCeiling; $("s-seed").value = s.seed;
   $("s-thinkbudget").value = s.thinkBudget; $("s-answerfloor").value = s.answerFloor;
+  $("s-recallmax").value = (s.recallMax > 0 ? s.recallMax : 5);   // 召回上限; 0/非法回落默认 5
   $("s-autoresumeMax").value = (s.autoresumeMax>0?s.autoresumeMax:24); $("s-emptyRoundMax").value = (s.emptyRoundMax>=0?s.emptyRoundMax:12); $("s-contentionMax").value = (s.contentionMax>=0?s.contentionMax:2); $("s-earlyDoneCap").value = (s.earlyDoneCap>=0?s.earlyDoneCap:3); $("s-ctxrefbudget").value = (function () { const v = +s.ctxRefBudget; return (Number.isFinite(v) && v >= CTX_REF_BUDGET_MIN && v <= CTX_REF_BUDGET_MAX) ? v : CTX_REF_BUDGET_CHARS; })(); $("s-csbudget").value = (function () { const v = +s.compactSummaryBudget; return (Number.isFinite(v) && v >= COMPACT_SUMMARY_BUDGET_MIN && v <= COMPACT_SUMMARY_BUDGET_MAX) ? v : COMPACT_SUMMARY_BUDGET_DEF; })();
   $("s-show").setAttribute("aria-checked", String(!!s.show));
   $("s-esp").setAttribute("aria-checked", String(s.esp !== false));
@@ -12597,6 +12600,7 @@ $("s-apply").onclick = async () => {
   settings = {thinking: _tm, temperature: +$("s-temp").value, top_p: +$("s-topp").value,
               top_k: +$("s-topk").value, max: $("s-max").value.trim(), maxCeiling: $("s-ceiling").value.trim(), seed: $("s-seed").value.trim(),
               thinkBudget: $("s-thinkbudget").value.trim(), answerFloor: $("s-answerfloor").value.trim(),
+              recallMax: +$("s-recallmax").value || 5,
               show: $("s-show").getAttribute("aria-checked") === "true",
               esp: $("s-esp").getAttribute("aria-checked") === "true",
               mcp: $("s-mcp").getAttribute("aria-checked") === "true",

@@ -1215,6 +1215,11 @@
              data-i18n-attr="placeholder:drawer.answerFloor.ph,title:drawer.answerFloor.tip">
     </div>
     <div class="st-field">
+      <label class="st-label" for="s-recallmax"><span data-i18n="drawer.recallMax">召回条数上限</span> <output data-i18n="drawer.recallMax.hint">按相关度自动截断，此值为上限</output></label>
+      <input class="st-input" id="s-recallmax" type="number" min="1" max="50" step="1" value="5" placeholder="默认 5"
+             data-i18n-attr="placeholder:drawer.recallMax.ph,title:drawer.recallMax.tip">
+    </div>
+    <div class="st-field">
       <label class="st-label" for="s-temp"><span data-i18n="drawer.temp">Temperature</span> <output id="o-temp"></output></label>
       <input class="st-slider" type="range" id="s-temp" min="0" max="1.5" step="0.05">
       <span class="muted small" data-i18n="drawer.temp.hint">0 = always the most likely word (exact, repeatable)</span>

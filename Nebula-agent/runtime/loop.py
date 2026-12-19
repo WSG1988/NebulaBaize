@@ -124,12 +124,25 @@ def _strip_toollog_placeholders(text: str) -> str:
     return out.strip()
 
 
-def build_recall_lines(semantic, episodic, query, top_k=5, ws_name=""):
+# [召回条数自动判定 2026-12-20] Semantic recall is auto-thresholded: keep only hits whose bm25
+# score is >= this fraction of the BEST match's score. bm25 has no absolute scale (it varies with
+# query/doc stats), so we normalise against the top hit of THIS query rather than a fixed floor --
+# relative, robust across queries. A match below half the best is a weak tail we do not want to
+# inject. Tunable; the per-call cutoff_ratio arg overrides it (a UI field can dial it).
+RECALL_CUTOFF_RATIO = 0.5
+
+
+def build_recall_lines(semantic, episodic, query, top_k=5, ws_name="", cutoff_ratio=None):
     """[跨区主动召回 2026-12-19] Cross-workspace RAG core, pure & testable.
 
     Searches the GLOBAL semantic/episodic stores (they carry no workspace filter, so a
     memory written in one workspace is reachable from every other one) and returns
-    de-duplicated, source-tagged lines ready to inject. top_k defaults to 5 (was 3) so
+    de-duplicated, source-tagged lines ready to inject. [召回条数自动判定 2026-12-20] top_k is now
+    an UPPER BOUND, not a fixed count: semantic hits already come back ranked by bm25 score
+    (desc), so we keep only the ones within cutoff_ratio of the top score -- the weakly-relevant
+    tail is dropped, so the COUNT adapts to how good the matches really are (few when matches are
+    weak, more when several are strong) with ZERO extra LLM call. cutoff_ratio None -> the module
+    default RECALL_CUTOFF_RATIO. episodic has no score so it is only bounded by top_k.
     more prior lessons surface. Each line is tagged so the model can see WHERE a lesson
     came from and still trust it when it originated in a different workspace:
       [经验·本区] / [经验·来自:打砖块] / [经验·全局]  (distill rows with no workspace tag
@@ -154,9 +167,21 @@ def build_recall_lines(semantic, episodic, query, top_k=5, ws_name=""):
         base = os.path.basename(src.rstrip("\\")) or src
         return "来自:" + base
 
+    ratio = RECALL_CUTOFF_RATIO if cutoff_ratio is None else cutoff_ratio
     try:
         if semantic is not None:
-            for h in semantic.search(q, top_k=top_k):
+            cand = list(semantic.search(q, top_k=top_k))   # ranked by bm25 score, desc
+            sc = [h.get("score") for h in cand if isinstance(h.get("score"), (int, float))]
+            top = max(sc) if sc else None                  # best-match reference for the auto cut
+            kept = 0
+            for h in cand:
+                if kept >= top_k:
+                    break
+                s = h.get("score")
+                # auto-decide the count: drop the weakly-relevant tail (a score we can't compare on -> keep)
+                if top is not None and isinstance(s, (int, float)) and s < top * ratio:
+                    continue
+                kept += 1
                 txt = (h.get("text") or "").strip()
                 if not txt:
                     continue

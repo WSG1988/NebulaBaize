@@ -1084,7 +1084,20 @@ def _last_user_text(messages):
     return ""
 
 
-def _inject_cross_recall(messages, ws_abs):
+# [召回条数自动判定 2026-12-20] Read the per-turn 召回上限 (an UPPER BOUND on semantic hits)
+# the UI field feeds into chat body as strata_recall_max. Clamp to [1, 50]; anything non-int /
+# out of range falls back to 5 (the historical default) so a stale/garbage body can never explode
+# the injected context. build_recall_lines does the actual auto-thresholding by score; this is
+# only the ceiling.
+def _recall_max_from_body(body):
+    try:
+        v = int((body or {}).get("strata_recall_max", 5))
+    except (TypeError, ValueError):
+        return 5
+    return v if 1 <= v <= 50 else 5
+
+
+def _inject_cross_recall(messages, ws_abs, top_k=None):
     """[跨区主动召回] Prepend one system message carrying de-duplicated, source-tagged
     lessons from OTHER workspaces (the global semantic/episodic stores). Purely additive:
     trivial query / no matches / any failure => return the original list untouched. The
@@ -1100,7 +1113,10 @@ def _inject_cross_recall(messages, ws_abs):
         except ImportError:
             from loop import build_recall_lines  # same module; kept for symmetry
         q = _last_user_text(messages)
-        lines = build_recall_lines(sem, epi, q, top_k=5, ws_name=ws_abs or _active_workspace_name())
+        # top_k is an UPPER BOUND only (build_recall_lines auto-thresholds by score); the UI
+        # field "召回条数上限" flows in here via body.strata_recall_max. None -> module default 5.
+        lines = build_recall_lines(sem, epi, q, top_k=top_k or 5,
+                                   ws_name=ws_abs or _active_workspace_name())
         if not lines:
             return messages
         note = ("[跨区经验] 以下是与本次任务相关的历史经验（可能来自其它工作区，全局库仍适用）：\n"
@@ -5416,7 +5432,7 @@ class GatewayHandler(BaseHTTPRequestHandler):
             messages = _with_workspace_hint(messages, ws_abs)
         # [跨区主动召回] Surface cross-workspace lessons even when no workspace
         # is chosen (global store still has them); additive & failure-safe.
-        messages = _inject_cross_recall(messages, ws_abs)
+        messages = _inject_cross_recall(messages, ws_abs, top_k=_recall_max_from_body(body))
         # [B1 自动归组建议] A workspace with NO group yet + cross-ws lessons that cluster
         # under one EXISTING group => propose joining it (the UI turns this into a one-click
         # confirm; nothing is auto-written here). Cheap: only runs while the workspace has no

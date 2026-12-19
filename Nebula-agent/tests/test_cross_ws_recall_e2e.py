@@ -101,8 +101,10 @@ ok(any(LESSON in (m.get("content") or "") for m in decoy if m.get("role") == "sy
 src = io.open(os.path.join(ROOT, "runtime", "http_server.py"), "rb").read().decode("utf-8", "replace")
 code = "\n".join(l for l in src.splitlines() if not l.strip().startswith("#"))
 ok("def _inject_cross_recall(" in code, "http_server defines _inject_cross_recall")
-ok("messages = _inject_cross_recall(messages, ws_abs)" in code,
-   "direct loop calls _inject_cross_recall on the live messages list")
+ok("messages = _inject_cross_recall(messages, ws_abs, top_k=_recall_max_from_body(body))" in code,
+   "direct loop calls _inject_cross_recall on the live messages list, passing the UI recall cap")
+ok("def _recall_max_from_body(" in code,
+   "recall cap flows from chat body.strata_recall_max via _recall_max_from_body (UI field not decorative)")
 ok("def _cross_recall_stores(" in code, "lazy global store accessor exists")
 ok("from loop import build_recall_lines" in code,
    "injector reuses loop.build_recall_lines (single source, no forked logic)")
