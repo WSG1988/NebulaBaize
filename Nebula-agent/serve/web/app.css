@@ -1849,7 +1849,7 @@ a.st-url[contenteditable="false"] { display: inline; padding: 0 1px; border-radi
 .mem-scan-cluster { margin: 6px 0 12px; }
 .mem-scan-layer { padding: 4px 8px; margin: 3px 0; border-radius: 6px; border: 1px solid var(--st-line-soft); }
 .mem-scan-layer.is-win { background: var(--st-accent-tint); border-color: var(--st-accent); }
-.mem-scan-layer.is-lose { background: var(--st-warn-tint); border-color: var(--st-warn); opacity: .82; }
+.mem-scan-layer.is-lose { background: var(--st-warn-tint); border-color: var(--st-warn); }
 .mem-scan-win, .mem-scan-lose { display: inline-block; font-size: .72em; font-weight: 700; padding: 1px 7px; border-radius: 999px; vertical-align: middle; }
 .mem-scan-win { background: var(--st-accent); color: var(--st-accent-ink); }
 .mem-scan-lose { background: var(--st-warn-tint); color: var(--st-warn-text); border: 1px solid var(--st-warn); }

@@ -585,6 +585,7 @@ SUITES = [
     "tests/test_steps_custom_label.mjs",   # 2026-11-02 gate (pasted-bubble fix): picked chips + typed text -> send label MUST carry the custom marker and the live .next-steps__custom preview shows it; empty composer stays plain count; compositionend/paste fallback + i18n pair locked (jsdom boots REAL syncStepsSendLabel)
 
     "tests/test_closeout_pixel.py",   # 2026-11-02: PIXEL-layer backstop for the B mechanism -- jsdom renders real DOM, REAL Edge reads a computed-style probe + PNG; A/C reminder visible, B control blank (differential, pixel truth not jsdom); writes tools/baseline/ anchor; skips if no renderable browser
+    "tests/test_mem_scan_pixel.py",   # 2026-12-19: 记忆体检 C1/C2 真像素门禁(test_closeout_pixel 同族分层范式)：jsdom 跑真实 renderMemScanCard 产 DOM + 内联真实 tokens/app.css + computed probe 烧进 title(不 boot app.js 避开无 token 降级)，REAL Edge dump-dom 读生效层 accent-tint rgb(236,253,245)/被覆盖层 warn-tint rgb(255,246,224)/生效徽标 accent/被覆盖徽标 warn 边 computed 配色 + PNG 精确计数两 tint 像素作 load-bearing 差分锁(FULL win_tint/lose_tint>=300、EMPTY 两 tint<=50)，去 .is-lose opacity 让 warn-tint 精确可锁；writes tools/baseline/ 锚；无浏览器 skip；真 Edge 冷启动 -> 同时列进 SLOW_SUITES 使 quick 跳过
 
     "tests/test_visual_http_render.py",   # 2026-11-12: http:// REAL-RENDER pixel gate (fixes the file:// black-screenshot blindspot) -- serves a TEMP doc-root over http (so relative CSS CAN resolve), two BYTE-IDENTICAL fixture pages differing ONLY by directory: GOOD at doc-root paints (CSS var resolves), the SAME page under web/ goes BLACK (relative tokens.css -> web/web/ 404) + a link-stripped load-bearing control also black; pure-stdlib PNG pixel differential; writes tools/baseline/ anchors; skips if no renderable browser
 
@@ -778,6 +779,7 @@ SLOW_SUITES = [
     "tests/test_empty_round_e2e.py",
     "tests/test_autoverify_fix_realpage.py",   # real-browser cold launch + temp http doc-root -> slow tier,
     "tests/test_mem_scan_engine.py",   # 2026-12-19: 方案1 阶段 C 后端扫描引擎 (mem_scan.py = C1 difflib 去重候选 + C2 同KEY 跨层冲突按优先级标 winner，纯 stdlib 叶子，面板/路由两处复用单一真相源) — T1 parse 裸行+dash 双格式+原行号 / T2 similarity 阈值方向差分 / T3 find_duplicates 成簇 + DECOY 阈值升 0.99 不再成簇 / T4 entry_key 冒号前主题+无冒号截断 / T5 find_conflicts winner=order index 最大最具体层(与 B3 同向) + DECOY 反转 order winner 翻转 / T6 全同跨层不算冲突(交 C1) + DECOY 改一字即翻冲突 / T7 真库 636 条集成 parse+scan 不崩。实测 ~32s (真库 O(n^2) 相似度) 归 SLOW 档
+    "tests/test_mem_scan_pixel.py",   # 2026-12-19: 记忆体检 C1/C2 真像素门禁(test_closeout_pixel 同族分层范式)：jsdom 跑真实 renderMemScanCard 产 DOM + 内联真实 tokens/app.css + computed probe 烧进 title(不 boot app.js 避开无 token 降级)，真 Edge dump-dom 读生效层 accent-tint rgb(236,253,245)/被覆盖层 warn-tint rgb(255,246,224)/生效徽标 accent/被覆盖徽标 warn 边 computed 配色 + 截图精确计数两 tint 像素作 load-bearing 锁(FULL win_tint/lose_tint>=300、EMPTY 两 tint<=50 差分证两色 load-bearing)，去 .is-lose opacity 让 warn-tint 精确可锁；无浏览器 SKIP exit0。真 Edge 冷启动归 slow 档
     "tools/image_e2e_sentinel.py"   # live e2e: real gateway POST x2 (~24s total)
 ]
 _SLOWSET = set(SLOW_SUITES)
