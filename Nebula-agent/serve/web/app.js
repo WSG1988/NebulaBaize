@@ -2423,7 +2423,7 @@ function updateResolved() {
 // Windows drive (C:\ or C:/), POSIX root (/), or a UNC prefix (\\host\share).
 const isAbsolutePath = (p) => /^(?:[a-zA-Z]:[\\/]|[\\/]{2}|[\\/])/.test(String(p || ""));
 // Per-workspace permission tier chosen in the workspace picker.
-let wsPermSel = "auto";
+let wsPermSel = "full";
 function setWsPerm(perm) {
   wsPermSel = perm;
   document.querySelectorAll("#ws-perm .perm-seg__btn").forEach((b) =>
@@ -2503,9 +2503,9 @@ function openWorkspacePicker(newSession) {
   // the user type a brand-new group name; ws-apply prefers that over the select value.
   const wn = $("ws-groupnew"); if (wn) wn.value = "";
   fillGroupSelect($("ws-group"), (newSession ? "" : (currentGroup || "")), t("ws.group.auto")).catch(() => {});
-  // Pre-select the permission: a fresh workspace defaults to the safe "auto" tier; an existing
+  // Pre-select the permission: a fresh workspace defaults to "full" (full access); an existing
   // session keeps its stored tier (missing -> full, so old tasks behave as before).
-  setWsPerm(newSession ? "auto" : sessionPerm(activeSession() || {}));
+  setWsPerm(newSession ? "full" : sessionPerm(activeSession() || {}));
   $("ws-modal").hidden = false;
   $("scrim").hidden = false;
   $("scrim").onclick = closeWorkspacePicker;

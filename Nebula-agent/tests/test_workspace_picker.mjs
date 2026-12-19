@@ -86,6 +86,9 @@ code += `
   browseCurrent: () => document.getElementById("ws-browse-current").textContent,
   places: () => [...document.querySelectorAll("#ws-browse-places .ws-browse__place")].map((b) => b.dataset.path),
   noteHidden: () => document.getElementById("ws-browse-note").hidden,
+  openWs: (n) => openWorkspacePicker(n),
+  permOn: () => [...document.querySelectorAll("#ws-perm .perm-seg__btn")]
+           .filter((b) => b.classList.contains("on")).map((b) => b.dataset.perm),
 };`;
 win.eval(code);
 const api = win.__api;
@@ -159,6 +162,16 @@ check("a backdrop click does NOT close the form (typed path survives, load-beari
       $("ws-modal").hidden === false && $("ws-path").value === "C:\\Users\\sk\\half-typed");
 $("ws-modal").dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
 check("Escape still closes it (explicit keyboard exit intact)", $("ws-modal").hidden === true);
+
+console.log("\n=== T9: 新建工作区弹窗默认选中「完全访问」(full) ===");
+api.openWs(true);
+check("新建态打开后 data-perm=full 按钮被选中(on) — 实测坐实默认改为完全访问",
+      JSON.stringify(api.permOn()) === JSON.stringify(["full"]));
+check("新建态不再默认 auto/manual（auto、manual 均未选中）",
+      !api.permOn().includes("auto") && !api.permOn().includes("manual"));
+const APP = fs.readFileSync(path.join(WEB, "app.js"), "utf8").replace(/\r\n/g, "\n");
+check("静态锁：源码新建态分支锁死 newSession ? full（anti-drift，防回退成 auto）",
+      APP.includes('newSession ? "full" : sessionPerm') && !APP.includes('newSession ? "auto" :'));
 
 console.log("");
 if (FAILURES.length) {
