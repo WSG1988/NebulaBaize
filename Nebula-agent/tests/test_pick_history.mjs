@@ -117,7 +117,10 @@ check("L7n the i18n keys exist in BOTH language blocks",
       (i18n.match(/"ws\.pickreset\.tip"/g) || []).length >= 2);
 
 // ---- L8 DECOY: drop the reset and prove L7 turns red ----
-const decoyD = hs.replace(/def _pick_history_reset\(kind=None\):[\s\S]*?\n\n\ndef _pick_history_write/,
+// CRLF-safe decoy anchor: http_server.py is CRLF (reset's body ends `return dropped\r\n\r\n\r\n`
+// before the next def), so the gap must tolerate \r\n -- a bare \n\n\n never matches a \r\n\r\n\r\n
+// sequence and the replace silently no-ops, leaving the reset def in place (the L8a false-red).
+const decoyD = hs.replace(/def _pick_history_reset\(kind=None\):[\s\S]*?\r?\n\r?\n\r?\ndef _pick_history_write/,
                           "def _pick_history_write");
 check("L8a DECOY: without the helper, L7a/L7d go red",
       !/def _pick_history_reset\(kind=None\):/.test(decoyD));
