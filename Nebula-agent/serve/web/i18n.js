@@ -3738,4 +3738,16 @@
     /* exposed for the key-completeness test */
     _dict: LANGS,
   };
+  // first-paint i18n: translate the static markup the moment this file runs, so the
+  // English fallback baked into index.html never flashes even if app.js (loaded after
+  // us) is slow or fails after a CTRL+F5 hard refresh. app.js still calls applyI18n()
+  // at boot end (idempotent); this is the load-bearing one that needs no app.js.
+  try {
+    if (document.readyState === "loading") {
+      // wrap so the Event is NOT passed as applyI18n's (optional) root argument
+      document.addEventListener("DOMContentLoaded", function () { applyI18n(); });
+    } else {
+      applyI18n();   // this <script> sits at end of <body>, so the DOM is already parsed
+    }
+  } catch (e) { /* non-critical; app.js boot still repaints */ }
 })();
