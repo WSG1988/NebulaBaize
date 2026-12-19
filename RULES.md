@@ -407,13 +407,7 @@ baseline 账本「速览最新回滚点」指针行正文绝不能含「上一�
 账本速览「降级行」marker 必须含「上一」/(previous) 才会被 ledger_speedview_pointer 门禁 LATEST_RE 与关键字双重跳过；最新行正文用「退居次位」（不含上一）才安全。降级行漏掉降级关键字会被误判成第二个 latest 触发 P2 红
 凡真改用户长期记忆库的「自动淘汰」功能必须：opt-in 默认关（五处接线）+ 归档而非物理删（复用现成 .cold.md 冷归档语义、可还原）+ 判据取最严 AND（untracked 零召回本身即最安全信号）+ 敏感存储（rules）调用点与函数内双重拒绝
 接「按引用缓存 flatten 结果」的原语到行级循环时，调用点读 settings 用 __SS().field（与同作用域既有 memCompactLLM 读法一致），勿臆造 getter 名
-验证「默认 OFF 的 opt-in 链惰性不触发」用行为级差分门禁：从真实源码抽 gate 块(if flag){...}逐 free var 注入成 AsyncFunction，单变量翻转 flag 计被门控函数调用次数(false=0/true=1)，gate 内 toast 的 undo 回调符号须一并注入否则 ReferenceError
-「破坏性自动淘汰统一安全模型」组级条已措辞完全泛化（无 .cold.md/pruneColdStore/__SS() 等专属符号），对任意 frontend 成员通用可注入；归组语义（成员是否名副其实含前端代码）与该安全模型适用性是两回事，勿混判
-B 方案「送回收站」按钮门禁落点：复用 test_mem_cold_frontend.mjs（已 grab renderColdCard 喂 listing）补 [data-cold-trash] 计数+store key+DECOY，勿另造 boot；该 .mjs 是纯 CRLF（i/lf w/crlf），编辑用 normalize-to-LF 再写回转 CRLF，多行锚点三引号里须用 \n（文件纯 CRLF 故无损）
-前端「整组送回收站」类删除：复用现成 /api/recycle action:"trash"（notes 卡删
-诊断"某数据是否存在于别处"时，用「值精确等于」匹配，不能只用子串 `in raw_text`——刚跑过的诊断输出会被写进会话 tool result，令 sid 在原始文本里"present"却从未作为值出现（本轮 9 个孤儿全被此假信号骗过一次）
-反向自测的破坏锚必须保证「语法仍合法」：只改关键字留孤立 except、或整段摘除含深层缩进的 try 块，都会造成 SyntaxError 而红因不当；正解是改一个不影响的类型名（如 `except Exception` -> `except ZeroDivisionError`），让红因落在语义上
-打 baseline tag 必须与「补登中英账本速览指针」同一轮完成：只打 tag 不补登会让 test_ledger_speedview_pointer S5 立刻红（本轮实测踩中）
-折叠账本=回春账(recall-ledger.jsonl,CREMATOR layer3)的轮转封顶 LEDGER_MAX_BYTES=8MB(http_server.py:303,env STRATA_LEDGER_MAX_BYTES 覆盖;park_folds 调用亦传 8M);封顶大小在此低找回命中率下不敏感,勿盲目升16MB——升封顶唯一确定代价是 /api/ledger GET 每次把 .1+active 全量读入内存 tail-wins 去重、翻倍即翻倍读取成本,换的只是更长找回窗口;实测 recall_tool_log 6191 条审计仅 2 次(命中率~0.14%,vs shell__exec 1407),且轮转只留 1 份 .1(第二次覆盖非追加);要调封顶前先确认找回命中率是否回升。注意:此"账本"≠baseline-tag-archive 回滚点账本,勿混。
-改 MEM_FIELD_SPECS 真源字段的 def 必然打破 tests/test_mem_field_specs_parity.mjs 的 `spec<field>.def === N` pin(以及同族 test_pure_modules/test_ledger_endpoint 的字节值断言)：按拍板把 pin 数字更新到新 def(锁新事实不锁旧形态)，其 DECOY 行(html 篡改 value=777)只要仍≠新 def 即保持有效无需改；改前先 date /t 取系统真实日写进 pin 措辞
-把 RULES.md/账本等文档修到「工作树净」必须先于打 tag/跑 --full：post-green 钩子会 checkout 最新 tag，别线 tracked 漂移会干扰端到端复验
+验证「默认 OFF 的 opt-in 链惰性不触发」用行为级差分门禁：从真实源码抽 gate 块(if flag){...}逐 free var 注入成 AsyncFunction，单
+…[truncated to 60000 chars]
+(FULL output saved as tool-log id=tl_80b8e523c74a; call recall_tool_log("tl_80b8e523c74a") to read all 60402 chars)
+中英账本速览补登同轮双补丁时：marker 是否带 "> " 前缀决定替换形态——带前缀则 d 行/c 行前缀都对，不带前缀（英文习惯）则致 d 行 ">> " 双前缀 + 降级 c 行丢 "> " 前缀，speedview_pointer 与 tag_named_date 两门禁随即假红；修法是 d 行裁一个 "> "、c 行补一个 "> "（行首 startswith 定位，长行勿用 ==）。
