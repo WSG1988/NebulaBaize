@@ -260,6 +260,18 @@ Three defenses keep it from "learning badly": a human thumbs-down zeroes the sel
 For the full mechanism, the three-library lifecycle, and how to curate it, see the
 **[full memory & experience guide](docs/MEMORY-GUIDE.en.md)**.
 
+### It learns across workspaces: cross-workspace recall + auto-grouping + conflict arbitration
+
+Everything above is memory *within a single workspace*. This layer makes it **learn across all your workspaces** — a pitfall you hit in one project automatically comes along to the next. All three phases of "Plan 1" (2026-12-19) are shipped:
+
+- **Cross-workspace proactive recall (A).** When you start a task in one workspace, it proactively searches the experience stores of your **other workspaces, the global store, and any group it belongs to**, injects the matching lessons into this turn's context, and tags every line with its **source** — `[experience·this-workspace]` / `[experience·from: breakout]` / `[experience·global]`. So the model knows "this gotcha came from another project but still applies" instead of treating it as pulled out of thin air. The recall count was raised from 3 to 5 by default and is de-duplicated by content hash, so cross-workspace hits never repeat.
+- **Auto-grouping + one-click confirm (B).** On a **first launch** of a new workspace, it matches the workspace name plus the first task's keywords against the semantic store; when hits in some *group* cross a threshold, it **suggests** "join group X?" — the default is **a suggestion plus your one-click confirm**, and it **never writes on its own** (it only writes `<workspace>/.Nebula-memory/group.txt` after you confirm). Once grouped, that group's experience is injected in full text into this workspace.
+- **Conflicts arbitrated by priority (B).** When the same convention conflicts across the **workspace / group / global** layers, injection order is strictly **workspace > group > global** — the most specific wins, and any overridden lower layer is annotated "overridden by the workspace rule", so a generic rule can never quietly clobber a hard constraint you set in this project.
+- **Memory health-check (C).** A **read-only** scan endpoint (`GET /api/mem-scan`) periodically runs a similarity scan over the three stores (difflib, character-level so Chinese matches too): **likely duplicates** are listed for you to merge in one click, and **same-KEY cross-layer conflicts** are highlighted and annotated "this is the one that takes effect". It is read-only and available anytime, to keep a compounding memory library from turning into a mess.
+
+> In one line: **memory is no longer a set of silos.** Cross-workspace recall lets experience flow, grouping and priority give that flow rules, and the health-check keeps the accumulated library tidy.
+
+
 ## License
 
 - The original application-layer code in this repository is released under the
