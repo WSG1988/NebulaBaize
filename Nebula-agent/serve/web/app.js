@@ -5460,6 +5460,31 @@ function _memInject(label, content) {
   return r;
 }
 
+// [B3 注入顺序固化 2026-12-19] Cross-scope memory PRECEDENCE note (工作区 > 组 > 全局).
+// The always-on prompt already concatenates rules lowest-first (global -> group -> workspace),
+// so the MOST specific tier is injected LAST and naturally wins attention. But the design (方案1
+// B3) wants the conflict-resolution order made EXPLICIT so the model never silently blends two
+// contradictory约定: when a workspace rule and a group/global rule say different things, the
+// workspace one is authoritative (上层已被工作区规则覆盖). This is a PURE function returning ""
+// when fewer than two scopes actually hold rules (a single layer has no conflict to arbitrate, so
+// we inject nothing -> zero bloat for the common single-scope case). The caller passes only what
+// currently exists, so the note always reflects reality.
+function memPrecedenceNote(hasGlobal, hasGroup, hasWs, groupLabel) {
+  // 列出当前实际存在的层（按 全局 -> 组 -> 工作区 排列，越靠后越具体）。
+  var tiers = [];
+  if (hasGlobal) tiers.push("全局");
+  if (hasGroup) tiers.push(groupLabel ? ("组·" + groupLabel) : "组");
+  if (hasWs) tiers.push("本工作区");
+  if (tiers.length < 2) return "";                 // 单层无冲突可言 -> 不注入冗余
+  var winner = tiers[tiers.length - 1];              // 最具体的那一层生效
+  var losers = tiers.slice(0, tiers.length - 1);
+  // 声明：生效=工作区级（最具体）；列出生效层与上层，并给「上层已被工作区规则覆盖」语义。
+  var line = "\n\n【记忆优先级仲裁（工作区 > 组 > 全局）】当前同时固化了多层记忆：" + losers.join(" > ") + " > " + winner + "。";
+  line += "若同一约定在不同层彼此冲突，一律以「" + winner + "」为准（最具体的胜出）——上层同类条目视为已被「" + winner + "」规则覆盖，遵循 " + winner + " 版本即可，不必强行调和。";
+  return line;
+}
+
+
 var privateUnlocked = false;
 var privatePass = "";
 var privateMemory = "";
@@ -5585,6 +5610,12 @@ function _computeWorkspaceSystem(ws) {
   // apply to every workspace (universal); group entries to every workspace in that group (the
   // "between workspaces" tier); workspace entries are this project's specifics.
   const grp = currentGroup;
+  // [B3] 显式冲突仲裁：≥2 层 rules 共存时固化「工作区 > 组 > 全局」优先级并声明上层已被覆盖。
+  const _prec = memPrecedenceNote(
+    !!(globalRules && globalRules.trim()),
+    !!(grp && groupRules && groupRules.trim()),
+    !!(workspaceRules && workspaceRules.trim()), grp);
+  if (_prec) txt += _prec;
   if (globalRules && globalRules.trim()) {
     txt += `\n\n【全局操作约定（所有工作区通用，务必遵守）】\n${globalRules.trim()}`;
   }
