@@ -774,6 +774,7 @@ SLOW_SUITES = [
     "tests/test_stale_tab.mjs",
     "tests/test_empty_round_e2e.py",
     "tests/test_autoverify_fix_realpage.py",   # real-browser cold launch + temp http doc-root -> slow tier,
+    "tests/test_mem_scan_engine.py",   # 2026-12-19: 方案1 阶段 C 后端扫描引擎 (mem_scan.py = C1 difflib 去重候选 + C2 同KEY 跨层冲突按优先级标 winner，纯 stdlib 叶子，面板/路由两处复用单一真相源) — T1 parse 裸行+dash 双格式+原行号 / T2 similarity 阈值方向差分 / T3 find_duplicates 成簇 + DECOY 阈值升 0.99 不再成簇 / T4 entry_key 冒号前主题+无冒号截断 / T5 find_conflicts winner=order index 最大最具体层(与 B3 同向) + DECOY 反转 order winner 翻转 / T6 全同跨层不算冲突(交 C1) + DECOY 改一字即翻冲突 / T7 真库 636 条集成 parse+scan 不崩。实测 ~32s (真库 O(n^2) 相似度) 归 SLOW 档
     "tools/image_e2e_sentinel.py"   # live e2e: real gateway POST x2 (~24s total)
 ]
 _SLOWSET = set(SLOW_SUITES)
