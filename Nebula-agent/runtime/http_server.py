@@ -1032,6 +1032,88 @@ def _with_workspace_hint(messages: list, abs_ws: str) -> list:
         out.insert(at, {"role": "system", "content": note})
     return out
 
+# ─── [跨区主动召回 2026-12-19] lazy global semantic/episodic stores for the 8099 loop ────
+# The 8099 web chat runs the turn in this process (NOT loop.py, which only serves the CLI /
+# scheduled tasks). It never called _auto_recall, so proactive cross-workspace recall was
+# simply absent here -- a lesson learned in the 打砖块1 workspace was reachable via the
+# memory__recall TOOL but was never surfaced on its own, so switching workspaces felt like
+# forgetting. semantic.db / episodic.jsonl are GLOBAL single files under ROOT/data (deleting
+# a workspace never removes them), and semantic.search applies no workspace filter, so the
+# right fix is to inject cross-workspace lessons here too, tagged by origin.
+# Loaded once per process (sqlite + jsonl are cheap but not free per turn); a construction
+# failure caches (None, None) so every turn degrades to no-recall, never a crash.
+_cross_recall_stores_cache = None  # (semantic, episodic) or (None, None);  = not yet tried
+
+
+def _cross_recall_stores():
+    """Lazily build (semantic, episodic) from the GLOBAL data dir; cache the result."""
+    global _cross_recall_stores_cache
+    if _cross_recall_stores_cache is not None:
+        return _cross_recall_stores_cache
+    sem = epi = None
+    try:
+        try:
+            from memory.semantic import SemanticMemory
+            from memory.episodic import EpisodicMemory
+        except ImportError:  # sibling-layout when http_server is run directly
+            from semantic import SemanticMemory  # type: ignore
+            from episodic import EpisodicMemory  # type: ignore
+        data_dir = os.path.join(ROOT, "data")
+        sem = SemanticMemory(os.path.join(data_dir, "semantic.db"), store_embedding=False)
+        epi = EpisodicMemory(os.path.join(data_dir, "episodic.jsonl"))
+    except Exception as e:
+        # [code-hygiene] not a silent swallow: log it, then degrade to no-recall forever.
+        print("[cross-ws-recall] store init failed, recall disabled: %s" % e, file=sys.stderr)
+        sem = epi = None
+    _cross_recall_stores_cache = (sem, epi)
+    return _cross_recall_stores_cache
+
+
+def _last_user_text(messages):
+    """Plain text of the LAST user turn -- the cross-ws recall query. Robust to multimodal
+    list content (joins text parts) and non-dict entries; "" when none."""
+    for m in reversed(messages):
+        if not isinstance(m, dict) or m.get("role") != "user":
+            continue
+        c = m.get("content")
+        if isinstance(c, str):
+            return c
+        if isinstance(c, list):
+            return " ".join(str(p.get("text", "")) for p in c if isinstance(p, dict))
+        return ""
+    return ""
+
+
+def _inject_cross_recall(messages, ws_abs):
+    """[跨区主动召回] Prepend one system message carrying de-duplicated, source-tagged
+    lessons from OTHER workspaces (the global semantic/episodic stores). Purely additive:
+    trivial query / no matches / any failure => return the original list untouched. The
+    origin tag tells the model a坑 from another workspace still applies -- exactly what
+    makes switching (or re-creating) a workspace stop repeating old mistakes.
+    """
+    try:
+        sem, epi = _cross_recall_stores()
+        if sem is None and epi is None:
+            return messages
+        try:
+            from loop import build_recall_lines
+        except ImportError:
+            from loop import build_recall_lines  # same module; kept for symmetry
+        q = _last_user_text(messages)
+        lines = build_recall_lines(sem, epi, q, top_k=5, ws_name=ws_abs or _active_workspace_name())
+        if not lines:
+            return messages
+        note = ("[跨区经验] 以下是与本次任务相关的历史经验（可能来自其它工作区，全局库仍适用）：\n"
+                + "\n".join(lines))
+        at = 1 if (messages and isinstance(messages[0], dict) and messages[0].get("role") == "system") else 0
+        out = list(messages)
+        out.insert(at, {"role": "system", "content": note})
+        return out
+    except Exception as e:
+        # [code-hygiene] never abort a turn over recall; make the failure observable.
+        print("[cross-ws-recall] inject skipped: %s" % e, file=sys.stderr)
+        return messages
+
 
 def _model_registry():
     """serve/model_registry.py - the one list of models both server flavours read and write."""
@@ -5105,6 +5187,9 @@ class GatewayHandler(BaseHTTPRequestHandler):
                 ws_abs = ""
         if ws_abs:
             messages = _with_workspace_hint(messages, ws_abs)
+        # [跨区主动召回] Surface cross-workspace lessons even when no workspace
+        # is chosen (global store still has them); additive & failure-safe.
+        messages = _inject_cross_recall(messages, ws_abs)
         oai_tools = [{"type": "function", "function": {
             "name": t["name"], "description": t["description"],
             "parameters": t["input_schema"]}} for t in ex.tools] or None
