@@ -42,7 +42,7 @@ check("L1d the destination de-dup predicate calls auditRowEq", dedupUsesIt);
 
 // ---- L2: the normaliser trims on BOTH sides (the actual bug fix) ----
 // Reconstruct the normaliser from source and prove it normalises the way parseAudit does.
-const m = block.match(/const auditRowEq = \(l, t\) => (.+?);\n/);
+const m = block.match(/const auditRowEq = \(l, t\) => (.+?);\r?\n/);
 check("L2a the normaliser body is extractable", !!m);
 const norm = m ? new Function("l", "t", "return " + m[1]) : () => null;
 
