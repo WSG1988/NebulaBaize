@@ -20,6 +20,8 @@ Nebula Baize is a **genuinely remembers-you** local agent: it keeps your convent
 
 - **One-off compression of the existing ledger, releasing 938 duplicate lines**: the live ledger went 834→254 lines and the archive 578→220, with zero unique ids lost; a backup was kept for each before compression and, once confirmed, sent to the Recycle Bin.
 
+- **Cross-workspace recall now auto-decides how many lessons to inject, plus a new upper-bound field in the sampling drawer.** Recall no longer injects a fixed 5 rows: keeping only hits scoring >= 0.5x the best bm25 score of the turn, it auto-drops the weakly-relevant tail so the injected count adapts to match quality with zero extra LLM call; `top_k` is downgraded to an upper bound. The sampling drawer gains a 召回条数上限 (Recall max) field (default 5) whose value reaches the backend via the chat body and genuinely takes effect.
+
 ## Rollback point
 
 The authoritative rollback point for this batch of changes is `v-baseline-2026-12-18-k`; earlier per-commit rollback points are listed in `docs/baseline-tag-archive.md` (bilingual).

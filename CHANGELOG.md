@@ -9,6 +9,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Added / 新增
+- **跨区召回改为「按相关度自动判定条数」+ 采样抽屉新增「召回条数上限」可调框**（2026-12-20，后端 `runtime/loop.py`、`runtime/http_server.py`，前端采样抽屉）：跨工作区主动召回不再写死固定 5 条——`semantic.search` 已按 bm25 分数降序返回，故以本轮最高分为基准、只保留分数 ≥ 最高分×0.5 的命中（模块常量 `RECALL_CUTOFF_RATIO`），自动砍掉弱相关尾部，注入条数随匹配质量自适应（匹配弱则少给、多条强则多给），**零额外 LLM 调用**；`top_k` 降级为「上限护栏」而非固定条数。前端在采样抽屉「正文保底」旁新增「召回条数上限」number 框（默认 5，1–50），经 chat body `strata_recall_max` → `_recall_max_from_body`（clamp[1,50]、非法回落 5）抵达后端——可调框真生效、非摆设。回归锁 `tests/test_recall_auto_cutoff.py`（S1–S6 含 DECOY）+ 更新 `test_cross_ws_recall_e2e.py` 静态锁。
+  *Cross-workspace recall now auto-decides how many lessons to inject, plus a new upper-bound field in the sampling drawer* (2026-12-20): recall no longer injects a fixed 5 rows — `semantic.search` already returns hits ranked by bm25 score (desc), so we keep only those scoring >= 0.5x the best hit (module constant `RECALL_CUTOFF_RATIO`), auto-dropping the weakly-relevant tail so the injected COUNT adapts to match quality with ZERO extra LLM call; `top_k` is downgraded to an upper bound. The sampling drawer gains a 召回条数上限 number field (default 5, 1-50) that flows via chat body `strata_recall_max` -> `_recall_max_from_body` (clamp [1,50], falls back to 5). Locked by `tests/test_recall_auto_cutoff.py` (S1-S6 incl. DECOY).
+
 ## [0.1.5.2] - 2026-12-19
 
 ### Added / 新增
