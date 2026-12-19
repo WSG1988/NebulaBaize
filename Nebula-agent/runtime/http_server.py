@@ -2323,6 +2323,26 @@ class GatewayHandler(BaseHTTPRequestHandler):
             self._json(500, {"error": {"type": "server_error", "message": str(e)}})
             return
 
+        # [hard-refresh cache-bust 2026-12-19] Dynamically stamp the web/*.js <script src> tags in
+        # index.html with ?v=<VERSION> at SERVE time, so a CTRL+F5 (which revalidates every subresource)
+        # can never mix an old cached app.js with a new app_calc.js: when VERSION changes, every URL
+        # changes, so the browser pulls one coherent set. The on-disk index.html stays query-free, so
+        # every test that reads index.html off disk (the load-order contracts, the jsdom boot markers,
+        # test_tri_party_scripts) is untouched. VERSION is the single source (ROOT/VERSION); shipping
+        # bumps one file and the stamp follows automatically.
+        served_ver = None
+        if filepath.name == "index.html":
+            try:
+                served_ver = open(os.path.join(ROOT, "VERSION"), encoding="utf-8").read().strip()
+            except OSError:
+                served_ver = None   # VERSION unreadable -> serve index.html verbatim (no stamp)
+            if served_ver:
+                import re as _re
+                _q = "?" + "v=" + served_ver
+                body, _n = _re.subn(rb'(<script\s+src="web/[\w.-]+)(\.js)(")',
+                                    lambda m: m.group(1) + m.group(2) + _q.encode() + m.group(3),
+                                    body)
+
         # Cache validation (2026-11-26): Last-Modified + ETag so a changed app.js/app.css is
         # picked up on a plain reload -- no hard-refresh dance after deploying frontend edits.
         # no-cache keeps the browser revalidating every load; the validators below make an
@@ -2333,6 +2353,10 @@ class GatewayHandler(BaseHTTPRequestHandler):
             self._json(500, {"error": {"type": "server_error", "message": str(e)}})
             return
         etag = '"%x-%x"' % (st.st_size, st.st_mtime_ns)
+        if served_ver is not None:
+            # index.html body changed (stamped); fold VERSION into the etag so bumping VERSION
+            # invalidates a cached even-length bump (0.1.5.1 -> 0.1.5.2 keeps size/mtime identical).
+            etag = '"%x-%x-v%s"' % (st.st_size, st.st_mtime_ns, served_ver)
         last_modified = formatdate(int(st.st_mtime), usegmt=True)
 
         def _not_modified() -> bool:
