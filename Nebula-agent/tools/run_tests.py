@@ -626,8 +626,10 @@ SUITES = [
 
     "tests/test_toolcall_fuzz.py",
     "tests/test_distill_ephemeral_stop.py",   # 2026-12-13: AgentLoop._distill skips the model's own early-stop / resume meta-voice (no episodic, no semantic) -> kills the auto-recall self-fulfilling "5 tools -> I hit the cap" early-stop loop; behaviour + DECOY + static _distill-precedes-episodic.log lock
+    "tests/test_propose_distill_a2p.py",   # 2026-12-19: A2怲 distill写侧提粒度 — extract_propose_items 抓 ```propose-*``` 短条目 + _distill 逐条半独 semantic 入库(FTS召回精度); D1 不耐durable仍入库(=A2'关键差分) / D2 durable向后兼容 / D3 meta.workspace / D4 ephemeral整体skip / P3 围栏名DECOY + static锁 _distill关单循环+propose-item meta
     "tests/test_cross_ws_recall.py",   # 2026-12-19: cross-workspace proactive recall core (build_recall_lines) - a lesson learned in one workspace is recalled from every other (global semantic.db, no ws filter), tagged 本区/来自:<other>/全局, top_k 3->5, line-level dedup; behaviour + DECOY tag load-bearing + static no-top_k=3 + write-side meta.workspace locks
     "tests/test_cross_ws_recall_e2e.py",   # 2026-12-19: cross-ws recall END-TO-END through the 8099 http_server direct loop — real SemanticMemory (temp db, real FTS5+bm25+CJK) seed a坑 in 打砖块1 then a 打砖块2 task; E1 换区不丢坑(来自:<other>) / E2 重建同名区不丢坑 / E3-E4 边界原样返回 / E5 DECOY 证真检索非硬编码 + static 锁 direct loop 调用 _inject_cross_recall
+    "tests/test_group_suggest_b1.py",   # 2026-12-19: B1 自动归组建议（建议+一键确认，不自动写 group.txt） — compute_group_suggestion 纯判准(阈值/自跳/__none__过滤/多数/sample≤3) + read_group_label/collect_groups_map 真读临时 group.txt + e2e 真 SemanticMemory 真 FTS 种组坑→新区任务发建议归组(E2) + E3 阈值单变量DECOY + E4 已分组区不再骚扰 + static 锁 direct loop 调 compute_group_suggestion、发 strata_group_suggest、仅无 group.txt 时探
 
 
     "tests/test_strip_toollog_placeholder.py",   # 2026-12-17 distill write-side guard: _distill strips recall_tool_log truncation placeholders before semantic/episodic absorb them (stops RULES.md durable-rule poisoning); AST-extracts _strip_toollog_placeholders (no dep-chain import) + DECOY locks _distill entry actually calls it

@@ -182,6 +182,44 @@ def build_recall_lines(semantic, episodic, query, top_k=5, ws_name=""):
     return lines
 
 
+# [A2' 跨区召回提粒度 2026-12-19] Pull each line inside a ```propose-* fence into its own
+# short learning string. The model already emits these as the structured '沉淀工作规则/
+# 知识库/经验库' blocks the UI turns into memory files; distill only stored the WHOLE final
+# answer (a coarse 160-char row), so FTS retrieval of a SPECIFIC lesson missed it. Storing
+# every propose-* item as its own semantic row (dedup is content-hash UNIQUE inside add())
+# makes each discrete坑/规则 individually recallable across workspaces. Returns a list of
+# short strings (may be empty); never raises. kind is the fence type (rules/knowledge/experience).
+def extract_propose_items(final):
+    import re as _re
+    f = final or ""
+    if "propose-" not in f:
+        return []
+    _pat = getattr(extract_propose_items, "_re", None)
+    if _pat is None:
+        _pat = _re.compile(r"```propose-(rules|knowledge|experience)\s*\n(.*?)```", _re.DOTALL)
+        extract_propose_items._re = _pat
+    items = []
+    seen = set()
+    for _kind, block in _pat.findall(f):
+        for ln in block.splitlines():
+            s = ln.strip()
+            if not s.startswith("-"):
+                continue
+            s = s.lstrip("-").strip()
+            # drop the optional [global] scope marker from the stored text (it is a routing
+            # hint for WHICH memory file, not part of the recallable lesson).
+            if s.lower().startswith("[global]"):
+                s = s[len("[global]"):].strip()
+            if len(s) < 4:
+                continue
+            k = s.lower()
+            if k in seen:
+                continue
+            seen.add(k)
+            items.append(s)
+    return items
+
+
 class AgentLoop:
     def __init__(self, client: StrataClient, executor: Executor,
                  max_rounds: int = 32, on_event=None,
@@ -318,9 +356,16 @@ class AgentLoop:
             if self.episodic is not None:
                 self.episodic.log(event, meta={"source": "auto-distill"})
                 self.on_event({"type": "distill", "event": event})
-            if self.semantic is not None and self._is_durable(final):
-                self.semantic.add((final or "").strip(), meta={"source": "auto-distill", "workspace": getattr(self, "workspace_name", "")})
-                self.on_event({"type": "distill-semantic", "text": (final or "")[:120]})
+            if self.semantic is not None:
+                if self._is_durable(final):
+                    self.semantic.add((final or "").strip(), meta={"source": "auto-distill", "workspace": getattr(self, "workspace_name", "")})
+                    self.on_event({"type": "distill-semantic", "text": (final or "")[:120]})
+                # [A2'] each propose-* short item is stored as its OWN semantic row so a
+                # SPECIFIC lesson (not just the coarse whole-answer digest) is FTS-recallable
+                # across workspaces. add() dedups by content hash, so this is idempotent.
+                for _item in extract_propose_items(final):
+                    self.semantic.add(_item, meta={"source": "propose-item", "workspace": getattr(self, "workspace_name", "")})
+                    self.on_event({"type": "distill-semantic", "text": _item[:120]})
         except Exception:
             pass
 

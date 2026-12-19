@@ -1115,6 +1115,95 @@ def _inject_cross_recall(messages, ws_abs):
         return messages
 
 
+# ─── [B1 自动归组建议 2026-12-19] cross-workspace auto-group SUGGESTION (suggest + 一键确认) ──
+# When the user starts a task in a workspace that has NO group of its own yet, this probes
+# the GLOBAL semantic store for lessons that came from workspaces WHICH DO have a group, and
+# if enough of them share one group it proposes 'join group X?' -- WITHOUT auto-writing
+# group.txt (grouping stays an explicit one-click confirm; see app.js setGroupLabel). The
+# pure judge (compute_group_suggestion) is stdlib-testable and takes pre-resolved inputs; the
+# IO (reading group.txt) and the SSE event live in the thin wrapper + the direct loop.
+# Threshold min_hits defaults to 2 (one shared lesson is too weak; two corroborating lessons
+# from a named group is a real signal) and is overridable so a test/gate can dial it.
+_NO_GROUP = "__none__"   # explicit opt-out sentinel written by app.js setGroupLabel
+
+
+def _norm_ws(s):
+    """Normalise a workspace path to a case-insensitive, separator-normalised key."""
+    return (s or "").strip().rstrip("\\/").replace("\\", "/").lower()
+
+
+def compute_group_suggestion(hits, current_ws, groups_by_ws, min_hits=2):
+    """Pure judge. From cross-ws recall HITS decide whether to propose joining a group.
+
+    hits: list of {text, meta} dicts from semantic.search (meta may carry 'workspace').
+    current_ws: the workspace serving this turn (its group, if any, is already set).
+    groups_by_ws: {_norm_ws(workspace_abs): group_label} for OTHER workspaces that HAVE a
+      group (the __none__ sentinel and blanks are pre-filtered out by the caller).
+    Returns {"group": label, "count": int, "sample": [text,..<=3]} or None when no group
+      reaches min_hits. Counting ignores the current workspace's own rows and rows that
+      carry no group mapping (global/untagged distills) -- a group is only proposed because
+      a REAL grouped sibling workspace taught the lesson, not on noise.
+    Never raises.
+    """
+    try:
+        cur = _norm_ws(current_ws)
+        tally = {}
+        for h in (hits or []):
+            meta = (h.get("meta") or {}) if isinstance(h, dict) else {}
+            wsn = _norm_ws(meta.get("workspace") or "")
+            if not wsn or wsn == cur:
+                continue                      # the current workspace proves nothing
+            grp = groups_by_ws.get(wsn)
+            if not grp or grp == _NO_GROUP:
+                continue                      # sibling has no group (or opted out)
+            txt = (h.get("text") or "").strip()
+            rec = tally.setdefault(grp, {"count": 0, "sample": []})
+            rec["count"] += 1
+            if txt and len(rec["sample"]) < 3 and txt not in rec["sample"]:
+                rec["sample"].append(txt)
+        best_grp, best = None, None
+        for grp, rec in tally.items():
+            if best is None or rec["count"] > best["count"]:
+                best_grp, best = grp, rec
+        if best and best["count"] >= min_hits:
+            return {"group": best_grp, "count": best["count"], "sample": best["sample"]}
+        return None
+    except Exception as e:
+        print("[group-suggest] judge skipped: %s" % e, file=sys.stderr)
+        return None
+
+
+def read_group_label(ws_abs):
+    """The group label a workspace set for itself (first line of its .Nebula-memory/group.txt),
+    or "" when unconfigured / opted out (__none__) / unreadable. Read-only, never writes.
+    """
+    try:
+        p = os.path.join(ws_abs, ".Nebula-memory", "group.txt")
+        if not ws_abs or not os.path.isfile(p):
+            return ""
+        with io.open(p, encoding="utf-8") as fh:
+            first = (fh.readline() or "").strip()
+        return "" if first == _NO_GROUP else first
+    except Exception as e:
+        print("[group-suggest] read_group_label skipped: %s" % e, file=sys.stderr)
+        return ""
+
+
+def collect_groups_map(ws_paths):
+    """IO: build {_norm_ws(ws): group} for every recorded workspace that HAS a real group
+    (blank / __none__ dropped). Thin wrapper over read_group_label; never raises.
+    """
+    out = {}
+    try:
+        for w in (ws_paths or []):
+            grp = read_group_label(w)
+            if grp:
+                out[_norm_ws(w)] = grp
+    except Exception as e:
+        print("[group-suggest] collect_groups_map skipped: %s" % e, file=sys.stderr)
+    return out
+
+
 def _model_registry():
     """serve/model_registry.py - the one list of models both server flavours read and write."""
     import sys as _sys
@@ -5190,6 +5279,22 @@ class GatewayHandler(BaseHTTPRequestHandler):
         # [跨区主动召回] Surface cross-workspace lessons even when no workspace
         # is chosen (global store still has them); additive & failure-safe.
         messages = _inject_cross_recall(messages, ws_abs)
+        # [B1 自动归组建议] A workspace with NO group yet + cross-ws lessons that cluster
+        # under one EXISTING group => propose joining it (the UI turns this into a one-click
+        # confirm; nothing is auto-written here). Cheap: only runs while the workspace has no
+        # group.txt (once grouped, it stops firing), and only when it shares >=2 lessons.
+        try:
+            sem_for_grp, _epi_for_grp = _cross_recall_stores()
+            if sem_for_grp is not None and ws_abs and not read_group_label(ws_abs):
+                _q_grp = _last_user_text(messages)
+                _hits = sem_for_grp.search(_q_grp, top_k=6) if len(_q_grp.strip()) >= 4 else []
+                _groups = collect_groups_map(_recorded_workspaces())
+                _groups.pop(_norm_ws(ws_abs), None)
+                _sug = compute_group_suggestion(_hits, ws_abs, _groups)
+                if _sug:
+                    sse({"strata_group_suggest": _sug})
+        except Exception as _ge:
+            print("[group-suggest] turn skipped: %s" % _ge, file=sys.stderr)
         oai_tools = [{"type": "function", "function": {
             "name": t["name"], "description": t["description"],
             "parameters": t["input_schema"]}} for t in ex.tools] or None
