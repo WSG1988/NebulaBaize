@@ -626,6 +626,7 @@ SUITES = [
 
     "tests/test_toolcall_fuzz.py",
     "tests/test_distill_ephemeral_stop.py",   # 2026-12-13: AgentLoop._distill skips the model's own early-stop / resume meta-voice (no episodic, no semantic) -> kills the auto-recall self-fulfilling "5 tools -> I hit the cap" early-stop loop; behaviour + DECOY + static _distill-precedes-episodic.log lock
+    "tests/test_cross_ws_recall.py",   # 2026-12-19: cross-workspace proactive recall core (build_recall_lines) - a lesson learned in one workspace is recalled from every other (global semantic.db, no ws filter), tagged 本区/来自:<other>/全局, top_k 3->5, line-level dedup; behaviour + DECOY tag load-bearing + static no-top_k=3 + write-side meta.workspace locks
 
 
     "tests/test_strip_toollog_placeholder.py",   # 2026-12-17 distill write-side guard: _distill strips recall_tool_log truncation placeholders before semantic/episodic absorb them (stops RULES.md durable-rule poisoning); AST-extracts _strip_toollog_placeholders (no dep-chain import) + DECOY locks _distill entry actually calls it

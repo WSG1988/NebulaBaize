@@ -124,13 +124,71 @@ def _strip_toollog_placeholders(text: str) -> str:
     return out.strip()
 
 
+def build_recall_lines(semantic, episodic, query, top_k=5, ws_name=""):
+    """[跨区主动召回 2026-12-19] Cross-workspace RAG core, pure & testable.
+
+    Searches the GLOBAL semantic/episodic stores (they carry no workspace filter, so a
+    memory written in one workspace is reachable from every other one) and returns
+    de-duplicated, source-tagged lines ready to inject. top_k defaults to 5 (was 3) so
+    more prior lessons surface. Each line is tagged so the model can see WHERE a lesson
+    came from and still trust it when it originated in a different workspace:
+      [经验·本区] / [经验·来自:打砖块] / [经验·全局]  (distill rows with no workspace tag
+      predate this change and are honestly labelled 全局).
+    Line-level dedup guards the one case content-hash UNIQUE can't cover: the same text
+    surfacing from BOTH semantic and episodic in one injection. No-op on trivial query or
+    when nothing matches (empty sessions stay clean). Never raises.
+    """
+    lines = []
+    seen = set()
+    q = (query or "").strip()
+    if len(q) < 4:
+        return lines
+    ws_key = (ws_name or "").rstrip("\\").lower()
+
+    def _tag(meta):
+        src = (meta.get("workspace") or "").rstrip("\\").lower()
+        if not src:
+            return "全局"
+        if ws_key and src == ws_key:
+            return "本区"
+        base = os.path.basename(src.rstrip("\\")) or src
+        return "来自:" + base
+
+    try:
+        if semantic is not None:
+            for h in semantic.search(q, top_k=top_k):
+                txt = (h.get("text") or "").strip()
+                if not txt:
+                    continue
+                key = txt.lower()
+                if key in seen:
+                    continue
+                seen.add(key)
+                lines.append("[经验·" + _tag(h.get("meta") or {}) + "] " + txt)
+        if episodic is not None:
+            for h in episodic.search(q)[:top_k]:
+                ev = (h.get("event") or "").strip()
+                if not ev:
+                    continue
+                key = ev.lower()
+                if key in seen:
+                    continue
+                seen.add(key)
+                lines.append("[流水] " + ev)
+    except Exception as e:
+        # [code-hygiene] not a silent swallow: a recall failure is observable on
+        # stderr (recall degrades to no extra context, never aborts a turn).
+        print("[cross-ws-recall] search failed:", e, file=sys.stderr)
+    return lines
+
+
 class AgentLoop:
     def __init__(self, client: StrataClient, executor: Executor,
                  max_rounds: int = 32, on_event=None,
                  approval=None, sandbox=None, session=None,
                  confirm=None, summarize=None, system_prompt=None, episodic=None, semantic=None,
                  verifier=None, max_verify_retries: int = 2, audit=None, clock=None,
-                 checkpoint=None, skill_meta=None):
+                 checkpoint=None, skill_meta=None, workspace_name=""):
         self.client = client
         self.executor = executor
         self.planner = Planner(client, [])
@@ -175,6 +233,12 @@ class AgentLoop:
         # skill (surfacing only — never auto-execution). Loaded by the gateway from
         # skills_loader.load_skills_meta(). Degrades to no-op when empty/None.
         self.skill_meta = skill_meta or {}
+        # [跨区主动召回 2026-12-19] The workspace this loop is serving. Used by
+        # build_recall_lines (read) to tag a lesson as 本区/来自:<other>/全局, and by
+        # _distill (write) to stamp meta.workspace so a future session in ANOTHER
+        # workspace can tell where the lesson came from. Empty string is the honest
+        # default (pre-change rows / unwired callers) and renders as 全局.
+        self.workspace_name = workspace_name or ""
         self._skills_helpers = None  # lazy import of skills_loader helpers
         # B1 session_stream: optional token-level callback (delta str) -> None.
         # The scheduler run temporarily points this at the gateway broadcaster;
@@ -255,7 +319,7 @@ class AgentLoop:
                 self.episodic.log(event, meta={"source": "auto-distill"})
                 self.on_event({"type": "distill", "event": event})
             if self.semantic is not None and self._is_durable(final):
-                self.semantic.add((final or "").strip(), meta={"source": "auto-distill"})
+                self.semantic.add((final or "").strip(), meta={"source": "auto-distill", "workspace": getattr(self, "workspace_name", "")})
                 self.on_event({"type": "distill-semantic", "text": (final or "")[:120]})
         except Exception:
             pass
@@ -273,16 +337,9 @@ class AgentLoop:
         q = (user_message or "").strip()
         if len(q) < 4:
             return
-        lines = []
-        try:
-            if self.semantic is not None:
-                for h in self.semantic.search(q, top_k=3):
-                    lines.append(f"[semantic] {h.get('text', '')}")
-            if self.episodic is not None:
-                for h in self.episodic.search(q)[:3]:
-                    lines.append(f"[episodic] {h.get('event', '')}")
-        except Exception:
-            return
+        ws_name = getattr(self, "workspace_name", "")
+        lines = build_recall_lines(self.semantic, self.episodic, q,
+                                    top_k=5, ws_name=ws_name)
         if not lines:
             return
         note = "[memory recall for this task]\n" + "\n".join(lines)
