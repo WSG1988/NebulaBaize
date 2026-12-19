@@ -17,7 +17,8 @@
 | `mem_scan_pixel_FULL.png` | `tests/test_mem_scan_pixel.py`（PIXEL GATE OK） | 记忆体检 C1 簇 + C2 冲突：生效层绿 tint `rgb(236,253,245)` / 被覆盖层琥珀 tint `rgb(255,246,224)` + 两徽标，配色高亮肉眼可见 |
 | `mem_scan_pixel_EMPTY.png` | 同上（差分控制态） | 无 C1/C2 的空态：无 scan 层、两 tint 像素 ≈ 0 |
 | `closeout_pixel_A/B/C.png` | `tests/test_closeout_pixel.py` | 续跑徽标**可见性差分**（单变量=提醒是否渲染）：A/C=提醒**已渲染可见**（截图非白像素 >> 阈值），B=隐藏控制态**近空白**（远低于阈值）；证徽标 DOM 真进可见子树、「代码里有」不等于「像素上画得出」 |
-| `visual_http_{good,bad,noline}.png` / `visual_http_real_{good,bad,nolink}.png` | `tests/test_visual_http_render.py` | **目录差分**（单变量=页面所在目录，两 fixture 字节全同）：`good`=页面放 doc-root、相对 CSS 正常解析 → 完整渲染（非白像素高）；`bad`/`_real_bad`=同页放 `web/` 下、相对 CSS 变 `web/web/` → 404 样式塌陷近黑。`noline`/`_nolink`=把页面里的 `<link ... href=…/tokens.css>` 样式表标签**剥离**（link 指向缺失），证该 stylesheet link 是 **load-bearing**（real 系列删 tokens link 后非白像素 156000→10101 骤降） |
+| `visual_http_{good,bad,noline}.png` | `tests/test_visual_http_render.py` | **目录差分**（单变量=页面所在目录，两 fixture 字节全同）：`good`=页面放 doc-root、相对 CSS 正常解析 → 完整渲染（非白像素高）；`bad`=同页放 `web/` 下、相对 CSS 变 `web/web/` → 404 样式塌陷近黑；`noline`=额外剥离页面里的 `<link href=…/tokens.css>` 样式表标签作对照 |
+| `visual_http_real_{good,bad,nolink}.png` | 同上（真页面变体） | 真实 index.html 版的同三态：`good`/`bad` 同为目录差分（`_real_bad` 放 `web/` 下 404 塌陷）；`_nolink`=剥掉 `<link href=…/tokens.css>` 后非白像素 156000→10101 骤降，证该 stylesheet link 是 **load-bearing**（承载全部样式） |
 
 ## 注意
 
