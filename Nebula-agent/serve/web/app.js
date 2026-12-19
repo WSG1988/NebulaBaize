@@ -5296,6 +5296,19 @@ $("chat-scroll").addEventListener("scroll", (e) => {
 // so apiMessages can compose it with the always-on base prompt, persona, and RAG context.
 const LAZY_MEM_THRESHOLD = 3000; // chars: stores above this get summary-only injection
 var memUsage = {}; // recall hit ledger (data/mem_usage.json) loaded from /api/mem-usage; feeds _memTier line scoring. var (not let/const): read by boot-time builders + jsdom boot.
+// recall-health readout (2026-12-19): the semantic.db hit rate + cold-archive candidate
+// count, straight from the backend /api/mem-recall-health (which reuses the SAME pure
+// audit_health the monthly probe runs -- single source of truth, panel and probe cannot
+// drift). var (read at render time by renderKbCard); null until the first load succeeds.
+var memRecallHealth = null;
+async function loadRecallHealth() {
+  try {
+    const r = await fetch("api/mem-recall-health", { headers: headers(true) });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok && d && d.ok && d.health && typeof d.health === "object") memRecallHealth = d.health;
+  } catch (e) { /* offline gateway: keep prior readout */ }
+  return memRecallHealth;
+}
 async function loadMemUsage() {
   // fetch the hit ledger once per memory load. On any failure keep the
   // last-known ledger (cold start -> {} -> every line folds = old behavior).
@@ -6071,6 +6084,7 @@ async function loadMemoryState(ws) {
   // Cross-project global tier (applies to every workspace; the human promotes entries here).
   globalRules = await fsRead(`${GLOBAL_ROOT}/RULES.md`);
   await loadMemUsage();   // hot/cold tiering: refresh the recall hit ledger before stores are scored
+  await loadRecallHealth();   // recall-health: refresh semantic hit-rate readout (read-only) before the KB card paints
   await loadMemFeedback();   // B-lite: refresh explicit human vote ledger (data/mem_feedback.json)
   globalKnowledge = await fsRead(`${GLOBAL_ROOT}/knowledge.md`);
   globalExperience = await fsRead(`${GLOBAL_ROOT}/experience.md`);
@@ -7453,6 +7467,15 @@ async function renderKbCard() {
         if (_st && !_st.underBudget && (_st.hot > 0 || _st.cold > 0)) {
           _sumtxt += (_sumtxt ? "  \u00b7  " : "") + t("mem.kb.tier", { hot: _st.hot, cold: _st.cold, tok: _st.savedTokens });
         }
+      }
+    } catch (e) { /* non-critical readout */ }
+    // recall-health readout (2026-12-19): semantic hit rate + library age + cold-candidate count.
+    // Non-destructive, purely informational; shown only once we have a real stats object with items.
+    try {
+      const h = memRecallHealth;
+      if (h && typeof h.hit_rate_pct === "number" && h.semantic_items > 0) {
+        const _age = (h.lib_age_days && typeof h.lib_age_days.median === "number") ? h.lib_age_days.median : 0;
+        _sumtxt += (_sumtxt ? "  \u00b7  " : "") + t("mem.kb.health", { rate: h.hit_rate_pct, age: _age, cand: h.never_old_candidates });
       }
     } catch (e) { /* non-critical readout */ }
     sum.textContent = _sumtxt;

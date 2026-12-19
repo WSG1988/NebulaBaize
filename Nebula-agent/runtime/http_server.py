@@ -2624,6 +2624,9 @@ class GatewayHandler(BaseHTTPRequestHandler):
         if path.rstrip("/") == "/api/mem-usage":
             self._api_mem_usage(method)   # [C hot/cold step-2 2026-12] read the recall hit ledger for frontend line scoring
             return True
+        if path.rstrip("/") == "/api/mem-recall-health":
+            self._api_mem_recall_health(method)   # [recall-health 2026-12-19] read-only semantic hit-rate probe for the memory panel
+            return True
         if path.rstrip("/") == "/api/mem-feedback":
             self._api_mem_feedback(method)   # [B-lite 2026-12] explicit thumb ledger that reinforces the next injection
             return True
@@ -3981,6 +3984,34 @@ class GatewayHandler(BaseHTTPRequestHandler):
             if isinstance(v, str) and v.strip():
                 merged[k] = v.strip()
         self._json(200, {"ok": True, "path": path, "settings": merged})
+
+    def _api_mem_recall_health(self, method: str):
+        """GET /api/mem-recall-health: read-only semantic recall-health stats.
+
+        Surfaces the semantic.db hit rate (how many embeddings have ever been recalled)
+        plus the cold-archive candidate count, straight from the SAME pure function
+        tools/mem_recall_audit.audit_health the monthly probe uses (single source of truth --
+        the panel readout and the offline probe can never drift apart). It is READ-ONLY:
+        audit_health never writes the db or the ledger. Absent db/ledger -> counts 0.
+        GET-only (the browser never mutates it). Import failure -> ok:false, never a 500.
+        """
+        if method != "GET":
+            self._json(405, {"error": {"type": "method_not_allowed",
+                                     "message": f"{method} not allowed"}})
+            return
+        try:
+            import importlib.util as _ilu
+            _p = os.path.join(ROOT, "tools", "mem_recall_audit.py")
+            _spec = _ilu.spec_from_file_location("mem_recall_audit", _p)
+            _mod = _ilu.module_from_spec(_spec)
+            _spec.loader.exec_module(_mod)
+            # use THIS server's MEM_USAGE (honours STRATA_MEM_USAGE so tests isolate) +
+            # the module's SEM_DB (honours STRATA_SEMANTIC_DB). Both env-overridable.
+            stats = _mod.audit_health(_mod.SEM_DB, MEM_USAGE)
+            self._json(200, {"ok": True, "health": stats})
+        except Exception as e:  # absent tools file / unreadable db -> honest degraded readout
+            print("[mem-recall-health] degraded: %r" % (e,), file=sys.stderr)
+            self._json(200, {"ok": False, "health": None, "error": repr(e)})
 
     def _api_mem_usage(self, method: str):
         """GET /api/mem-usage: the recall hit ledger (data/mem_usage.json) verbatim.
