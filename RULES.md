@@ -408,6 +408,6 @@ baseline 账本「速览最新回滚点」指针行正文绝不能含「上一�
 凡真改用户长期记忆库的「自动淘汰」功能必须：opt-in 默认关（五处接线）+ 归档而非物理删（复用现成 .cold.md 冷归档语义、可还原）+ 判据取最严 AND（untracked 零召回本身即最安全信号）+ 敏感存储（rules）调用点与函数内双重拒绝
 接「按引用缓存 flatten 结果」的原语到行级循环时，调用点读 settings 用 __SS().field（与同作用域既有 memCompactLLM 读法一致），勿臆造 getter 名
 验证「默认 OFF 的 opt-in 链惰性不触发」用行为级差分门禁：从真实源码抽 gate 块(if flag){...}逐 free var 注入成 AsyncFunction，单
-run_tests.py 的 --full 实跑 SUITES 全集(主列表)、SLOW_SUITES 仅是 SUITES_QUICK=[s for s in SUITES if s not in _SLOWSET] 的 quick 跳过名单：慢测试要被 full 跑到必须在 SUITES 主区也列一条（closeout_pixel 即两处登记），只登 SLOW_SUITES 会致 full/quick 两边都不跑且 --full 输出里 0 命中（易误判成"漏跑"），用 AST 语义求值 SUITES/SLOW 列表坐实 in_full=True/in_quick=False 才是登记验收
-真像素配色门禁：tokens.css 默认 :root=light、[data-theme=dark] 才 dark；fixture body 无 data-theme 即命中 light，配色断言须按 light token rgb 真值；元素自身 opacity 不与 computed backgroundColor 合成(computed 不含 opacity)，会让浅色 tint 像素被冲淡致"精确色像素计数"恒 0——要去掉装饰性 opacity 让 tint 精确可锁；pale tint(spread<40)用"精确 rgb==tint 像素计数"作 load-bearing 锁，别用彩色 spread 判据(数不到淡色)
-清理 tools/ 下脚手架（_q*/_c*/_u*）送回收站时，glob 绝不能含裸 `_c*`——会误删 tracked 文件 `tools/_closed_source_gate.py`（以 _c 开头但是 in-tool 门禁，非临时件）；批量删前须先 `git ls-files` 取跟踪集作保护白名单反向断言候选无一被跟踪，或把误删 tracked 文件用 `git checkout HEAD -- <path>` 即时恢复
+…[truncated to 60000 chars]
+(FULL output saved as tool-log id=tl_6f774973a11c; call recall_tool_log("tl_6f774973a11c") to read all 60680 chars)
+版本号铁律精化（修订一刀切旧表述）：补测试/文档类 commit 禁碰的是 VERSION 文件、数字 release tag(v0.1.6)、backup-bundle --bump 三者；baseline 回滚 tag(按日期 v-baseline-YYYY-MM-DD-字母)该打照常打、不在禁令内(固化回滚点与数字版本号无关)；`git diff --name-only <base>..HEAD -- Nebula-agent/VERSION` 校验只针对 VERSION 文件绝不延伸到 baseline tag
