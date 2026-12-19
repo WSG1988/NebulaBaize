@@ -1845,6 +1845,16 @@ a.st-url[contenteditable="false"] { display: inline; padding: 0 1px; border-radi
 /* cold-archive card: each store group header row = label on the left, the per-store
    "send to Recycle Bin" button on the right (B-plan 2026-12). Theme tokens only. */
 .mem-cold-group__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+/* 记忆体检 / Memory checkup（方案1 阶段 C 2026-12-19）—— 只用主题 token，暗/亮双主题免维护 */
+.mem-scan-cluster { margin: 6px 0 12px; }
+.mem-scan-layer { padding: 4px 8px; margin: 3px 0; border-radius: 6px; border: 1px solid var(--st-line-soft); }
+.mem-scan-layer.is-win { background: var(--st-accent-tint); border-color: var(--st-accent); }
+.mem-scan-layer.is-lose { background: var(--st-warn-tint); border-color: var(--st-warn); opacity: .82; }
+.mem-scan-win, .mem-scan-lose { display: inline-block; font-size: .72em; font-weight: 700; padding: 1px 7px; border-radius: 999px; vertical-align: middle; }
+.mem-scan-win { background: var(--st-accent); color: var(--st-accent-ink); }
+.mem-scan-lose { background: var(--st-warn-tint); color: var(--st-warn-text); border: 1px solid var(--st-warn); }
+.mem-scan-line { font-size: .86em; margin-top: 2px; white-space: normal; overflow-wrap: anywhere; }
+.mem-scan-ratio { font-size: .78em; color: var(--st-ink-muted); margin-right: 8px; }
 
 /* propose-rules/knowledge/experience fences render as a HUMAN-READABLE draft CARD, not a
    monospace code block. They are the long-term-memory entries the human approves, so they must

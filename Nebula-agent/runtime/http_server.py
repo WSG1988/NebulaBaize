@@ -2637,6 +2637,10 @@ class GatewayHandler(BaseHTTPRequestHandler):
             self._api_mem_cold(method)   # [A cold archive 2026-12] browse/restore the .cold.md archives
             return True
 
+        if path.rstrip("/") == "/api/mem-scan":
+            self._api_mem_scan(method)   # [方案1 阶段 C 2026-12-19] 只读：三库 difflib 去重候选 + 跨层同KEY 冲突按优先级标生效层
+            return True
+
         if path.rstrip("/") == "/api/private-recovery/verify-code":
             self._api_private_recovery(method)   # [前后端恢复码通用 2026-12] verify the frontend passphrase box against the shared recovery code
             return True
@@ -4329,6 +4333,85 @@ class GatewayHandler(BaseHTTPRequestHandler):
             if entries:
                 out.append({"store": store, "count": len(entries), "entries": entries})
         self._json(200, {"ok": True, "stores": out})
+
+    def _api_mem_scan(self, method: str):
+        """GET /api/mem-scan?ws=<workspace>：方案1 阶段 C 只读扫描（后端契约，先于面板）。
+
+        复用 serve/mem_scan.py 纯引擎（单一真相源，与面板/引擎单测同口径）。ws 经 _resolve_workspace
+        解析（非登记工作区根 -> 拒绝到空，防路径穿越）。只读：扫描从不写盘，浏览器 POST 一律 405。
+
+        - c1（库内去重候选）：对 workspace 的 knowledge/experience/RULES 三库各自跑 find_duplicates，
+          按 store 分组返回疑似重复簇（成员带原行号，供面板一键合并定位）。库内去重而非跨库——
+          「合并」只对同库成立（跨库合并无落点语义）。
+        - c2（跨层同 KEY 冲突）：读 workspace / group / global 三处 RULES.md 跑 find_conflicts，
+          order=[全局, 组·X, 本工作区]（最具体排最后 = 优先级最高，与前端 memPrecedenceNote 同向）。
+          group 名经 read_group_label（group.txt 首行，__none__ 哨兵=不归组）。
+        """
+        if method != "GET":
+            self._json(405, {"error": {"type": "method_not_allowed",
+                                     "message": f"{method} not allowed"}})
+            return
+        # serve/mem_scan.py 是后端模块：http_server sys.path[0]=runtime/，须先注入 serve_dir 再 import
+        # （镜像本文件 _workspace_fs 等 serve 模块的统一注入做法，保证两种部署布局都能 import）。
+        import sys as _sys
+        _serve_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "serve")
+        if _serve_dir not in _sys.path:
+            _sys.path.insert(0, _serve_dir)
+        try:
+            from serve.mem_scan import parse_entries as _parse, find_duplicates as _fdup, find_conflicts as _fconf
+        except ImportError:  # `python serve/server.py` 直跑时 serve/ 是 sys.path[0]，退回裸模块名
+            from mem_scan import parse_entries as _parse, find_duplicates as _fdup, find_conflicts as _fconf
+        ws = (parse_qs(urlsplit(self.path).query).get("ws") or [""])[0]
+        base = _resolve_workspace(ws, ROOT)
+        if not base or not os.path.isdir(base):
+            self._json(200, {"ok": True, "ws": "", "c1": [],
+                             "c2": {"order": ["全局", "本工作区"], "conflicts": []}})
+            return
+        def _read(p):
+            try:
+                with io.open(p, encoding="utf-8", errors="replace") as fh:
+                    return fh.read()
+            except OSError:
+                return ""
+        memdir = os.path.join(base, ".Nebula-memory")
+        # ── c1：三库各自库内去重 ──
+        c1 = []
+        # 落点必须镜像前端 storePath（否则面板与注入的 rules 不是同一文件）：
+        # project rules = base/RULES.md（工作区根，注入的大 rules）；
+        # knowledge/experience = base/.Nebula-memory/<store>.md。
+        store_files = {"knowledge": os.path.join(memdir, "knowledge.md"),
+                       "experience": os.path.join(memdir, "experience.md"),
+                       "RULES": os.path.join(base, "RULES.md")}
+        for store in ("knowledge", "experience", "RULES"):
+            raw_text = _read(store_files[store])
+            entries = _parse(raw_text)
+            if len(entries) < 2:
+                continue
+            clusters = _fdup(entries, threshold=0.85, max_compare=120)
+            if clusters:
+                c1.append({"store": store, "count": len(clusters),
+                           "clusters": [{"members": [[ln, tx] for ln, tx in c["members"]],
+                                        "ratio": c["ratio"]} for c in clusters]})
+        # ── c2：跨层 RULES 冲突 ──
+        group = read_group_label(base)
+        global_root = os.path.join(os.path.dirname(ROOT), ".Nebula-memory")
+        layers = []  # [(layer_name, text)]，按优先级低->高
+        layers.append(("全局", _read(os.path.join(global_root, "RULES.md"))))
+        order = ["全局"]
+        if group:
+            gdir = os.path.join(global_root, "groups", group)
+            layers.append(("组·" + group, _read(os.path.join(gdir, "RULES.md"))))
+            order.append("组·" + group)
+        layers.append(("本工作区", _read(os.path.join(base, "RULES.md"))))  # 工作区根 rules（对齐前端 storePath）
+        order.append("本工作区")
+        tier_entries = {name: _parse(txt) for name, txt in layers}
+        conflicts = _fconf(tier_entries, order)
+        norm_conf = [{"key": c["key"],
+                      "lines": {lay: [ln, tx] for lay, (ln, tx) in c["lines"].items()},
+                      "winner": c["winner"],
+                      "loser_layers": c["loser_layers"]} for c in conflicts]
+        self._json(200, {"ok": True, "ws": base, "c1": c1,
+                         "c2": {"order": order, "conflicts": norm_conf}})
 
     def _api_private_recovery(self, method: str):
         """前后端恢复码通用：POST {code} 校验前端私密记忆页口令框输入的明文。

@@ -7337,7 +7337,7 @@ if (!window.__memPrivateWired) {
   };
 }
 
-async function renderMemory() { renderKbCard(); renderRulesCard(); renderNotesCard(); renderPrivateCard(); renderAutoMemoryCard(); renderGlobalCard(); renderGroupCard(); renderColdCard(); renderInjectReplayCard(); memWireDisplayLang(); }
+async function renderMemory() { renderKbCard(); renderRulesCard(); renderNotesCard(); renderPrivateCard(); renderAutoMemoryCard(); renderGlobalCard(); renderGroupCard(); renderColdCard(); renderInjectReplayCard(); memWireDisplayLang();  renderMemScanCard(); }
 // ---- A2 (2026-12): display-layer translation ------------------------------------------
 // The on-disk store stays in its original language; the rendered view may be shown in the
 // user-chosen language via the existing LLM channel. Default = original -> no LLM call.
@@ -8104,6 +8104,135 @@ if (!window.__memColdWired) {
 }
 
 // 注入回放卡片（2026-12-16，RL Gap B 可观察增强）：回答「每一轮到底注入了哪些记忆」。
+// ===== 记忆体检 / Memory checkup（方案1 阶段 C 2026-12-19）=====
+// 拉 GET /api/mem-scan（后端 mem_scan.py 引擎：difflib 库内去重 + 跨层同 KEY 冲突）。只读扫描。
+// C1 = 库内近重复簇（一键合并：保留最长的一条，其余移入冷存档、可在冷存档还原）；
+// C2 = 跨层同主题冲突（按 工作区>组>全局 取最具体一层「生效」，其余标「被覆盖」）。
+var memScanData = null;
+// store 显示标签 + 落点 key：端点 c1 用大写 "RULES"，前端 MEMORY_STORES 用小写 "rules"，落点需映射。
+function scanStoreKey(store) { return store === "RULES" ? "rules" : store; }
+async function loadMemScan(base) {
+  memScanData = null;
+  try {
+    const q = base ? ("?ws=" + encodeURIComponent(base)) : "";
+    const r = await fetch("api/mem-scan" + q, { headers: headers(true) });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok && d && d.ok) memScanData = d;
+  } catch (e) { /* 网关离线：留空，卡片显示空态 */ }
+  return memScanData;
+}
+// 一键合并一簇：保留最长的一条，其余移入该 store 的冷存档（镜像 restoreColdEntry 的健壮双写：
+// 核心契约是「live 里只剩 1 条」由 fsWrite(live) 成功坐实；冷存档写入尽力而为，失败只警告不回退核心）。
+async function mergeScanCluster(store, members) {
+  const s = activeSession(); if (!s || !s.workspace) return;
+  const base = s.workspace.replace(/\/$/, "");
+  const skey = scanStoreKey(store);
+  const live = storePath(skey, "workspace", base, currentGroup);
+  const cold = auditPath(skey, "workspace", base, currentGroup) + ".cold.md";
+  const texts = members.map(function (m) { return String(m[1]).trim(); }).filter(Boolean);
+  if (texts.length < 2) return;
+  // 保留最长（最完整）的一条作 winner，其余进冷存档
+  var winner = texts[0];
+  for (var i = 1; i < texts.length; i++) { if (texts[i].length > winner.length) winner = texts[i]; }
+  var dropped = texts.filter(function (x) { return x !== winner; });
+  var ok = await askConfirm(t("mem.scan.merge.confirm", { n: texts.length, m: dropped.length }),
+    { title: t("mem.scan.title") });
+  if (!ok) return;
+  // 1) 先读 live 算 kept，若无冗余可删则早退（绝不污染冷存档——归档必须在确认确有改动之后）。
+  var liveTxt = (await fsRead(live)) || "";
+  var liveLines = liveTxt.split("\n").map(function (l) { return l.trim(); }).filter(Boolean);
+  var dropSet = Object.create(null); for (var k = 0; k < dropped.length; k++) dropSet[dropped[k]] = 1;
+  var kept = liveLines.filter(function (l) { return dropSet[l] !== 1; });
+  if (kept.length === liveLines.length) { toast("error", t("mem.scan.title"), t("mem.scan.merge.none"), 4000); return; }
+  // 2) 确认有冗余后再尽力归档进冷存档（带时间戳镜像 restoreColdEntry 读取格式 `- [stamp] text`）。
+  var coldAppended = false;
+  try {
+    var coldTxt = (await fsRead(cold)) || "";
+    var stamp = new Date().toISOString().slice(0, 16).replace("T", " ");
+    var add = dropped.map(function (x) { return "- [" + stamp + "] " + x; });
+    await fsWrite(cold, (coldTxt ? coldTxt.replace(/\n*$/, "") + "\n" : "") + add.join("\n") + "\n");
+    coldAppended = true;
+  } catch (e) { console.warn("mergeScanCluster cold-append failed", e); }
+  // 3) 核心：从 live 删除冗余项（保留 winner + 所有非簇行）。失败则抛错（不改 live、可重试）。
+  await fsWrite(live, kept.join("\n") + "\n");
+  setMemoryVar(skey, "workspace", (await fsRead(live)).trim());
+  toast("ok", t("mem.scan.title"), t("mem.scan.merge.done", { m: dropped.length, s: t("mem.scan.store." + store) }));
+  if (!coldAppended) console.warn("mergeScanCluster: redundant lines removed from live but cold-append failed");
+  await loadMemScan(base); renderMemScanCard();
+}
+// 渲染体检卡片：先 C2 跨层冲突（高亮对照 + 标生效/被覆盖），后 C1 库内去重簇（一键合并按钮）。
+async function renderMemScanCard() {
+  var list = $("mem-scan-lines"); if (!list) return;
+  // 首次渲染（尚无数据）时懒加载拉一次后端扫描；合并/刷新路径已预先 loadMemScan，故此处不会重复拉。
+  if (!memScanData) {
+    var s = activeSession();
+    var base = s && s.workspace ? s.workspace.replace(/\/$/, "") : "";
+    await loadMemScan(base);
+  }
+  var d = memScanData;
+  var c1 = (d && Array.isArray(d.c1)) ? d.c1 : [];
+  var c2 = (d && d.c2 && Array.isArray(d.c2.conflicts)) ? d.c2.conflicts : [];
+  var order = (d && d.c2 && Array.isArray(d.c2.order)) ? d.c2.order : [];
+  var total = c1.length + c2.length;
+  var sum = $("mem-scan-sum"); if (sum) sum.textContent = t("mem.scan.sum", { n: total });
+  if (!total) { list.innerHTML = '<div class="muted small">' + esc(t("mem.scan.empty")) + "</div>"; return; }
+  var html = "";
+  // ── C2：跨层同主题冲突，按 order（优先级低→高，最具体=生效）展示各层原文，winner 标「生效」 ──
+  if (c2.length) {
+    html += '<div class="mem-cold-group"><div class="mem-cold-group__head"><span class="muted small">'
+      + esc(t("mem.scan.c2.title")) + "</span></div><div>";
+    html += c2.map(function (c) {
+      // 该冲突涉及的层，按 order 排序（生效层在最下=最高优先级），order 没有的层排末
+      var layers = order.filter(function (lay) { return c.lines && c.lines[lay]; });
+      var rows = layers.map(function (lay) {
+        var win = (lay === c.winner);
+        var badge = win
+          ? '<span class="mem-scan-win">' + esc(t("mem.scan.win")) + "</span>"
+          : '<span class="mem-scan-lose">' + esc(t("mem.scan.loser")) + "</span>";
+        var ln = c.lines[lay];
+        return '<div class="mem-scan-layer ' + (win ? "is-win" : "is-lose") + '">'
+          + '<div class="kb-source"><span class="kb-source__name">' + esc(lay) + " " + badge + "</span>"
+          + '<div class="mem-scan-line" title="' + esc(ln[1]) + '">' + esc(ln[1]) + "</div></div></div>";
+      }).join("");
+      return '<div class="mem-heat-item"><div class="muted small">' + esc(c.key) + "</div>" + rows + "</div>";
+    }).join("");
+    html += "</div></div>";
+  }
+  // ── C1：库内近重复簇，每簇一个「一键合并」按钮 ──
+  if (c1.length) {
+    html += '<div class="mem-cold-group"><div class="mem-cold-group__head"><span class="muted small">'
+      + esc(t("mem.scan.c1.title")) + "</span></div><div>";
+    html += c1.map(function (sg) {
+      var label = t("mem.scan.store." + sg.store);
+      var items = (sg.clusters || []).map(function (cl) {
+        var lines = (cl.members || []).map(function (m, mi) {
+          return '<div class="mem-scan-line" title="' + esc(m[1]) + '"><span class="muted small">#' + m[0] + " </span>" + esc(m[1]) + "</div>";
+        }).join("");
+        return '<div class="mem-heat-item"><div class="kb-source">'
+          + '<span class="mem-scan-ratio">' + esc(t("mem.scan.ratio", { v: Math.round((cl.ratio || 0) * 100) + "%" })) + "</span>"
+          + '<button class="st-btn st-btn--secondary st-btn--sm" data-scan-merge="1" data-scan-store="'
+          + esc(sg.store) + '" data-scan-members="' + esc(JSON.stringify(cl.members)) + '">'
+          + esc(t("mem.scan.merge")) + "</button>"
+          + "</div>" + lines + "</div>";
+      }).join("");
+      return '<div class="mem-scan-cluster"><div class="muted small">' + esc(label) + "</div>" + items + "</div>";
+    }).join("");
+    html += "</div></div>";
+  }
+  list.innerHTML = html;
+}
+if (!window.__memScanWired) {
+  window.__memScanWired = 1;
+  document.addEventListener("click", async function (e) {
+    var btn = e.target.closest && e.target.closest("[data-scan-merge]");
+    if (!btn) return;
+    var members = [];
+    try { members = JSON.parse(btn.dataset.scanMembers || "[]"); } catch (e2) { members = []; }
+    await mergeScanCluster(btn.dataset.scanStore, members);
+  });
+}
+// 接进 renderMemory：扫描是懒加载（只在卡片被点击展开时拉），但 renderMemory 里先渲染当前 memScanData（若有）。
+
 // 数据来自 /api/mem-inject-log（环形账本，最近 50 轮）。结构上只含 knowledge/experience 行
 // —— private/rules 由构造永不入账（见后端 _api_mem_inject_log 护栏），故此处无需再过滤。
 // 每轮显示：时刻 + 会话短 id + 注入行数，逐行显示原文 + 证据判定（cited/copied/absent）。
