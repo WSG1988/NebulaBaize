@@ -5937,6 +5937,41 @@ async function applyGroupLabel(label) {
 if ($("group-close")) $("group-close").onclick = closeGroupPicker;
 if ($("group-groupsel")) $("group-groupsel").onchange = (e) => applyGroupLabel((e.target.value || "").trim());
 if ($("group-groupclear")) $("group-groupclear").onclick = () => applyGroupLabel("");
+// [B1 归组建议前端接线 2026-12-19] Turn the gateway's strata_group_suggest SSE
+// event into a one-click CONFIRM. B1's backend only FIRES the event while the CURRENT workspace has
+// no group.txt yet; it never auto-writes. We surface an askConfirm and, ONLY on confirm, route through
+// setGroupLabel — the single source of truth (group.txt, incl. the auto tier). A no/Escape resolves
+// false and writes NOTHING (suggest + one-click, the owner's locked decision). Never throws; the SSE
+// caller fire-and-forgets with .catch, and this guards on group/base so a stray event is harmless.
+async function onGroupSuggest(x) {
+  try {
+    if (!x || !x.group) return;
+    const ws = activeSession() && activeSession().workspace;
+    if (!ws) return;
+    const base = ws.replace(/\/$/, "");
+    // re-guard: B1 only probes a group-less workspace, but a fast second turn or a manual group
+    // change during the stream could race us — never propose over an EXISTING real group.
+    if (await _hasRealGroup(base)) return;
+    const msg = t("mem.auto.group.suggest", { g: x.group, n: x.count || 0 }) +
+      ((x.sample && x.sample.length) ? ("\n\n" + t("mem.auto.group.suggest.samples") + "\n· " + x.sample.join("\n· ")) : "");
+    const yes = await askConfirm(msg, { title: t("mem.auto.group.saved") });
+    if (!yes) return;                       // no / Escape => write NOTHING (still a brand-new workspace)
+    await setGroupLabel(base, x.group);     // single source of truth; the backend re-reads it next turn
+    await loadMemoryState(ws);              // now this workspace sees the shared group tier immediately
+    try { renderAutoMemoryCard(); } catch (e) {}
+    try { renderGroupCard(); } catch (e) {}
+    try { fillCtxRefSelect(); } catch (e) {}
+    toast("ok", t("mem.auto.group.saved"), t("mem.auto.group.saved.n", { g: x.group }));
+  } catch (e) { /* suggest is best-effort; a blip must never break the running stream */ }
+}
+// Cheap read-only check for an EXISTING real group (blank / __none__ sentinel => no real group).
+async function _hasRealGroup(base) {
+  try {
+    const v = (await fsRead(`${base}/.Nebula-memory/group.txt`)) || "";
+    const first = v.split("\n")[0].trim();
+    return !!first && first !== "__none__";
+  } catch (e) { return false; }
+}
 if ($("group-groupnewbtn")) $("group-groupnewbtn").onclick = () => {
   const ni = $("group-groupnew"); const nm = ni ? ni.value.trim() : ""; if (!nm) return;
   applyGroupLabel(nm);
@@ -10624,6 +10659,8 @@ body.empty_round_max = (__SS().emptyRoundMax >= 0 ? +__SS().emptyRoundMax : 12);
         }
         if (j.strata_mcp) { m._lastActivityAt = Date.now(); onTool(m, j.strata_mcp); }
         if (j.strata_approval) { onApproval(j.strata_approval); }
+        // [B1] cross-ws group suggestion -> one-click confirm (fire-and-forget: never block the stream)
+        if (j.strata_group_suggest) { Promise.resolve(onGroupSuggest(j.strata_group_suggest)).catch(() => {}); }
         const fr = j.choices && j.choices[0] && j.choices[0].finish_reason;
         if (fr) finishReason = fr;
         const d = (j.choices && j.choices[0] && j.choices[0].delta) || {};

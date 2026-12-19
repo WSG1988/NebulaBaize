@@ -1233,6 +1233,8 @@
       "ws.group.ph": "留空 = 自动判断；如需显式加入请填组名",
       "group.name.frontend": "前端",
       "ws.group.auto": "（留空 = 自动判断）",
+      "mem.auto.group.suggest": "这个新工作区与「{g}」分组的经验高度相关（命中 {n} 条共享经验）。要把它加入该分组、共享这些经验吗？",
+      "mem.auto.group.suggest.samples": "匹配的经验：",
 
       "mem.auto.global.hint": "这里展示智能体维护的全局 MEMORY.md（只读）。三库里的「全局」条目在「自主沉淀」标签筛选「全局」查看；「工作区间」条目需先给本工作区分组，升级后同组工作区共享。",
       "drawer.automemory.scoped": "默认沉淀到「本工作区」；可在记忆面板把通用条目「升级为全局」，使其对所有工作区生效，也可把全局条目「降级」回当前工作区。",
@@ -3008,6 +3010,8 @@
       "ws.group.ph": "leave blank = auto-detect; set a name to join explicitly",
       "group.name.frontend": "frontend",
       "ws.group.auto": "(blank = auto-detect)",
+      "mem.auto.group.suggest": "This new workspace is closely related to the “{g}” group ({n} shared lessons matched). Add it to that group to share these lessons?",
+      "mem.auto.group.suggest.samples": "Matching lessons:",
 
       "mem.auto.global.hint": "This read-only view shows the agent's global MEMORY.md. AI-maintained \"global\" entries from the three stores live under the \"Autonomous memory\" tab, filtered by \"Global\". \"Group\" entries require setting a group for this workspace first, then promoting — shared only with sibling workspaces in that group.",
       "mem.weekly.title": "New memories this week",
