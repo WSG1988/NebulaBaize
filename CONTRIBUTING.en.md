@@ -39,6 +39,7 @@ permissive CLA model).
    covering all your subsequent contributions; re-sign if code ownership changes).
 4. **PR review**: the author responds within 48h; squash-merge into main on approval.
 5. **Rollback points**: baseline tags are named `v-baseline-YYYY-MM-DD-<letter>` (current repo convention).
+6. **Versioning**: the numeric version (e.g. `0.1.5.x -> 0.1.6`) is bumped **manually** by the maintainer; contributors and automation must **never** auto-increment it. A test/doc-only commit must not touch the VERSION file, cut a numeric release tag (e.g. `v0.1.6`), or add `--bump` to the backup bundle. Baseline rollback tags (`v-baseline-<date>-<letter>`), however, are still cut as usual (they freeze a rollback point, independent of the numeric version). Before committing, confirm `git diff --name-only <base>..HEAD -- Nebula-agent/VERSION` is empty to prove the VERSION file was untouched (this check targets only the VERSION file and must never extend to the baseline tag).
 
 ---
 

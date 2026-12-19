@@ -31,6 +31,7 @@
 3. **CLA 签署**：首次贡献请在 PR 描述中确认 "I have read and agree to the CLA"（一次性，覆盖你后续所有贡献；若代码归属变化需重签）。
 4. **PR 评审**：作者 48h 内响应；评审通过 squash merge 进 main。
 5. **回滚点**：基线 tag 命名 `v-baseline-YYYY-MM-DD-字母`（仓库现行约定）。
+6. **版本号**：数字版本号（如 `0.1.5.x → 0.1.6`）由项目维护者**手动**升，贡献者与自动化一律**勿自动递增**——补测试/文档类 commit 不碰 VERSION 文件、不打数字 release tag（如 `v0.1.6`）、不给备份加 `--bump`。但**基线回滚 tag（`v-baseline-日期-字母`）该打照常打**（它固化的是回滚点、与数字版本号无关）。提交前用 `git diff --name-only <base>..HEAD -- Nebula-agent/VERSION` 为空坐实未碰 VERSION 文件（该校验只针对 VERSION 文件，绝不延伸到 baseline tag）。
 
 ---
 
