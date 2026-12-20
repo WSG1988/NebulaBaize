@@ -9,9 +9,16 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.1.5.3] - 2026-12-20
+
 ### Added / 新增
+- **sessions 读点接管批1（切视图簇唯一剩余前置清零）**（2026-12-20，前端 `serve/web/app.js`）：app.js 顶层新增 `function __SESS()` 现取活访问器（镜像 `__SS`、`AppState.get("sessions")||sessions`、typeof 守卫非 col-0 boot-reach），把 23 处函数体内纯读 `sessions` 改走 `__SESS()`（findSession/saveSessions/工作区聚合/兄弟排序/批量选择删除/标题 find/`activeId[0]` 兜底等；声明·set-sync 写点·原地 mutate·注释不动）；harness 适配镜像 settings 批1（`8b35dca`）给 9 个 boot app.js 测试的 `setSessions`/`setSeed` 补 `AppState.set("sessions", …)` seam 写入。`node --check` 过、quick 全套 `REGRESSION: ALL GREEN`、`--full` 复验含 boot 链独立形态（`_pixel_backstop_fixture` 三腿分次 eval、tri_party、seam_writeset_drift、hardrefresh_sessions 等）零遗漏 FAIL、post-green checkout 复验回滚点 ALL GREEN。
+  *sessions read-site takeover batch-1 (the view cluster's sole remaining precondition, cleared)* (2026-12-20, front-end `serve/web/app.js`): a top-level `function __SESS()` live accessor (mirrors `__SS`, `AppState.get("sessions")||sessions`, typeof guard, never a col-0 boot-reach) routes 23 in-function pure reads of `sessions` through `__SESS()`; the harness adaptation mirrors settings batch-1 (`8b35dca`) so the 9 boot-app.js tests re-sync via `AppState.set("sessions", ...)`. `node --check` ok, quick full `REGRESSION: ALL GREEN`, `--full` re-verification incl. independent boot-chain forms zero missed FAIL, post-green checkout re-verifies the rollback point ALL GREEN.
 - **跨区召回改为「按相关度自动判定条数」+ 采样抽屉新增「召回条数上限」可调框**（2026-12-20，后端 `runtime/loop.py`、`runtime/http_server.py`，前端采样抽屉）：跨工作区主动召回不再写死固定 5 条——`semantic.search` 已按 bm25 分数降序返回，故以本轮最高分为基准、只保留分数 ≥ 最高分×0.5 的命中（模块常量 `RECALL_CUTOFF_RATIO`），自动砍掉弱相关尾部，注入条数随匹配质量自适应（匹配弱则少给、多条强则多给），**零额外 LLM 调用**；`top_k` 降级为「上限护栏」而非固定条数。前端在采样抽屉「正文保底」旁新增「召回条数上限」number 框（默认 5，1–50），经 chat body `strata_recall_max` → `_recall_max_from_body`（clamp[1,50]、非法回落 5）抵达后端——可调框真生效、非摆设。回归锁 `tests/test_recall_auto_cutoff.py`（S1–S6 含 DECOY）+ 更新 `test_cross_ws_recall_e2e.py` 静态锁。
   *Cross-workspace recall now auto-decides how many lessons to inject, plus a new upper-bound field in the sampling drawer* (2026-12-20): recall no longer injects a fixed 5 rows — `semantic.search` already returns hits ranked by bm25 score (desc), so we keep only those scoring >= 0.5x the best hit (module constant `RECALL_CUTOFF_RATIO`), auto-dropping the weakly-relevant tail so the injected COUNT adapts to match quality with ZERO extra LLM call; `top_k` is downgraded to an upper bound. The sampling drawer gains a 召回条数上限 number field (default 5, 1-50) that flows via chat body `strata_recall_max` -> `_recall_max_from_body` (clamp [1,50], falls back to 5). Locked by `tests/test_recall_auto_cutoff.py` (S1-S6 incl. DECOY).
+
+### Changed / 变更
+- **左上角版本号 bump 0.1.5.2 → 0.1.5.3（源码版）**（2026-12-20，权威源 `VERSION` + 前端 `serve/web/index.html` brand-version 兜底）：本发布点为 `v0.1.5.2` 之上的版本号 patch；VERSION 走 `api/version` 实时读、改即生效无需重启 8099（index.html 兜底文本硬刷新即更新）。中英 README 发布点叙事与 GitHub Release `v0.1.5.3`（源码归档、GitHub 自动提供 Source code zip/tarball）同步。
 
 ## [0.1.5.2] - 2026-12-19
 
