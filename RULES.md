@@ -408,6 +408,5 @@ baseline 账本「速览最新回滚点」指针行正文绝不能含「上一�
 凡真改用户长期记忆库的「自动淘汰」功能必须：opt-in 默认关（五处接线）+ 归档而非物理删（复用现成 .cold.md 冷归档语义、可还原）+ 判据取最严 AND（untracked 零召回本身即最安全信号）+ 敏感存储（rules）调用点与函数内双重拒绝
 接「按引用缓存 flatten 结果」的原语到行级循环时，调用点读 settings 用 __SS().field（与同作用域既有 memCompactLLM 读法一致），勿臆造 getter 名
 验证「默认 OFF 的 opt-in 链惰性不触发」用行为级差分门禁：从真实源码抽 gate 块(if flag){...}逐 free var 注入成 AsyncFunction，单
-…[truncated to 60000 chars]
-(FULL output saved as tool-log id=tl_6f774973a11c; call recall_tool_log("tl_6f774973a11c") to read all 60680 chars)
+app_calc.js/app_utils.js 等 A 档叶子搬出后，凡 grab-closure 从旧模块正则提函数体的测试（如 test_maxvram_adaptive_jsdom.mjs），须同 commit 把提取源改到新落点模块（anti-drift 钉新落点），call-site 锁仍钉 app.js；搬函数连带更新这些"提真实身"测试是 A 档拆分固定收尾步骤
 版本号铁律精化（修订一刀切旧表述）：补测试/文档类 commit 禁碰的是 VERSION 文件、数字 release tag(v0.1.6)、backup-bundle --bump 三者；baseline 回滚 tag(按日期 v-baseline-YYYY-MM-DD-字母)该打照常打、不在禁令内(固化回滚点与数字版本号无关)；`git diff --name-only <base>..HEAD -- Nebula-agent/VERSION` 校验只针对 VERSION 文件绝不延伸到 baseline tag
