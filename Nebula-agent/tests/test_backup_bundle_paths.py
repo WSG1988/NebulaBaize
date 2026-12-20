@@ -16,6 +16,10 @@
 #            12MB bundle, the E:/F: dirs and the keep-N prune are NEVER touched):
 #     M1 bundle-create fails        -> return 1
 #     M2 bundle verify fails        -> return 1  (create ok, "is okay" absent)
+#   TRACK 4 (require_tags: lock that a NAMED rollback tag is present, not just the count):
+#     R3 latest_baseline_tag picks the lettered-latest (bare-date sorts before -a); None when none
+#     R1 require a present tag -> red == 0   R2 require an absent tag -> red > 0 (load-bearing),
+#        the missing= line names it honestly; R4 multi-tag require ok.
 #     M3 --no-mirror skips mirror   -> mirror() never invoked, run reaches green (return 0),
 #        and (DIFFERENTIAL) WITHOUT --no-mirror the mirror branch IS entered.
 # Run: python tests/test_backup_bundle_paths.py
@@ -189,6 +193,85 @@ def _touch_bundle(dirpath, name):
     return p
 
 
+def make_baseline_repo(tmp):
+    """A 2-commit repo with TWO v-baseline tags, so require-tags can prove it locks the NAME
+    (count-equal-but-name-different is exactly the blind spot a tag-count check misses)."""
+    import subprocess
+    def g(args):
+        p = subprocess.run(["git", "-C", tmp] + args, capture_output=True, text=True,
+                           encoding="utf-8", errors="replace")
+        return p.returncode, ((p.stdout or "") + (p.stderr or "")).strip()
+    g(["init", "-q"]); g(["config", "user.email", "t@t"]); g(["config", "user.name", "t"])
+    g(["config", "commit.gpgsign", "false"])
+    io.open(os.path.join(tmp, "a.txt"), "w", encoding="utf-8").write("x" + NL)
+    g(["add", "a.txt"])
+    g(["-c", "commit.gpgsign=false", "commit", "-q", "-m", "c1"])
+    g(["-c", "commit.gpgsign=false", "tag", "-a", "-m", "b1", "v-baseline-2026-01-01-a"])
+    io.open(os.path.join(tmp, "b.txt"), "w", encoding="utf-8").write("y" + NL)
+    g(["add", "b.txt"])
+    g(["-c", "commit.gpgsign=false", "commit", "-q", "-m", "c2"])
+    g(["-c", "commit.gpgsign=false", "tag", "-a", "-m", "b2", "v-baseline-2026-01-01-b"])
+    head = g(["rev-parse", "HEAD"])[1]
+    cnt = g(["rev-list", "--count", "HEAD"])[1]
+    tags = [x for x in g(["tag", "-l"])[1].splitlines() if x.strip()]
+    branch = g(["rev-parse", "--abbrev-ref", "HEAD"])[1]
+    bundle = os.path.join(tmp, "t.bundle")
+    g(["bundle", "create", bundle, "--all"])
+    return bundle, head, cnt, tags, branch
+
+
+def track4_require_tags(bb):
+    print("=== TRACK 4: require_tags (named rollback point present) + latest_baseline_tag ===")
+    # R3: the pure name-picker (no git). Names sort chronologically; bare-date sorts before -a.
+    check("R3a latest_baseline_tag picks lettered-latest over bare-date & older dates",
+          bb.latest_baseline_tag(["v-baseline-2026-12-20-k", "v-baseline-2026-12-21",
+                                  "v-baseline-2026-12-21-a", "v-baseline-2026-12-21-b"]) ==
+          "v-baseline-2026-12-21-b")
+    check("R3b no v-baseline tags -> None (require-gate becomes a no-op)",
+          bb.latest_baseline_tag(["v1", "v2", "v0.1.5.3"]) is None)
+    # R3c REGRESSION: the repo mixes two naming eras -- legacy COMPACT dates
+    # (v-baseline-20261118-a, no dashes) and the current DASHED form
+    # (v-baseline-2026-12-21-a). A plain lexical sort would rank a compact 20261118 ABOVE
+    # a dashed 2026-12-21 ("-" 0x2D < "1" 0x31) and pick the wrong newest rollback point;
+    # the normalised-date key fixes this. The DIFFERENTIAL is the pure-lexical answer.
+    mixed = ["v-baseline-20261118-d", "v-baseline-2026-12-21-a", "v-baseline-2026-12-21"]
+    check("R3c mixed naming eras -> latest is the truly-newest dashed one, not the compact one",
+          bb.latest_baseline_tag(mixed) == "v-baseline-2026-12-21-a",
+          "got=%s" % bb.latest_baseline_tag(mixed))
+    check("R3c-DECOY: plain lexical sort would WRONGLY pick the compact 20261118-d (load-bearing)",
+          sorted(mixed)[-1] == "v-baseline-20261118-d")
+    with tempfile.TemporaryDirectory(prefix="bb_req_") as tmp:
+        bundle, head, cnt, tags, branch = make_baseline_repo(tmp)
+        latest = bb.latest_baseline_tag(tags)
+        check("R0 repo has two baseline tags; picker returns the newest",
+              latest == "v-baseline-2026-01-01-b", "latest=%s" % latest)
+        # R1: requiring the tag that IS in the bundle -> green (red==0).
+        red, lines = bb.rehearse_from_bundle(bundle, head, cnt, tags, "primary",
+                                             branch=branch, require_tags=[latest])
+        check("R1 require a present tag -> red == 0 (require-tags does not false-red a good bundle)",
+              red == 0, "red=%d" % red)
+        check("R1 green run reports the required-tag line as OK",
+              any("required tag(s) present" in l and "OK" in l for l in lines))
+        # R2 + DIFF: SAME bundle, the ONLY variable is which tag is required. Requiring a
+        # tag NOT in the clone turns RED with a missing= line -> the gate is load-bearing.
+        red2, lines2 = bb.rehearse_from_bundle(bundle, head, cnt, tags, "primary",
+                                               branch=branch, require_tags=["v-baseline-2099-01-01-z"])
+        check("R2 require an absent tag -> red > 0 (required-tag gate load-bearing)",
+              red2 > 0, "red=%d" % red2)
+        check("R2 the failure names the missing tag honestly",
+              any("missing=" in l and "v-baseline-2099-01-01-z" in l for l in lines2),
+              " / ".join(l.strip()[:60] for l in lines2))
+        # R4: the headline blind spot. A bundle that LOST the key tag by rename keeps the SAME
+        # tag COUNT, so the count gate stays green -- only the require-tags gate catches it.
+        # Simulate: require the newest but build the tags list we pass WITHOUT it (count-equal
+        # to the clone because the clone still has both; the require list names the one we lost).
+        red3, _ = bb.rehearse_from_bundle(bundle, head, cnt, tags, "primary",
+                                          branch=branch, require_tags=["v-baseline-2026-01-01-b",
+                                                                       "v-baseline-2026-01-01-a"])
+        check("R4 require BOTH present baseline tags -> red == 0 (multi-tag require ok)",
+              red3 == 0, "red=%d" % red3)
+
+
 def track3_prune_union(bb):
     print("=== TRACK 3: prune_union E\u222aF single-trunk convergence (temp dirs, no E:/F:) ===")
     # Bundle filenames carry YYYYMMDD-HHMMSS so a lexical name sort == chronological. Build two
@@ -257,9 +340,12 @@ def main():
           hasattr(bb, "rehearse_from_bundle") and hasattr(bb, "main") and hasattr(bb, "prune_old"))
     check("prune_union + collect_bundles importable (E\u222aF single-trunk convergence API)",
           hasattr(bb, "prune_union") and hasattr(bb, "collect_bundles"))
+    check("latest_baseline_tag + rehearse require_tags param importable (key-tag gate API)",
+          hasattr(bb, "latest_baseline_tag"))
     track1_rehearse(bb)
     track2_main(bb)
     track3_prune_union(bb)
+    track4_require_tags(bb)
 
     print()
     if FAILURES:

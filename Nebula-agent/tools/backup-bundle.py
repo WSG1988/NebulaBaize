@@ -85,6 +85,33 @@ def collect_bundles(dest):
     return {os.path.basename(f): f for f in paths}
 
 
+def _baseline_date_key(name):
+    """Normalise a v-baseline-* tag name to a (Y, M, D) tuple for chronological ordering.
+    The repo carries TWO naming eras: legacy COMPACT dates (v-baseline-20261118-a, no dashes)
+    and the current DASHED form (v-baseline-2026-12-21-a). A plain lexical sort would rank a
+    compact 20261118 tag ABOVE a dashed 2026-12-21 one ("-" 0x2D < "1" 0x31), picking the WRONG
+    newest rollback point. Parsing the leading 8 digits (dashes optional) to (Y, M, D) fixes it."""
+    import re
+    m = re.match(r"v-baseline-(\d{4})-?(\d{2})-?(\d{2})", name)
+    if not m:
+        return (0, 0, 0)
+    return (int(m.group(1)), int(m.group(2)), int(m.group(3)))
+
+
+def latest_baseline_tag(tags):
+    """The most recent rollback point among a tag-name list, ordered by NORMALISED DATE then by
+    name. Same-date tags are broken by the raw-name lexical tail: a bare date sorts before its
+    -a/-b siblings, and within one same-date era (dashes are uniform there) the letter tail orders
+    correctly, so the lettered latest always wins. Returns None when there is no v-baseline-* tag
+    -> the require-tag gate is a no-op (a fresh / non-baseline repo stays green). This is the tag
+    the bundle MUST carry: silently losing the newest rollback point (a rename, a mis-prune, a
+    bundle built off the wrong ref) is exactly what a tag-COUNT check cannot catch."""
+    bl = [t for t in tags if t.startswith("v-baseline-")]
+    if not bl:
+        return None
+    return max(bl, key=lambda t: (_baseline_date_key(t), t))
+
+
 def prune_union(dests, keep):
     """Converge the E primary + F mirror to a SINGLE trunk timeline. The logical retention
     set is the newest `keep` bundle NAMES across the UNION of all drives (a bundle filename
@@ -117,7 +144,7 @@ def prune_union(dests, keep):
     return removed
 
 
-def rehearse_from_bundle(bundle, head, cnt, tags, label="primary", branch=None):
+def rehearse_from_bundle(bundle, head, cnt, tags, label="primary", branch=None, require_tags=None):
     """Clone-from-bundle rehearsal: clone `bundle` into a temp dir and prove it reproduces the
     repo exactly (same HEAD sha, same branch commit count, same tag count, current branch reachable).
     Returns (red, lines): red = number of failed checks (0 = green), lines = human-readable
@@ -149,6 +176,13 @@ def rehearse_from_bundle(bundle, head, cnt, tags, label="primary", branch=None):
         ("tag count matches", len(rtags) == len(tags), "%d == %d" % (len(rtags), len(tags))),
         ("%s reachable" % eff, rb == eff, rb),
     ]
+    if require_tags:
+        # Lock the PRESENCE of specific named rollback tags, not just the count: a rename /
+        # mis-prune that swaps one baseline tag for another keeps the count identical yet loses
+        # the key point -> this check is what catches it.
+        missing = [t for t in require_tags if t not in rtags]
+        checks.append(("required tag(s) present", not missing,
+                         "missing=%s" % (missing if missing else "none")))
     red = 0
     lines = []
     for name, ok, detail in checks:
@@ -201,6 +235,11 @@ def main():
     cnt = cnt.strip()
     _, tagraw = sh(["git", "tag", "-l"], cwd=repo)
     tags = [x for x in tagraw.splitlines() if x.strip()]
+    # The bundle MUST carry the newest rollback point; require it by NAME in every rehearsal so
+    # a future run that loses it (rename / wrong-ref bundle / mis-prune) turns RED even though the
+    # tag COUNT is unchanged.
+    key_tag = latest_baseline_tag(tags)
+    require_tags = [key_tag] if key_tag else None
 
     ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     os.makedirs(dest, exist_ok=True)
@@ -209,6 +248,7 @@ def main():
     print("repo    :", repo)
     print("HEAD    :", head)
     print("commits :", cnt, " tags:", len(tags))
+    print("key tag :", key_tag or "(none)")
     print("dest    :", dest)
 
     # 1) create the full bundle (all refs => self-contained, cloneable)
@@ -230,7 +270,7 @@ def main():
         return 1
 
     # 3) clone-from-bundle rehearsal -> prove the bundle reproduces the repo
-    red, lines = rehearse_from_bundle(bundle, head, cnt, tags, "primary", branch=branch)
+    red, lines = rehearse_from_bundle(bundle, head, cnt, tags, "primary", branch=branch, require_tags=require_tags)
     for ln in lines:
         print(ln)
     if red:
@@ -259,7 +299,7 @@ def main():
         # The mirror is only a real backup if the COPY is openable on the OTHER disk, not just
         # byte-identical. Run the SAME clone rehearsal against the F-side bundle: a drive that
         # silently corrupts, a partial write, an unfetchable clone all land here as RED.
-        mred, mlines = rehearse_from_bundle(mb, head, cnt, tags, "mirror(F)", branch=branch)
+        mred, mlines = rehearse_from_bundle(mb, head, cnt, tags, "mirror(F)", branch=branch, require_tags=require_tags)
         for ln in mlines:
             print(ln)
         if mred:
