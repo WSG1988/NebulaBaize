@@ -3962,7 +3962,7 @@ function autoCompactBlockReason() {
   if (!__SS().autocompact) return null;
   if (pendingCompact || autoCompactRetryTimer) return null;              // already acting on it
   if (!((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) || !((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0)) return null;
-  if (Math.max(((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0) || 0, engineRealTokensOf()) < (autoCompactThreshold() / 100) * ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0)) return null;   // neither this session nor the engine crossed: nothing to explain
+  if ((((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0) || 0) < (autoCompactThreshold() / 100) * ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0)) return null;   // 解耦：只看本会话是否越阈值（引擎占用不再参与，与触发口径一致）
   if (autoCompactCooldown > Date.now())
     return t("insp.compact.block.cooldown", { s: Math.ceil((autoCompactCooldown - Date.now()) / 1000) });
   if (messages.length <= 6) return t("insp.compact.block.shortchat");
@@ -3983,6 +3983,7 @@ function autoCompactThreshold() {
 // the trigger as max(per-session, engine-real) so a genuinely-full engine fires EARLY (fixes
 // "80% set, refused at 79%"), while a session that has not reported usage yet still never
 // self-compacts (that case is contention, handled by the upstream-refusal chain, not here).
+// NOTE 解耦 2026-12: 本函数不再参与 maybeAutoCompact 的压缩触发（见上），仅保留给面板/监控展示与历史测试。
 function engineRealTokensOf() {
   if (!engineMonitor || !engineMonitor.available) return 0;
   const r = +engineMonitor.engineRealTokens || 0;
@@ -4736,10 +4737,10 @@ function maybeAutoCompact() {
   // and only the cooldown is in the way, schedule one re-check for when it expires --
   // otherwise a failed/undone compaction leaves the bar red forever (2026-10 report
   // "crossed the threshold but never compacted").
-  // Trigger on the HIGHER of THIS session's prompt vs the engine's true cross-session occupancy
-  // (方案A). lastPromptTokens is still required so a brand-new session with no usage of its own
-  // never self-compacts just because OTHER sessions filled the engine pool (that is contention).
-  const triggerTok = Math.max(((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0) || 0, engineRealTokensOf());
+  // [解耦 2026-12 推翻方案A耦合] 压缩只看「本会话自己」的占用：triggerTok = 本会话 lastPromptTokens。
+  // 引擎跨会话 KV 占用不再参与本会话触发（那是引擎/网关层的资源争用，不该逼每条会话压自己；
+  // 且本引擎 total_slots=1，engineRealTokens 只是「唯一槽里上一个请求的 prompt 大小」，与本会话该不该压无关）。
+  const triggerTok = ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0) || 0;
   const pastThreshold = ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0) && ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("lastPromptTokens") : 0) && triggerTok >= (autoCompactThreshold() / 100) * ((typeof AppState !== "undefined" && AppState.get) ? AppState.get("maxCtx") : 0);
   if (autoCompactCooldown > Date.now()) {
     if (pastThreshold && !autoCompactRetryTimer)
