@@ -56,6 +56,28 @@ into the database. The exposed tools are:
 
 ---
 
+### Context-cost control: CREMATOR (惜字炉)
+
+The three stores **inject** knowledge into the context; CREMATOR does the opposite — it **folds history**
+sent back to the model to save window bytes. The two are complementary, together guarding the finite
+context window. During long sessions it “burns but keeps a copy,” three layers, each doing one job:
+
+| Layer | Name | What it folds | Default |
+|-------|------|---------------|---------|
+| Byte-identical tool-result dedup | **ink-saving / 省墨** | Repeated tool calls with identical args and byte-for-byte results | bar 384 B (tunable 64–8192) |
+| Fruitless-run seal | **dud-fold / 哑火折** | Runs of ≥2 zero-hit searches/recalls, folded to one line (first & last kept) | on |
+| Already-read result receipt | **recall-ledger / 回春账** | Old tool results a later turn already read, now useless for the next step, folded to a one-line receipt | on |
+
+No folded original is truly deleted — all three land in a **restorable ledger**: each fold keeps an id,
+and the body can be fetched back by `ledger#id` (the ledger rotates at an 8 MB cap). On by default, zero
+configuration — it saves when duplicates occur naturally, and **never manufactures duplicates just to
+save** (a manufactured second copy pays full cost into this round's context first — net loss). To really
+cut usage use “compact the conversation,” not manufacturing duplicates. The context-usage panel shows the
+running net saving.
+
+Implementation: `serve/web/app.js` (`dedupeEnabled` / `sealFruitlessSearches` / `parkFoldLedger`);
+ledger endpoint in `runtime/http_server.py`.
+
 ## 3. The three libraries (where durable memory goes)
 
 Durable, reusable memory is organized into three scoped libraries. Each is injected into future

@@ -16,7 +16,7 @@
 ## 文档索引
 
 - **[docs/self-drive.md](docs/self-drive.md)** — 「自主推进」5 项开关详解（界面名 / 默认值 / 触发时机 / 保险丝）
-- **[docs/MEMORY-GUIDE.md](docs/MEMORY-GUIDE.md)** — 记忆与经验如何随使用变得更懂你（三库生命周期与编排）
+- **[docs/MEMORY-GUIDE.md](docs/MEMORY-GUIDE.md)** — 记忆与经验如何随使用变得更懂你（三库生命周期与编排、含惜字炉（CREMATOR）可逆上下文折叠机制）
 - **[docs/long-running-commands.md](docs/long-running-commands.md)** — 编译 / 超大下载等长任务：超时单一真源联动（调一处 mcp.timeout_s）+ 后台分离发射与日志轮询范式
 
 ## 它凭什么不一样
