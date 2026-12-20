@@ -83,7 +83,7 @@
 
 > **数据来源**：上表数字由可复跑的探针脚本 [`Nebula-agent/tools/tool_count_probe.py`](Nebula-agent/tools/tool_count_probe.py) 现场实测——它按网关同款 `Executor` 拉起全部 MCP server 再计数（43 = 42 个 MCP 工具 + 1 个合成工具 `recall_tool_log`），token 为混合编码估算值。**工具数会随注册表增减而浮动**，跑一次该脚本即可重取最新快照。
 >
-> **版本与回滚点的数据源**：当前发布点为 [`v0.1.5.3`](https://github.com/WSG1988/NebulaBaize/releases/tag/v0.1.5.3)——在上一个有完整 CHANGELOG 条目与全套复验记录的发布点 `v0.1.5.2`（CHANGELOG `[0.1.5.2] - 2026-12-19`，commit `5179872`）之上的版本号 patch（左上角版本号与前端兜底同步，并含跨区召回按相关度自动判条数、采样抽屉召回上限可调框、sessions 读点接管批1 等累积改动）。变更明细见 [`CHANGELOG.md`](CHANGELOG.md)；最近一次带全套回归复验记录的发布点是 `v0.1.5.2`（`tools/run_tests.py --full` **418 PASS / 0 FAIL**，post-green 钩子 `VERDICT: TAG IS A WORKING ROLLBACK POINT (ALL GREEN)`）。它与回滚点账本 [`Nebula-agent/docs/baseline-tag-archive.md`](Nebula-agent/docs/baseline-tag-archive.md)（英文对照 `.en.md`）保持一致；release 点按惯例推远端，并另有 E·F 双盘 bundle 容灾。release 点与 baseline 点的区别（命名、是否推远端）在上述账本中逐条列明。
+> **版本与回滚点的数据源**：当前发布点为 [`v0.1.5.3`](https://github.com/WSG1988/NebulaBaize/releases/tag/v0.1.5.3)——在上一个有完整 CHANGELOG 条目与全套复验记录的发布点 `v0.1.5.2`（CHANGELOG `[0.1.5.2] - 2026-12-19`，commit `5179872`）之上的版本号 patch（左上角版本号与前端兜底同步，并含跨区召回按相关度自动判条数、采样抽屉召回上限可调框、sessions 读点接管批1 等累积改动）。变更明细见 [`CHANGELOG.md`](CHANGELOG.md) 的 `[0.1.5.3] - 2026-12-20` 段；最近一次带全套回归复验记录的发布点是 `v0.1.5.2`（`tools/run_tests.py --full` **418 PASS / 0 FAIL**，post-green 钩子 `VERDICT: TAG IS A WORKING ROLLBACK POINT (ALL GREEN)`）。它与回滚点账本 [`Nebula-agent/docs/baseline-tag-archive.md`](Nebula-agent/docs/baseline-tag-archive.md)（英文对照 `.en.md`）保持一致；release 点按惯例推远端，并另有 E·F 双盘 bundle 容灾。release 点与 baseline 点的区别（命名、是否推远端）在上述账本中逐条列明。
 
 ---
 
