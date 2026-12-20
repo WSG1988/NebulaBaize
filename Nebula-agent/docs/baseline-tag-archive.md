@@ -12,7 +12,7 @@
 baseline tag 的名字一律用 git 命令**实际运行时的系统真实日期**命名（先取所指 commit 的真实 ci 日定日、再续当日字母）。旧「按本账本『当前回滚点』速览节的业务记账日续字母」法**已废止**（主人 2026-12-04 首拍、2026-12-09 再次踩坑坐实：曾误按业务日打 12-10-a/-c 超前系统日一天的虚假日期、后改名 12-09-d/-e）。下方各历史节标题里的「业务记账日」仅为当时记账标签，与实际 tag 名的系统日并存属合理遗留（非错误）。门禁 `tests/test_tag_named_date_is_ci.py` + CI `.github/workflows/tag-named-date.yml` 在远端 push 时自动拦截「最新回滚点 tag 名日期 ≠ deref commit 真实系统日」的虚假日期。
 
 ## 当前回滚点（速览 · 以本节为准）
-> 当前发布点指针见下方独立节 `## v0.1.5（当前发布点）`：release 点 `v0.1.5`（commit `a48a59ebaf964fa34dd4483341bed8748789b564` = `a48a59e`），全套 --full 418 PASS / 0 FAIL，post-green 坐实 WORKING ROLLBACK POINT；release 点按惯例已推远端。
+> 当前发布点指针见下方独立节 `## v0.1.5.3（当前发布点）`：release 点 `v0.1.5.3`（commit `b0c8258c29fd663bd8fc71b1d692318b3cdb56bf` = `b0c8258`，源码版）；上一 release 点 `v0.1.5`（commit `a48a59e`，全套 --full 418 PASS / 0 FAIL，post-green 坐实 WORKING ROLLBACK POINT）。release 点 `v0.1.*` 按惯例已推远端。
 > 说明（-g deref 之后未命名新回滚点的两笔门禁 commit）= 最新回滚点 `v-baseline-2026-12-19-g`（deref `421f59a`）之后，本轮新增两笔门禁 commit 均未命名新字母回滚点、但已 push origin/main（behind 0）：①`3ab129f` test(memory): mergeScanCluster 合并落点补 E2E——真网关 mcp/call filesystem write/read 受 fs_allowed_roots 白名单落盘 + 端点回读闭环，`test_mem_scan_merge_e2e.py` MERGE-E2E 10 checks ALL GREEN；②`f074deb` test(memory): 记忆体检 C1/C2 补真像素门禁——`test_mem_scan_pixel.py`（复用 test_closeout_pixel 分层范式，真 Edge dump-dom 读生效层 accent-tint rgb(236,253,245)/被覆盖层 warn-tint rgb(255,246,224)/生效徽标 accent/被覆盖徽标 warn 边 computed 配色 + PNG 精确计数两 tint 像素 load-bearing 差分锁 FULL≥300/EMPTY≤50），PIXEL GATE OK、登记 run_tests SUITES 全集 + SLOW_SUITES。两 commit 已在 421f59a 之后的链上（阶段C卡片 `5b69f08` → merge_e2e `3ab129f` → 本像素门禁 `f074deb`）。是否续 `v-baseline-2026-12-19-h`（deref 取含 merge_e2e + 像素门禁的最终权威 HEAD `f074deb`）待主人拍板。
 > 当前最新回滚点 = `v-baseline-2026-12-20-j`（commit `e8d3fa2`，固化本轮 sessions 读点接管批1——app.js 顶层新增 `function __SESS()` 现取活访问器（镜像 `__SS`、`AppState.get("sessions")||sessions`、typeof 守卫非 col-0 boot-reach），把 23 处函数体内纯读 `sessions` 改走 `__SESS()`（findSession/saveSessions/工作区聚合/兄弟排序/批量选择删除/标题 find/`activeId[0]` 兜底等；声明·set-sync 写点·原地 mutate·注释不动），harness 适配镜像 settings 批1（`8b35dca`）给 9 个 boot app.js 测试的 `setSessions`/`setSeed` 补 `AppState.set("sessions", …)`；sessions 读点接管整体（写+读）闭环、视图簇唯一剩余前置清零）。`-i`（`be012da`）退居次位。
 > 当前最新回滚点（上一） = `v-baseline-2026-12-20-i`（commit `be012da`，固化本轮 B 档基建——把一次性补腿器 `_q_batch2.py` 扶正为可复用纯 stdlib 脚本 `tools/boot_leg_patcher.py`（按【单条 eval 拼接语句边界】判重的 app.js boot 链 eval 腿补丁器：每条链只看自己那条 concat 表达式决定缺哪些已拆模块腿；源码锁 readFileSync(app.js) 紧跟 . 的 grep 跳过永不补），配 `tests/test_boot_leg_patcher.py` 22 checks 全 PASS（含 T5b load-bearing DECOY：whole-file 前缀判重会让第二条 realm 链丢掉 app_calc 腿）并登记进 run_tests SUITES 主区；同轮把「切视图簇前置=AppState 读点接管」实测结论固化进 `docs/appstate-takeover-plan.md` §5.4 + `docs/app-module-split-plan.md` C 档 A2 止损节。tag 指向本轮最终权威功能 HEAD `be012da`。详见下方独立节）。`-h`（c7c70b8）退居次位
@@ -2892,6 +2892,22 @@ git checkout -b restore-v0.1.5 v0.1.5
 # 或只看不切：git show v0.1.5 --stat
 ```
 
+
+## v0.1.5.3（当前发布点）
+
+- 固化本轮发布 **NebulaBaize 0.1.5.3（源码版 / source-only）** 的最终权威 HEAD `b0c8258`：左上角版本号 `Nebula-agent/VERSION` 与前端 `serve/web/index.html` brand-version 兜底 `0.1.5.2`→`0.1.5.3`；`CHANGELOG.md` 新建 `## [0.1.5.3] - 2026-12-20` 段（Added：sessions 读点接管批1 + 跨区召回按相关度自动判条数；Changed：版本号 bump），中英 README 发布点叙事直引该段。
+- 本发布点为 `v0.1.5.2` 之上的版本号 patch；主要改动 sessions 读点接管批1（app.js `__SESS()` 访问器 + 23 处视图纯读改走 AppState seam + 9 harness 适配，视图簇唯一剩余前置清零）+ 跨区召回按相关度自动判条数 + 采样抽屉召回上限可调框，详见 CHANGELOG `[0.1.5.3]` 段。
+- **实测坐实**：版本号 bump + 文档叙事落账后 `tools/run_tests.py --quick` 全套 `REGRESSION: ALL GREEN`；README 中英一致性门禁 `test_disclaimer_parity` rc=0。（最近一次带全套 `--full` 418 PASS / 0 FAIL 复验记录的发布点是 `v0.1.5.2`。）
+- 与往常 baseline 不同，**release 点 `v0.1.*` 按惯例推远端**：`git push origin main`（`96de67d..b0c8258`）后 `git push -f origin v0.1.5.3`（**移指**：原 deref 在 `96de67d`，移到含完整 CHANGELOG `[0.1.5.3]` 条目的 `b0c8258` 使 tag 快照自洽；已推 annotated tag 的强制移动属破坏性操作、主人拍板）；`git ls-remote` 坐实远端 `refs/tags/v0.1.5.3^{}` = `b0c8258`。GitHub Release `v0.1.5.3` 已建（源码归档、GitHub 自动提供 Source code zip/tarball）。
+- 上一 release 点 `v0.1.5.2`（commit `21fb32e`，CHANGELOG `[0.1.5.2] - 2026-12-19`）退居历史；其上还有 `v0.1.5.1`、`v0.1.5`（账本另见 `## v0.1.5（当前发布点）` 节）。
+
+### 重建命令（如需精确还原当前发布点 v0.1.5.3）
+
+```bash
+git fetch --tags origin          # 远端已含该 tag
+git checkout -b restore-v0.1.5.3 v0.1.5.3
+# 或只看不切：git show v0.1.5.3 --stat
+```
 
 ## 已知不可归属孤儿桶（2026-12-18 实测穷尽三源 · 后续勿重查）
 
