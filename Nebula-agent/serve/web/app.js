@@ -1030,15 +1030,6 @@ function facts(el, rows) {
   el.innerHTML = rows.filter((r) => r[1] != null && r[1] !== "").map(([k, v, copy]) =>
     `<dt>${esc(k)}</dt><dd>${copy ? `<code>${esc(v)}</code><button class="st-btn st-btn--icon" data-copy="${esc(v)}" aria-label="${esc(t("ctx.copy"))}">${icon("copy")}</button>` : esc(v)}</dd>`).join("");
 }
-// INFO cvec=project:4-44[:singleL] | add:A-B | 0
-function projectionText(c) {
-  if (!c || c === "0" || c === 0) return null;
-  const [mode, range, single] = String(c).split(":");
-  const [a, b] = (range || "").split("-");
-  const modeTxt = mode === "project" ? t("mon.fact.proj.mode.project") : t("mon.fact.proj.mode.additive");
-  const singleTxt = single ? t("mon.fact.proj.single", {n: single.replace("single", "")}) : "";
-  return t("mon.fact.proj.desc", {mode: modeTxt, a, b, single: singleTxt});
-}
 function renderAbout(eng, hw, st) {
   const kv = {int8: "8-bit", q4_0: "4-bit (Hadamard-rotated)", fp16: "16-bit"}[eng.kv] || eng.kv;
   facts($("facts-engine"), [

@@ -366,3 +366,22 @@ function assistantMessages(m) {
   if (rest) out.push({role: "assistant", content: rest});
   return out;
 }
+
+// ---- C-tier pure i18n formatter: projectionText (2026-12-20): moved byte-identical from app.js ----
+// Builds the monitor cvec description string from a `project:A-B[:single]` code, with the ONLY non-parameter
+// dependency being the i18n translator t. It is pure (returns a string, no DOM, no shared-state mutation).
+// It is a `function` declaration (hoisted into the shared classic-script global lexical scope); its sole caller
+// in app.js is renderAbout, which fires ONLY on an About-tab switch -- never from a col-0 boot statement -- so
+// harnesses that boot app.js WITHOUT app_core never reach it and stay green, and the real page resolves it
+// unchanged since app_core.js loads before app.js. (Contrast: timeAgo/schedStatusSpan were left in app.js
+// because their render roots renderSessions/loadSchedule DO run at col-0 boot, and the ilog cell labels were
+// left in app.js because test_interrupt_log reaches ilogRowHtml via loadInterruptLog at runtime.)
+// INFO cvec=project:4-44[:singleL] | add:A-B | 0
+function projectionText(c) {
+  if (!c || c === "0" || c === 0) return null;
+  const [mode, range, single] = String(c).split(":");
+  const [a, b] = (range || "").split("-");
+  const modeTxt = mode === "project" ? t("mon.fact.proj.mode.project") : t("mon.fact.proj.mode.additive");
+  const singleTxt = single ? t("mon.fact.proj.single", {n: single.replace("single", "")}) : "";
+  return t("mon.fact.proj.desc", {mode: modeTxt, a, b, single: singleTxt});
+}
