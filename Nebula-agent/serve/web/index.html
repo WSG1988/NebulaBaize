@@ -1388,6 +1388,8 @@
              data-i18n-attr="placeholder:drawer.ctxrefbudget.ph,title:drawer.ctxrefbudget.tip">
       <span class="muted small" id="s-ctxrefbudget-warn" data-i18n="drawer.ctxrefbudget.range" style="display:block" hidden></span>
     </div>
+    <div class="toggle-row"><span><span data-i18n="drawer.ctxrefcross">跨工作区参考</span><br><span class="muted small" data-i18n="drawer.ctxrefcross.hint">开启：参考会话下拉额外列出其它工作区的会话（按工作区分组），注入摘要会标注来源区并提示其路径/约定不适用当前区。关闭（默认）：仅同工作区会话可参考。</span></span>
+      <button class="st-toggle" id="s-ctxrefcross" role="switch" aria-checked="false" aria-label="Cross-workspace reference"></button></div>
     <div class="st-field">
       <label class="st-label" for="s-csbudget"><span data-i18n="drawer.csbudget">压缩后摘要预算</span> <output data-i18n="drawer.csbudget.hint">每次压缩分段生成摘要的 token 上限；越大保留细节越多，仍远小于上下文窗口且被安全封顶</output> <output id="o-csbudget"></output></label>
       <input class="st-input" id="s-csbudget" type="number" min="1024" max="16384" step="512" placeholder="8192"

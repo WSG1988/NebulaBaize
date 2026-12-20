@@ -1618,7 +1618,7 @@ const DEFAULTS = {thinking: "low", temperature: 1.0, top_p: 0.95, top_k: 20, max
                   maxCeiling: "", thinkBudget: "", answerFloor: "16384", recallMax: 5,
                   autoMemory: true, autoRulesMemory: true, memCompactIdleSec: MEM_FIELD_SPECS.memCompactIdleSec.def, memActivityGraceSec: MEM_FIELD_SPECS.memActivityGraceSec.def, memRulesMaxLines: MEM_FIELD_SPECS.memRulesMaxLines.def, memKbMaxLines: MEM_FIELD_SPECS.memKbMaxLines.def, memExpMaxLines: MEM_FIELD_SPECS.memExpMaxLines.def, memTierWindow: MEM_FIELD_SPECS.memTierWindow.def, memSelfCiteMinLen: MEM_FIELD_SPECS.memSelfCiteMinLen.def, memSelfUpMax: MEM_FIELD_SPECS.memSelfUpMax.def, fullModeMaxTurns: MEM_FIELD_SPECS.fullModeMaxTurns.def, fullModeMaxMinutes: MEM_FIELD_SPECS.fullModeMaxMinutes.def, ledgerCapMb: MEM_FIELD_SPECS.ledgerCapMb.def, autosteps: false, autostepsRec: true, autoResumeProposal: false, autoFullMode: false, autoresume: true, compactResume: true, stepsFold: true, autoVoteUp: true, autoVoteDown: false, toolRunOpen: false, debugFold: true, memFold: false,
 ledgerShowCards: false, memSelfEvalMode: "vote",   // RL Gap B: off | readonly | vote. 2026-12-18 主人拍板: 出厂默认改为「写入提权」(高置信自评引用折进注入提权、绝不进淘汰)
-                  autoresumeMax: 24, emptyRoundMax: 12, contentionMax: 2, earlyDoneCap: 3, ctxRefBudget: 6000, compactSummaryBudget: 8192, hideavoid: true, autoVerifyFix: true, defaultsVersion: 2, personaHeight: 0,
+                  autoresumeMax: 24, emptyRoundMax: 12, contentionMax: 2, earlyDoneCap: 3, ctxRefBudget: 6000, ctxRefCrossWs: false, compactSummaryBudget: 8192, hideavoid: true, autoVerifyFix: true, defaultsVersion: 2, personaHeight: 0,
                    sidebarTabs: ["chat", "spark", "debug", "memory", "schedule", "monitor", "about", "donate"],
                    storageLimitMb: 200};
 // F1: always-on base system prompt. Fixes the gap where, with no workspace selected, the model got
@@ -5725,10 +5725,16 @@ function ctxRefForSession(sess) {
   if (!sess || !sess.ctxRefId) return "";
   const ref = findSession(sess.ctxRefId);
   if (!ref || ref.id === sess.id) return "";
-  if (wsKey(ref.workspace) !== wsKey(sess.workspace)) return "";   // 仅允许同工作区
+  const cross = (__SS().ctxRefCrossWs === true);
+  const isCross = wsKey(ref.workspace) !== wsKey(sess.workspace);
+  if (isCross && !cross) return "";   // 跨工作区仅在开关 ON 时放行
   const sum = ctxRefSummaryText(ref);
   if (!sum) return "";
   const title = sessionTitle(ref) || ref.id;
+  if (isCross) {
+    const src = wsLabel(ref.workspace) || ref.workspace;
+    return "\u3010\u6765\u81ea\u53e6\u4e00\u5de5\u4f5c\u533a\u300c" + src + "\u300d\u4f1a\u8bdd\u300c" + title + "\u300d\u7684\u5386\u53f2\u6458\u8981\uff08\u53ea\u8bfb\u53c2\u8003\uff1b\u8be5\u5de5\u4f5c\u533a\u7684\u8def\u5f84/\u76ee\u5f55\u7ea6\u5b9a\u4e0d\u9002\u7528\u5f53\u524d\u533a\uff0c\u4ec5\u4f5c\u601d\u8def\u53c2\u8003\uff09\u3011\n" + sum;
+  }
   return "\u3010\u6765\u81ea\u540c\u5de5\u4f5c\u533a\u4f1a\u8bdd\u300c" + title + "\u300d\u7684\u5386\u53f2\u6458\u8981\uff08\u53ea\u8bfb\u53c2\u8003\uff09\u3011\n" + sum;
 }
 // 填充 composer 里的参考会话选择器：只列同工作区的其他会话（按 taskOrder 排），并回填当前选中项。
@@ -5738,16 +5744,29 @@ function fillCtxRefSelect() {
   const act = activeSession();
   if (!act || !act.workspace) { sel.innerHTML = ""; sel.disabled = true; if ($("ctx-ref-label")) $("ctx-ref-label").hidden = true; return; }
   sel.disabled = false;
-  const others = __SESS().filter((s) => s.id !== act.id && wsKey(s.workspace) === wsKey(act.workspace)).sort(taskOrder);
+  const cross = (__SS().ctxRefCrossWs === true);
+  const ak = wsKey(act.workspace);
+  const same = __SESS().filter((s) => s.id !== act.id && wsKey(s.workspace) === ak).sort(taskOrder);
+  const crossList = cross ? __SESS().filter((s) => s.id !== act.id && wsKey(s.workspace) !== ak).sort(taskOrder) : [];
   // 空值项（value=""）语义是「不参考任何其它会话」：措辞随列表是否有可选项二分——
   // 有可选项时它是「仅用本会话·不跨会话」这个明确动作；无可选项时才提示「暂无·请先新建」。
   // 否则有可选会话却仍显示「暂无」会自相矛盾，用户分不清该选哪个（2026-11-29 报告）。
-  const noneKey = others.length ? "chat.ctxref.selfonly" : "chat.ctxref.none";
+  const selectable = same.length + crossList.length;
+  const noneKey = selectable ? "chat.ctxref.selfonly" : "chat.ctxref.none";
   let html = '<option value="">' + esc(t(noneKey)) + "</option>";
-  for (const s of others) html += `<option value="${esc(s.id)}">${esc(sessionTitle(s) || s.id)}</option>`;
+  if (same.length) {
+    html += '<optgroup label="' + esc(wsLabel(act.workspace) || t("chat.ctxref.grp.same")) + '">';
+    for (const s of same) html += `<option value="${esc(s.id)}">${esc(sessionTitle(s) || s.id)}</option>`;
+    html += "</optgroup>";
+  }
+  if (crossList.length) {
+    html += '<optgroup label="' + esc(t("chat.ctxref.grp.cross")) + '">';
+    for (const s of crossList) html += `<option value="${esc(s.id)}">${esc(sessionTitle(s) || s.id)} · ${esc(wsLabel(s.workspace) || s.workspace)}</option>`;
+    html += "</optgroup>";
+  }
   sel.innerHTML = html;
   const cur = act.ctxRefId || "";
-  if (others.some((s) => s.id === cur)) sel.value = cur;
+  if (same.some((s) => s.id === cur) || crossList.some((s) => s.id === cur)) sel.value = cur;
   else { sel.value = ""; act.ctxRefId = ""; }   // 清掉失效的跨工作区残留
   syncCtxRefLabel();
 }
@@ -12286,6 +12305,7 @@ function loadDrawer(s = __SS()) {
   if ($("s-selfeval")) $("s-selfeval").value = (s.memSelfEvalMode === "vote" ? "vote" : (s.memSelfEvalMode === "readonly" ? "readonly" : "off"));
   $("s-toolrunopen").setAttribute("aria-checked", String(s.toolRunOpen === true));
   if ($("s-ledgershow")) $("s-ledgershow").setAttribute("aria-checked", String(s.ledgerShowCards === true));
+  if ($("s-ctxrefcross")) $("s-ctxrefcross").setAttribute("aria-checked", String(s.ctxRefCrossWs === true));
   $("s-dedupeon").setAttribute("aria-checked", String(s.dedupeOn !== false));
   if ($("s-dedupebar")) $("s-dedupebar").value = (+s.dedupeBar >= DEDUP_BAR_MIN && +s.dedupeBar <= DEDUP_BAR_MAX) ? +s.dedupeBar : DEDUP_BAR_BYTES_DEF;
   if ($("s-stalebar")) $("s-stalebar").value = (+s.staleBar >= STALE_BAR_MIN && +s.staleBar <= STALE_BAR_MAX) ? +s.staleBar : STALE_BAR_BYTES_DEF;
@@ -12517,6 +12537,7 @@ $("s-autovote").onclick = () => $("s-autovote").setAttribute("aria-checked", Str
 if ($("s-autovotedown")) $("s-autovotedown").onclick = () => $("s-autovotedown").setAttribute("aria-checked", String($("s-autovotedown").getAttribute("aria-checked") !== "true"));
 $("s-toolrunopen").onclick = () => $("s-toolrunopen").setAttribute("aria-checked", String($("s-toolrunopen").getAttribute("aria-checked") !== "true"));
 if ($("s-ledgershow")) $("s-ledgershow").onclick = () => $("s-ledgershow").setAttribute("aria-checked", String($("s-ledgershow").getAttribute("aria-checked") !== "true"));
+if ($("s-ctxrefcross")) $("s-ctxrefcross").onclick = () => $("s-ctxrefcross").setAttribute("aria-checked", String($("s-ctxrefcross").getAttribute("aria-checked") !== "true"));
 $("s-dedupeon").onclick = () => $("s-dedupeon").setAttribute("aria-checked", String($("s-dedupeon").getAttribute("aria-checked") !== "true"));
 $("s-debugfold").onclick = () => $("s-debugfold").setAttribute("aria-checked", String($("s-debugfold").getAttribute("aria-checked") !== "true"));
 $("s-memfold").onclick = () => $("s-memfold").setAttribute("aria-checked", String($("s-memfold").getAttribute("aria-checked") !== "true"));
@@ -12680,6 +12701,7 @@ $("s-apply").onclick = async () => {
               memSelfEvalMode: $("s-selfeval") ? $("s-selfeval").value : "off",
               toolRunOpen: $("s-toolrunopen").getAttribute("aria-checked") === "true",
               ledgerShowCards: $("s-ledgershow") ? $("s-ledgershow").getAttribute("aria-checked") === "true" : false,
+              ctxRefCrossWs: $("s-ctxrefcross") ? $("s-ctxrefcross").getAttribute("aria-checked") === "true" : false,
               debugFold: $("s-debugfold").getAttribute("aria-checked") === "true",
               dedupeOn: $("s-dedupeon").getAttribute("aria-checked") === "true",
               dedupeBar: (function () { const v = Math.round(+($("s-dedupebar").value)); return (v >= DEDUP_BAR_MIN && v <= DEDUP_BAR_MAX) ? v : DEDUP_BAR_BYTES_DEF; })(),
