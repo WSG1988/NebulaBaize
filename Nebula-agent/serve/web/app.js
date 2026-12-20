@@ -4786,7 +4786,7 @@ async function maybeAutoLearn(m) {
       await fsWrite(path, note);                              // throws when the write fails
       await mcpCall("memory", "ingest", {path, source: src}); // throws when the tool fails
     };
-    const delays = [2500, 4000];   // 两次退避 → 共 3 次尝试，覆盖网关重启窗口
+    const delays = [3000, 5000];   // 两次退避 → 共 3 次尝试，覆盖更慢冷启动机的网关重启窗口
     let lastErr;
     for (let attempt = 0; attempt <= delays.length; attempt++) {
       try {
@@ -4795,7 +4795,11 @@ async function maybeAutoLearn(m) {
         return;
       } catch (e) {
         lastErr = e;
-        if (attempt < delays.length) await new Promise((r) => setTimeout(r, delays[attempt]));
+        if (attempt < delays.length) {
+          // G5: 退避期间给一次 info 轻提示——让用户知道沉淀正在重试而非卡死（杀 8099 换血窗口内）。
+          toast("info", t("toast.learn.retry"), "", 2500);
+          await new Promise((r) => setTimeout(r, delays[attempt]));
+        }
       }
     }
     toast("warn", t("toast.learn.fail"), (lastErr && lastErr.message) || "", 5000);
