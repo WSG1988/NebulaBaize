@@ -112,6 +112,8 @@ C 档前置闸门已建、真拆已开始，按「0 引用起步→逐个读研�
 
 > 🚫 **数组型状态 `const` 局部遮蔽接管模型已证伪（2026-12-08，messages 试水实测）**：owner 拍板续做 `messages` 接管时，曾试「逐函数注入 `const messages = AppState.get("messages")`（局部遮蔽顶层 `let`）+ typeof 守卫 + 顶层活别名降级」。三轮证伪层层递进——① 38 处裸 `AppState.get` 令「不加载 app_core 的 harness」（test_thinking/test_nebula 等）抛 `AppState is not defined`（加 typeof 守卫修复）；② 含「整体重赋值 `messages = 新数组`」的函数里 `const` 不可写，抛 `Assignment to constant variable`（撤 7 个）；③ `async` 函数里 `const messages` 是**函数入口时刻的数组快照**，`await` 跨点后顶层 `let` 已被整体重赋值换新数组、局部 const 仍指旧数组，渲染时序错乱致空 bubble（撤 10 个）。最后**二分坐实**：half1(10)/half2(11)/别名各自单独注入都不崩、全 21 叠加才崩。根因定论：`messages` 被 stream/compact **异步渲染链**密集读写、await 跨点整体换引用，`const` 入口快照对这类高频异步数组**本质不适用**。故数组型状态接管必须用**读点现取**（每个读点写 `(typeof AppState!=="undefined"&&AppState.get&&AppState.get("messages"))||<降级>`、每次求值现读 seam 最新引用），**绝不可用 const 局部遮蔽**。`settings`（对象，整体重赋值仅 2 处已 set-sync、属性写全是 mutate 同引用）与标量（maxCtx/activeId 等）无此坑，读点现取成立；唯一铁律仍是「typeof 守卫 + 绝不 col-0 boot-reach」。详见 `docs/messages-readthrough-takeover.md`（+ `.en.md`）。
 
+
+> ⚠️ **切视图簇（renderSessions + renderSpark 簇 20 叶）实测已触及 AppState 前置债、A2 止损（2026-12-21，主人拍板）**：尝试把 `renderSessions` 闭包整簇（含 renderSpark 共 20 个视图渲染叶）byte-identical 搬入新建 `view_sessions.js`（紧邻 app.js 之前同 realm 加载，模拟真实相邻 script）、并给 186 个异质 boot 链批量补腿后，全套金标准仍残 26 FAIL。实测定位四类固有连锁：① 提前加载改变 app.js 顶层副作用顺序致行为断言漂移（boot 不崩但 got low）；② boot+bootLean 同 window 各补 calc 致 TOOLCALL_TAG_RE 重复声明；③ renderSessions 体内引 8 个 app.js 顶层可变 let（sessions/workspaces/sparkFilter 等）跨 realm 需先经 AppState seam 收态才根治；④ index_verinject（锁恰好 7 个 ?v= 戳，第 8 个正当推翻）+ tri_party baseline 等跨文件门禁联动。结论：瘦 252 行不抵「改全局初始化时序 + AppState 收态 + 186 链 realm 化」这笔前置债，故 A2 止损回退到 52d259d 全绿；补腿器与 view_sessions 实验作为日后正式做 AppState 收态时的可复用基建经验沉淀。
 ## 每阶段统一纪律（沿用既有铁律）
 
 1. 改 app.js 前先备份 `app.js.bak-<主题>`。
