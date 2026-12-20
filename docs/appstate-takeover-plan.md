@@ -106,6 +106,16 @@ lastPromptTokens 是 lastCacheTokens 的同 let 行姊妹，按 §5.1 同法退�
 ### §5.3 maxCtx 标量接管实测结论（2026-12-08，commit `74ae702`，未单独打 baseline tag）
 maxCtx 是阶段 2「按形态分批退役」的首个**标量 number**。接管前为渐进登记双写（register 快照 + 每赋值 set-sync，词法 let 仍读写）；接管后声明注释化 / register 初值 0 / 2 写点直接 set(…,新值)（__mxEng/_declW）/ **36 读点走 AppState.get**（带最外层括号修 `!GET ?` 优先级；按出现次数计因部分行一行含 2 读点）。number 是值类型 → seam 不活引用跟随，故每写点必显式 set 新值（无 set-sync）。实测 harness 适配面 = **11 个**（7 boot 型补 app_core.js 链 + setMaxCtx 走 seam；4 假作用域型扩展现有 mock 加 maxCtx 分支）。给 boot harness 补 app_core 链使 compact_target/compact_fallback 成「新链」→ 同 commit 登记进 `_tri_party_baseline.json`（T3）。门禁 test_app_core_contract L17 翻正锁「register 0 + 2 写 + 36 读次数 + 词法退役」含接管专属 decoy。全套回归 ALL GREEN。**尚未退役**：settings（~150 读点，适配面最大）/ messages（数组 94 读 + 20 赋值 + 8 原地 mutate）/ activeId / sessions。
 
+### §5.4 视图簇切换实测结论（2026-12-21，A2 止损；结论登记在 split-plan C 档 commit `53ed2b9`，本次实验未单独打 tag）
+主人拍板试切 C 档视图簇（阶段 3 预演）：把 `renderSessions` 闭包整簇（含 `renderSpark` 共 20 视图渲染叶）byte-identical 搬入新建 `view_sessions.js`（紧邻 app.js 之前、同 realm 连续加载，模拟真实相邻 `<script>` 的全局词法可见），并给 186 个异质 boot 链批量补腿后，全套金标准仍残 26 FAIL。四类固有连锁实测定位：
+- ① **提前加载改变 app.js 顶层副作用顺序** → 行为断言漂移（boot 不崩但取值 `got low`）。邻接同 realm 只能消 `renderSessions is not defined`，消不了时序漂移。
+- ② **boot+bootLean 两条链 eval 进同一 window、各补一次 app_calc** → `TOOLCALL_TAG_RE already declared`（补腿器按「整个文件前缀」判重跨了不同 realm 的链，需改「按语句边界」判重，仍难一把区分同 window 多链）。
+- ③ **`renderSessions` 体内引 8 个 app.js 顶层可变 `let`**（sessions / workspaces / sparkFilter / looseCollapsed / batchMode / sparkSortMode / sparkGroupsCollapsed / batchSel 等）跨 realm TDZ——**需先经 §4 接管期把读点改走 seam 才根治**。
+- ④ index_verinject（锁恰好 7 个 `?v=` 戳，第 8 个正当推翻）+ tri_party baseline 等**跨文件门禁联动**。
+
+**核心结论（固化本立项判据）**：本文 §1「收态试点七步已收官」是**双写**态（试点只 `register` + 写点 `set-sync`，**读点不收**、`let` 词法绑定仍在 app.js realm）。视图簇切出的真正前置是 **§4/§5 阶段 2「接管期」按形态把读点也改走 seam、退役冗余 `let`**——只有读点退役后，视图函数才不再够不到 app.js 顶层词法、才能跨 realm 搬出而不 TDZ。故「切视图簇」排在阶段 2 之后：必须先做完相关状态的读点接管（尤其 `sessions`/`settings` 这些视图直读的高读点状态），再切簇。瘦 252 行不抵「改全局初始化时序 + 读点接管 + 186 链 realm 化 + 多门禁联动」这笔前置债，故本次 **A2 止损**回退到 52d259d 全绿；补腿器（按语句边界判重的 batch2，已扶正为 `tools/` 可复用脚本 + 纯 stdlib 单测登记 run_tests）与 view_sessions 实验作为日后阶段 2 完成、正式做阶段 3 时可复用基建沉淀。与 `docs/app-module-split-plan.md` C 档进度节互为引用。
+
+
 2. **阶段 1 · harness 适配层先行（关键前置）**：在退役任何 `let` 前，先建一个 realm 内的读点适配——要么把所有 jsdom harness 的断言从读 realm 顶层 `let`（`settings`/`messages`/…）改读 `AppState.get(...)`，要么在 harness boot 后注入别名 `let settings = AppState.get("settings")` 桥接。判据：现有 ~90+ harness 逐个跑 GREEN。**这一步是接管期的真正主成本**（收态期只登记、harness 零改动；接管期 harness 是要偿还的债）。
 
 3. **阶段 2 · 按形态分批退役 let 双写**：
