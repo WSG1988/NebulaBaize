@@ -91,7 +91,7 @@ messages = newArray;   if (typeof AppState !== "undefined" && AppState.set) AppS
 | 阶段 0（lastCacheTokens 接管试水） | `v-baseline-2026-12-07-n` | ✅ **已落地（2026-12-08）**——见 §5.1 实测结论 |
 | 阶段 1（harness 适配层先行） | 未单独打 tag（`6fe42f5` 功能 commit；最近 baseline `-o` 指向其前的收态规则落账 `aacb1b5`，非本接管本身） | 🟡 **已开工（2026-12-08）**——lastPromptTokens（lastCacheTokens 同 let 行姊妹）退役 let 双写；实测适配 11 个 harness（boot 真 app.js 4 + 假作用域 seam mock 7）。见 §5.2 |
 | 阶段 2（按形态分批退役 let 双写） | `v-baseline-2026-12-07-p/-q/-r`（settings 接管三批，已真打，非预留） | 🟡 **进行中（2026-12-08）**——maxCtx 标量（`74ae702`，36 读走 seam + 2 写 set 新值 + register 0）**已退役**；`settings` 对象读点接管**三批已全部完成**（批1 `8b35dca` / tag `-p`：同步纯读 70 读点走 `__SS()` seam；批2 `5093b06` / tag `-q`：4 个 async 读函数读点走 seam；批3 `fc775b7` / tag `-r`：常规执行路径读点统一走 seam、退役 let 双写降级别名保留）。余 `sessions`/`activeId` 待接管（sessions 视图直读高读点，是切 view 簇的唯一剩余前置）。见 §5.3 |
-| 阶段 3（视图函数按接缝批量搬出） | `v-baseline-2026-12-07-q` | ⏳ 未开工（预留） |
+| 阶段 3（视图函数按接缝批量搬出） | 无专属 tag（原预留的 `-q` 已被阶段 2 settings 接管批2 `5093b06` 占用，见 §5.3） | ⏳ **未开工**（视图函数 seam 批量搬出尚未启动；git log 实测：12-07 之后仅有 linkifyUrls 单叶子搬出的 boot 修复 `6ceae32` 与 boot 链适配清单 `b9f0732`，无阶段 3 批量搬出 commit。前置 = sessions 读点接管未完，见 §5.3/§5.4） |
 
 > 若后续新增工作线插入字母（如别线先落 `-n`），本立项四枚字母整体后移，账本续字母即可；预占的语义是「这四阶段各会产一枚 tag」，不是硬绑死字母本身。
 
