@@ -409,5 +409,5 @@ baseline 账本「速览最新回滚点」指针行正文绝不能含「上一�
 接「按引用缓存 flatten 结果」的原语到行级循环时，调用点读 settings 用 __SS().field（与同作用域既有 memCompactLLM 读法一致），勿臆造 getter 名
 验证「默认 OFF 的 opt-in 链惰性不触发」用行为级差分门禁：从真实源码抽 gate 块(if flag){...}逐 free var 注入成 AsyncFunction，单
 …[truncated to 60000 chars]
-(FULL output saved as tool-log id=tl_80ce336546e7; call recall_tool_log("tl_80ce336546e7") to read all 60295 chars)
-回填文档进度表/账本措辞前一律实测坐实（git log 取真实 commit + git tag --points-at 坐实 tag 是否真打及指向），不凭记忆或文档旧措辞落笔；发现文档把「已真打的 tag」误记成「预留名」属同类滞后，据实纠正
+发版时 CHANGELOG 段与 README 直引的先后铁律：先补 CHANGELOG 真实段并读回坐实存在，再改 README 直引该段，最后才改 README 引用——避免 README 直引悬空
+CHANGELOG.md 为单版中英混排（i/lf w/lf 纯 LF，无 .en 对照版），不同于 README/baseline 账本的中英双版；脚本编辑按 LF 处理
