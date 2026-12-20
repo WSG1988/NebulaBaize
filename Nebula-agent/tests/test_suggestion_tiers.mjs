@@ -167,7 +167,7 @@ console.log("\n=== 6: proposal 决策卡三档 ===");
     ] };
   const host = doc.createElement("div");
   host.innerHTML = api.proposalCardHtml(p, 0);
-  const rows = qsa(host, ".proposal__opts tbody tr");
+  const rows = qsa(host, ".proposal__opts .proposal__opt");   // 2026-12-20 混合体：选项改为可展开芯片行
   check("三个选项行都渲染", rows.length === 3, `n=${rows.length}`);
   const recRow = host.querySelector(".proposal__opt--rec");
   const avRow = host.querySelector(".proposal__opt--avoid");

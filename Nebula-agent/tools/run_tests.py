@@ -584,6 +584,8 @@ SUITES = [
 
     "tests/test_suggestion_tiers.mjs",  # 2026-10-20: 建议三档（推荐/可选/不推荐）解析+渲染+proposal+i18n
 
+    "tests/test_proposal_hybrid_jsdom.mjs",  # 2026-12-20 PROPOSAL HYBRID: decision-card options render as next-steps-style expandable chip rows (collapsible like a step, expands to pros/cons), container is a div not a 4-col table; locks no-table-form regression (no tbody/th) + arg-col headers + flat option for empty pros/cons
+
     "tests/test_format_fence_differential.mjs",  # 2026-10-23: FORMAT-ROOT-CAUSE differential gate (inline-mention->0 chips vs standalone fence->4 chips, four tier groups)
 
     "tests/test_closeout_backstop.mjs",   # 2026-11-02: closing-out backstop (B mechanism) -- all-ticked plan OR live decision card + empty steps -> minimal reminder visible; plain empty stays hidden (keeps hidden-on-empty gates green); differential A/B/C/D + i18n pair

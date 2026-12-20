@@ -3514,7 +3514,12 @@ function proposalCardHtml(p, gi) {
   const next = p.next ? `<div class="proposal__next"><b>${esc(t("proposal.next"))}：</b>${esc(p.next)}</div>` : "";
   let opts = "";
   if (p.options && p.options.length) {
-    opts = `<table class="proposal__opts"><thead><tr><th>${esc(t("proposal.option"))}</th><th>${esc(t("proposal.verdict"))}</th><th>${esc(t("proposal.pros"))}</th><th>${esc(t("proposal.cons"))}</th><th></th></tr></thead><tbody>` +
+    // Hybrid (owner ratified 2026-12-20): options render as next-steps-style chip rows, NOT a
+    // 4-column table. Collapsed = one light row per option (left colour bar + label + verdict badge
+    // + adopt button) exactly like a suggestion step; expanding the <details> reveals the pros/cons
+    // "arguments" the steps cannot hold. Keeps every existing tier/adopt class (opt--rec/--avoid,
+    // verdict--rec/--avoid, data-prop-act=adopt) so adoption wiring + tier semantics stay intact.
+    opts = `<div class="proposal__opts">` +
       p.options.map((o, oi) => {
         const pros = Array.isArray(o.pros) ? o.pros.map((x) => `<li>${esc(x)}</li>`).join("") : (o.pros ? `<li>${esc(o.pros)}</li>` : "");
         const cons = Array.isArray(o.cons) ? o.cons.map((x) => `<li>${esc(x)}</li>`).join("") : (o.cons ? `<li>${esc(o.cons)}</li>` : "");
@@ -3527,10 +3532,21 @@ function proposalCardHtml(p, gi) {
         const verdict = o.verdict ? `<span class="proposal__verdict${verdictCls}">${esc(verdictTxt)}</span>` : "";
         const rowCls = rec ? "proposal__opt--rec" : (avoid ? "proposal__opt--avoid" : "");
         const btnCls = rec ? "st-btn--primary" : "st-btn--ghost";
-        return `<tr class="${rowCls}"><td>${esc(o.label || ("#" + (oi + 1)))}</td><td>${verdict}</td>` +
-          `<td><ul class="proposal__list">${pros}</ul></td><td><ul class="proposal__list">${cons}</ul></td>` +
-          `<td><button type="button" class="st-btn st-btn--sm ${btnCls}" data-prop="${gi}" data-opt="${oi}" data-prop-act="adopt">${esc(t("proposal.adopt"))}</button></td></tr>`;
-      }).join("") + `</tbody></table>`;
+        const hasArgs = pros || cons;
+        // Collapsed summary mirrors a next-step chip; the <details> body holds the pros/cons columns.
+        const head = `<summary class="proposal__opt-head"><span class="proposal__opt-label">${esc(o.label || ("#" + (oi + 1)))}</span>` +
+          verdict +
+          `<button type="button" class="st-btn st-btn--sm ${btnCls}" data-prop="${gi}" data-opt="${oi}" data-prop-act="adopt">${esc(t("proposal.adopt"))}</button></summary>`;
+        const argBody = hasArgs
+          ? `<div class="proposal__arg"><div class="proposal__arg-col"><b>${esc(t("proposal.pros"))}</b><ul class="proposal__list">${pros}</ul></div>` +
+            `<div class="proposal__arg-col"><b>${esc(t("proposal.cons"))}</b><ul class="proposal__list">${cons}</ul></div></div>`
+          : "";
+        // Options with arguments are expandable <details>; argument-less ones render as a plain row (no toggle).
+        if (hasArgs) {
+          return `<details class="proposal__opt ${rowCls}"${rec ? " open" : ""}>${head}${argBody}</details>`;
+        }
+        return `<div class="proposal__opt ${rowCls} proposal__opt--flat">${head}</div>`;
+      }).join("") + `</div>`;
   }
   const saved = p.savedFile ? `<div class="proposal__saved">📄 ${esc(p.savedFile)}</div>` : "";
   return `<details class="proposal"${p._open ? " open" : ""} data-prop="${gi}">` +

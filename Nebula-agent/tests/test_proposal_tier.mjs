@@ -10,7 +10,7 @@
   没有「推荐」选项时，所有行都保持中性。
 
 锁住的契约：
-  1. 推荐选项所在 <tr> 带 proposal__opt--rec，且标签正确；
+  1. 推荐选项所在芯片行 .proposal__opt--rec 带该 class，且标签正确（2026-12-20 混合体：选项由 4 列表格改为 next-steps 式可展开芯片行，故容器选择器由 tr 改为 .proposal__opt）；
   2. 推荐选项的 verdict 单元格带 proposal__verdict--rec 徽标，文案=「推荐」(zh)/"Recommended"(en)；
   3. 推荐行的「采纳」按钮是 st-btn--primary（绿），其余行是 st-btn--ghost（次级）；
   4. 没有任何「推荐」选项时，不存在 proposal__opt--rec；
@@ -81,16 +81,16 @@ console.log("\n=== 1: 含「推荐」选项 → 绿档分色 ===");
   }];
   const { box } = renderProposal(proposals);
   check("面板可见", box && box.hidden === false);
-  const rows = qsa(box, ".proposal__opts tbody tr");
+  const rows = qsa(box, ".proposal__opts .proposal__opt");
   check("两张选项卡都在", rows.length === 2, `n=${rows.length}`);
-  const recRow = box.querySelector("tr.proposal__opt--rec");
+  const recRow = box.querySelector(".proposal__opt--rec");
   check("推荐行带 proposal__opt--rec", !!recRow);
-  check("推荐行正是「方案A」", recRow && recRow.children[0].textContent.trim() === "方案A", recRow && recRow.children[0].textContent);
+  check("推荐行正是「方案A」", recRow && recRow.querySelector(".proposal__opt-label").textContent.trim() === "方案A", recRow && recRow.querySelector(".proposal__opt-label").textContent);
   const recBadge = recRow && recRow.querySelector(".proposal__verdict--rec");
   check("推荐行 verdict 为实心「推荐」徽标", !!recBadge && recBadge.textContent.trim() === "推荐", recBadge && recBadge.textContent);
   check("推荐行「采纳」按钮是主按钮（绿）", recRow && recRow.querySelector("[data-prop-act=adopt]").classList.contains("st-btn--primary"));
   const other = rows.find((r) => !r.classList.contains("proposal__opt--rec"));
-  check("另一行不是推荐行（保持次级）", !!other && other.children[0].textContent.trim() === "方案B");
+  check("另一行不是推荐行（保持次级）", !!other && other.querySelector(".proposal__opt-label").textContent.trim() === "方案B");
   check("另一行的「采纳」按钮是幽灵按钮", other && other.querySelector("[data-prop-act=adopt]").classList.contains("st-btn--ghost"));
   check("另一行 verdict 显示原始文案「备选」", other && other.querySelector(".proposal__verdict").textContent.trim() === "备选", other && other.querySelector(".proposal__verdict").textContent);
 }
@@ -106,8 +106,8 @@ console.log("\n=== 2: 无「推荐」选项 → 全中性 ===");
     ],
   }];
   const { box } = renderProposal(proposals);
-  check("没有任何 proposal__opt--rec 行", box.querySelectorAll("tr.proposal__opt--rec").length === 0);
-  const rows = qsa(box, ".proposal__opts tbody tr");
+  check("没有任何 proposal__opt--rec 行", box.querySelectorAll(".proposal__opt--rec").length === 0);
+  const rows = qsa(box, ".proposal__opts .proposal__opt");
   check("两行都是幽灵按钮（次级）", rows.every((r) => r.querySelector("[data-prop-act=adopt]").classList.contains("st-btn--ghost")));
   check("两行 verdict 显示原始文案", rows.every((r) => r.querySelector(".proposal__verdict").textContent.trim() === "可选"));
 }
