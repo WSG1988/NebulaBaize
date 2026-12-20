@@ -4778,9 +4778,27 @@ async function maybeAutoLearn(m) {
                  (plan ? `\n## 计划\n${plan}\n` : "") +
                  (uniqActs.length ? `\n## 实际操作\n${uniqActs.join("\n")}\n` : "");
     const path = `${s.workspace.replace(/\/$/, "")}/.Nebula-memory/${src}.md`;
-    await fsWrite(path, note);                                   // throws when the write fails
-    await mcpCall("memory", "ingest", {path, source: src});      // throws when the tool fails
-    toast("ok", t("toast.learn.ok"), src);
+    // G4: 杀 8099 换血时会撞上这次 task-end 的 best-effort 沉淀——fetch 打到正在退出的
+    // 网关被瞬态 reject，并非沉淀逻辑坏或数据丢（note 按唯一 src 命名、ingest 由 semantic
+    // content-hash UNIQUE 去重，下次同类不重复入库）。退避重试跨过 :loop ~3s 拉起 + 冷启动
+    // 窗口；重试幂等安全（fsWrite 覆盖同路径、ingest 去重）。仅末次仍失败才报"经验沉淀失败"。
+    const writeAndIngest = async () => {
+      await fsWrite(path, note);                              // throws when the write fails
+      await mcpCall("memory", "ingest", {path, source: src}); // throws when the tool fails
+    };
+    const delays = [2500, 4000];   // 两次退避 → 共 3 次尝试，覆盖网关重启窗口
+    let lastErr;
+    for (let attempt = 0; attempt <= delays.length; attempt++) {
+      try {
+        await writeAndIngest();
+        toast("ok", t("toast.learn.ok"), src);
+        return;
+      } catch (e) {
+        lastErr = e;
+        if (attempt < delays.length) await new Promise((r) => setTimeout(r, delays[attempt]));
+      }
+    }
+    toast("warn", t("toast.learn.fail"), (lastErr && lastErr.message) || "", 5000);
   } catch (e) { toast("warn", t("toast.learn.fail"), e.message, 5000); }
 }
 $("inspector-toggle").onclick = () => {
