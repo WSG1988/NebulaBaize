@@ -81,7 +81,7 @@ appCode += `
   DEFAULTS, workspaceSystem, loadDrawer,
   applyDrawer: () => { const h = $("s-apply").onclick; return h ? h() : undefined; },
   getSettings: () => settings, setSettings: (s) => { settings = Object.assign({}, settings, s); if (typeof AppState !== "undefined" && AppState.set) AppState.set("settings", settings); },
-  setSessions: (s) => { sessions = s; }, setActiveId: (id) => { activeId = id; },
+  setSessions: (s) => { sessions = s; if (typeof AppState !== "undefined" && AppState.set) AppState.set("sessions", s); }, setActiveId: (id) => { activeId = id; },
   setMcpTools: (n) => { mcpInfo.tools = n; }, getMcpTools: () => mcpInfo.tools,
   MEMORY_STORES, SOFT_BUDGET, MEMORY_ORDER, GLOBAL_ROOT, safeGroup, groupDir, storePath, auditPath,
   extractMemoryProposals, parseMemoryScope,

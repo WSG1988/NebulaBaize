@@ -45,7 +45,7 @@ let code = fs.readFileSync(path.join(WEB, "app_core.js"), "utf8") + "\n" + fs.re
 code += `
 ;window.__api = {
   getSessions: () => sessions,
-  setSessions: (v) => { sessions = v; },
+  setSessions: (v) => { sessions = v; if (typeof AppState !== "undefined" && AppState.set) AppState.set("sessions", v); },
   getActiveId: () => activeId,
   setActiveId: (v) => { activeId = v; },
   getMessages: () => messages,

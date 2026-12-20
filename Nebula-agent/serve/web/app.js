@@ -365,7 +365,7 @@ function _uiReload() {
     workspaces = store.get("workspaces", []);
     looseCollapsed = store.get("side.loose.collapsed", false);
     inspectorOpen = store.get("inspector.open", true);
-    if (!findSession(activeId) && sessions.length) { activeId = sessions[0].id; if (typeof AppState !== "undefined" && AppState.set) AppState.set("activeId", activeId); store.set("session.active", activeId); /* [sid-persist fix 2026-12-20] keep the persisted active id in sync so a reload restores the SAME conversation the folds were written under (activeId otherwise only persists via saveSessions) */ messages = sessions[0].messages || []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); }
+    if (!findSession(activeId) && __SESS().length) { activeId = __SESS()[0].id; if (typeof AppState !== "undefined" && AppState.set) AppState.set("activeId", activeId); store.set("session.active", activeId); /* [sid-persist fix 2026-12-20] keep the persisted active id in sync so a reload restores the SAME conversation the folds were written under (activeId otherwise only persists via saveSessions) */ messages = sessions[0].messages || []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); }
     const themeSaved = store.get("theme", null); if (themeSaved) setTheme(themeSaved, false);
     applyInspector();
     renderSessions(); renderChat(); syncPermSelect();
@@ -1642,7 +1642,8 @@ const CN_THINK_RULE =
   "仅以下「标识符」允许保留英文：变量名、函数名、类名、API 或库名、命令与缩写；除此之外所有说明、推理、举例、反思维持用中文。最终回答也须保持简体中文。\n";
 // 近因版：作为系统消息数组末条（RAG 之后、历史之前），紧贴生成位置，避免被多轮历史稀释（方案 B）。
 let settings = {...DEFAULTS, ...store.get("sampling", {})};
-function __SS() { return (typeof AppState !== "undefined" && AppState.get && AppState.get("settings")) || settings; }  // seam 现取活访问器: 每次调用现读 seam 最新 settings 对象, AppState 缺失(harness 无 app_core)降级读顶层 let
+function __SS() { return (typeof AppState !== "undefined" && AppState.get && AppState.get("settings")) || settings; }
+function __SESS() { return (typeof AppState !== "undefined" && AppState.get && AppState.get("sessions")) || sessions; }  // seam 现取活访问器(sessions 数组:register 持同引用活对象,原地 mutate 免 set-sync;仅整体重赋值经 set-sync 同步)  // seam 现取活访问器: 每次调用现读 seam 最新 settings 对象, AppState 缺失(harness 无 app_core)降级读顶层 let
 // sidebarTabs lives in its OWN key. Sampling saves write the WHOLE settings object to the shared
 // "sampling" key, so a stale in-memory snapshot (loaded once, never re-read) used to clobber a
 // freshly-restored show-list -> sidebar silently went all-hidden. Load it from its own key (authoritative).
@@ -1747,10 +1748,10 @@ let batchMode = false;                                     // multi-select mode 
 const batchSel = new Set();                                // task ids picked in batch mode
 const newSessionId = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID()
                                                                : `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`);
-function findSession(id) { return sessions.find((s) => s.id === id) || null; }
+function findSession(id) { return __SESS().find((s) => s.id === id) || null; }
 function activeSession() { return activeId ? findSession(activeId) : null; }
 function sessionPerm(s) { return s.permission || "full"; }   // missing -> full (unchanged old behaviour)
-function saveSessions() { store.set("sessions", sessions); store.set("session.active", activeId); }
+function saveSessions() { store.set("sessions", __SESS()); store.set("session.active", activeId); }
 function setSessionPerm(sid, perm) {
   const s = findSession(sid);
   if (!s) return;
@@ -1805,12 +1806,12 @@ function timeAgo(ts) {
   return t("side.time.month", {n: Math.floor(d / (30 * 864e5))});
 }
 function workspaceGroups() {
-  sessions.forEach((s) => registerWorkspace(s.workspace));    // legacy flat tasks grow a parent row
+  __SESS().forEach((s) => registerWorkspace(s.workspace));    // legacy flat tasks grow a parent row
   const groups = workspaces.map((w) => ({
     path: w.path, name: w.name || wsLeaf(w.path), collapsed: !!w.collapsed, pinned: !!w.pinned,
-    tasks: sessions.filter((s) => wsKey(s.workspace) === wsKey(w.path)),
+    tasks: __SESS().filter((s) => wsKey(s.workspace) === wsKey(w.path)),
   }));
-  const loose = sessions.filter((s) => !wsNorm(s.workspace));
+  const loose = __SESS().filter((s) => !wsNorm(s.workspace));
   if (loose.length) groups.push({path: "", name: t("side.noworkspace"), collapsed: looseCollapsed, pinned: false, tasks: loose});
   groups.forEach((g) => g.tasks.sort(taskOrder));
   // Pinned workspaces float to the top; the "no workspace" bucket always sits at the bottom so it
@@ -2009,12 +2010,12 @@ function cyclePerm(sid) {
 async function deleteTask(sid) {
   const s = findSession(sid);
   if (!s) return;
-  if (sessions.length <= 1) { toast("warn", t("toast.lasttask.title"), t("toast.lasttask.msg")); return; }
+  if (__SESS().length <= 1) { toast("warn", t("toast.lasttask.title"), t("toast.lasttask.msg")); return; }
   if (busy && sid === busy.sessionId) { toast("warn", t("toast.busy.title"), t("toast.busy.msg")); return; }
   if (!(await askConfirm(t("side.deltask.confirm", {name: sessionTitle(s)})))) return;
   sessions = sessions.filter((x) => x.id !== sid); if (typeof AppState !== "undefined" && AppState.set) AppState.set("sessions", sessions);
   batchSel.delete(sid);
-  if (activeId === sid) { activeId = sessions[0].id; if (typeof AppState !== "undefined" && AppState.set) AppState.set("activeId", activeId); messages = sessions[0].messages || []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); renderChat(); syncCtxFromSession(); }
+  if (activeId === sid) { activeId = __SESS()[0].id; if (typeof AppState !== "undefined" && AppState.set) AppState.set("activeId", activeId); messages = sessions[0].messages || []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); renderChat(); syncCtxFromSession(); }
   saveSessions(); renderSessions(); syncPermSelect();
 }
 // The chat button on a workspace row: a fresh task that already lives inside that folder, no picker.
@@ -2026,7 +2027,7 @@ function newTaskInWorkspace(path) {
     if (owner) { owner.messages = messages; busy.origin = owner; }
   }
   registerWorkspace(p);
-  const siblings = sessions.filter((s) => wsKey(s.workspace) === wsKey(p)).sort(taskOrder);
+  const siblings = __SESS().filter((s) => wsKey(s.workspace) === wsKey(p)).sort(taskOrder);
   const last = siblings[0];
   const s = {id: newSessionId(), title: "", workspace: p, messages: [], updatedAt: Date.now(),
              permission: last ? sessionPerm(last) : "auto",          // safe default for a brand-new space
@@ -2137,7 +2138,7 @@ function toggleWorkspace(path) {
 // in it, after an explicit confirm) are dropped. The confirm names the count so nobody loses a chat
 // history by accident.
 async function removeWorkspace(path) {
-  const tasks = sessions.filter((s) => wsKey(s.workspace) === wsKey(path));
+  const tasks = __SESS().filter((s) => wsKey(s.workspace) === wsKey(path));
   const name = wsLabel(path);
   const msg = tasks.length ? t("side.removews.confirm", {name, n: tasks.length})
                            : t("side.removews.confirm0", {name});
@@ -2147,7 +2148,7 @@ async function removeWorkspace(path) {
   workspaces = workspaces.filter((w) => wsKey(w.path) !== wsKey(path));
   if (!sessions.length) sessions.push({id: newSessionId(), title: "", workspace: "", messages: [],
                                        permission: "auto", updatedAt: Date.now()});
-  if (!findSession(activeId)) { activeId = sessions[0].id; if (typeof AppState !== "undefined" && AppState.set) AppState.set("activeId", activeId); messages = sessions[0].messages || []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); renderChat(); syncCtxFromSession(); }
+  if (!findSession(activeId)) { activeId = __SESS()[0].id; if (typeof AppState !== "undefined" && AppState.set) AppState.set("activeId", activeId); messages = sessions[0].messages || []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); renderChat(); syncCtxFromSession(); }
   saveSessions(); saveWorkspaces(); renderSessions(); syncPermSelect();
 }
 function onTaskAction(sid, key) {
@@ -2190,8 +2191,8 @@ function toggleBatchSel(sid) {
   renderSessions();
 }
 function batchSelectAll() {
-  if (batchSel.size === sessions.length) batchSel.clear();
-  else sessions.forEach((s) => batchSel.add(s.id));
+  if (batchSel.size === __SESS().length) batchSel.clear();
+  else __SESS().forEach((s) => batchSel.add(s.id));
   renderSessions();
 }
 function batchPin(on) {
@@ -2204,14 +2205,14 @@ async function batchDelete() {
   if (busy && batchSel.has(busy.sessionId)) { toast("warn", t("toast.busy.title"), t("toast.busy.msg")); return; }
   const ids = [...batchSel];
   if (!(await askConfirm(t("side.batch.delconfirm", {n: ids.length})))) return;
-  const backup = sessions.slice();
+  const backup = __SESS().slice();
   sessions = sessions.filter((s) => !batchSel.has(s.id)); if (typeof AppState !== "undefined" && AppState.set) AppState.set("sessions", sessions);
   if (!sessions.length) sessions.push({id: newSessionId(), title: "", workspace: "", messages: [],
                                        permission: "auto", updatedAt: Date.now()});
-  if (!findSession(activeId)) { activeId = sessions[0].id; if (typeof AppState !== "undefined" && AppState.set) AppState.set("activeId", activeId); messages = sessions[0].messages || []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); renderChat(); syncCtxFromSession(); }
+  if (!findSession(activeId)) { activeId = __SESS()[0].id; if (typeof AppState !== "undefined" && AppState.set) AppState.set("activeId", activeId); messages = sessions[0].messages || []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); renderChat(); syncCtxFromSession(); }
   batchSel.clear(); batchMode = false;
   saveSessions(); renderSessions(); syncPermSelect();
-  toast("info", t("side.batch.deleted", {n: ids.length}), "", 5000, {label: t("toast.undo"), run: () => { sessions = backup; if (typeof AppState !== "undefined" && AppState.set) AppState.set("sessions", sessions); if (!findSession(activeId)) activeId = sessions[0].id; if (typeof AppState !== "undefined" && AppState.set) AppState.set("activeId", activeId); messages = (findSession(activeId) || {}).messages || []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); saveSessions(); renderSessions(); renderChat(); syncCtxFromSession(); }});
+  toast("info", t("side.batch.deleted", {n: ids.length}), "", 5000, {label: t("toast.undo"), run: () => { sessions = backup; if (typeof AppState !== "undefined" && AppState.set) AppState.set("sessions", sessions); if (!findSession(activeId)) activeId = __SESS()[0].id; if (typeof AppState !== "undefined" && AppState.set) AppState.set("activeId", activeId); messages = (findSession(activeId) || {}).messages || []; if (typeof AppState !== "undefined" && AppState.set) AppState.set("messages", messages); saveSessions(); renderSessions(); renderChat(); syncCtxFromSession(); }});
 }
 function batchMove(path) {
   const p = wsNorm(path);
@@ -5736,7 +5737,7 @@ function fillCtxRefSelect() {
   const act = activeSession();
   if (!act || !act.workspace) { sel.innerHTML = ""; sel.disabled = true; if ($("ctx-ref-label")) $("ctx-ref-label").hidden = true; return; }
   sel.disabled = false;
-  const others = sessions.filter((s) => s.id !== act.id && wsKey(s.workspace) === wsKey(act.workspace)).sort(taskOrder);
+  const others = __SESS().filter((s) => s.id !== act.id && wsKey(s.workspace) === wsKey(act.workspace)).sort(taskOrder);
   // 空值项（value=""）语义是「不参考任何其它会话」：措辞随列表是否有可选项二分——
   // 有可选项时它是「仅用本会话·不跨会话」这个明确动作；无可选项时才提示「暂无·请先新建」。
   // 否则有可选会话却仍显示「暂无」会自相矛盾，用户分不清该选哪个（2026-11-29 报告）。
@@ -14127,7 +14128,7 @@ async function pollSessionOutbox() {
     const assembled = assembleStreamBubbles(entries);
     for (const e of assembled) {
       const sessName = e.session_name || e.entry || "schedule";
-      let sess = sessions.find(s => s.title === sessName || s.title === "\u23F0 " + sessName);
+      let sess = __SESS().find(s => s.title === sessName || s.title === "\u23F0 " + sessName);
       if (!sess) {
         sess = { id: newSessionId(), title: "\u23F0 " + sessName, workspace: e.workspace || "", messages: [],
                  createdAt: Date.now(), updatedAt: Date.now() };
@@ -14146,7 +14147,7 @@ async function pollSessionOutbox() {
     // Re-render if the active session was affected
     for (const e of entries) {
       const sessName = e.session_name || e.entry || "schedule";
-      const sess = sessions.find(s => s.title === sessName || s.title === "\u23F0 " + sessName);
+      const sess = __SESS().find(s => s.title === sessName || s.title === "\u23F0 " + sessName);
       if (sess && sess.id === activeId) { renderChat(); break; }
     }
   } catch (e) { /* silent: poll failure is non-critical */ }
@@ -14168,7 +14169,7 @@ function initSessionStream() {
         if (obj["schedule-changed"]) { loadSchedule(); return; }
         if (obj["stream_open"]) { return; }  // SSE 连接信令，非气泡；防误建幽灵会话
         const sessName = obj.session_name || 'schedule';
-        let sess = sessions.find(s => s.title === sessName || s.title === '\u23F0 ' + sessName);
+        let sess = __SESS().find(s => s.title === sessName || s.title === '\u23F0 ' + sessName);
         if (!sess) {
           sess = { id: newSessionId(), title: '\u23F0 ' + sessName, workspace: obj.workspace || '', messages: [],
                    createdAt: Date.now(), updatedAt: Date.now() };
@@ -14822,7 +14823,7 @@ function populateRecycleControls() {
   const sel = $("recycle-ws");
   if (sel) {
     const seen = [];
-    for (const s of sessions) { const w = s.workspace; if (w && !seen.some((x) => x.toLowerCase() === w.toLowerCase())) seen.push(w); }
+    for (const s of __SESS()) { const w = s.workspace; if (w && !seen.some((x) => x.toLowerCase() === w.toLowerCase())) seen.push(w); }
     const cur = (activeSession() || {}).workspace;
     if (cur && !seen.some((x) => x.toLowerCase() === cur.toLowerCase())) seen.push(cur);
     sel.innerHTML = '<option value="__this__">' + esc(t("recycle.scope.this")) + '</option>' + seen.map((w) => '<option value="' + esc(w) + '">' + esc(w) + '</option>').join("");

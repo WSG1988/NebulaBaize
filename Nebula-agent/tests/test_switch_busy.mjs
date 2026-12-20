@@ -61,7 +61,7 @@ let appCode = (fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/
 appCode += `
 ;window.__api = {
   renderSessions, selectSession, renderChat,
-  getSessions: () => sessions, setSessions: (v) => { sessions = v; },
+  getSessions: () => sessions, setSessions: (v) => { sessions = v; if (typeof AppState !== "undefined" && AppState.set) AppState.set("sessions", v); },
   setWorkspaces: (v) => { workspaces = v; },
   setActiveId: (id) => { activeId = id; }, getActiveId: () => activeId,
   getMessages: () => messages, setMessages: (v) => { messages = v; },

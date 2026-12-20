@@ -69,7 +69,7 @@ appCode += `
   getPendingDraft: () => pendingDraft, setPendingDraft: (v) => { pendingDraft = v; },
   getSettings: () => settings, setSettings: (s) => { settings = Object.assign({}, settings, s); if (typeof AppState !== "undefined" && AppState.set) AppState.set("settings", settings); },
   getMessages: () => messages, setMessages: (m) => { messages = m; },
-  getSessions: () => sessions, setSessions: (s) => { sessions = s; },
+  getSessions: () => sessions, setSessions: (s) => { sessions = s; if (typeof AppState !== "undefined" && AppState.set) AppState.set("sessions", s); },
   setActiveId: (id) => { activeId = id; },
   setLastRag: (v) => { lastRag = v; }, getLastRag: () => lastRag,
   setMaxCtx: (v) => { maxCtx = v; }, setLastPromptTokens: (v) => { AppState.set("lastPromptTokens", v); },  // 接管: 词法绑定退役, 写 seam

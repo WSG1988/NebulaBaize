@@ -77,7 +77,7 @@ appCode += `
   applyDrawer: () => { const h = $("s-apply").onclick; return h ? h() : undefined; },
   getSettings: () => settings, setSettings: (s) => { settings = Object.assign({}, settings, s); if (typeof AppState !== "undefined" && AppState.set) AppState.set("settings", settings); },
   autoWriteOn,
-  setSessions: (s) => { sessions = s; }, setActiveId: (id) => { activeId = id; },
+  setSessions: (s) => { sessions = s; if (typeof AppState !== "undefined" && AppState.set) AppState.set("sessions", s); }, setActiveId: (id) => { activeId = id; },
   setMcpTools: (n) => { mcpInfo.tools = n; },
   MEMORY_STORES, MEMORY_ORDER, GLOBAL_ROOT, storePath, auditPath,
   extractMemoryProposals, maybeProposeMemory, loadMemoryState,

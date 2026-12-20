@@ -85,7 +85,7 @@ appCode += `
   selectSession, deleteTask, newTaskInWorkspace, openFolder, toggleWorkspace, removeWorkspace,
   startRename, startWsRename, onTaskAction, onWorkspaceAction,
   setBatchMode, toggleBatchSel, batchSelectAll, batchPin, batchDelete, batchMove,
-  getSessions: () => sessions, setSessions: (v) => { sessions = v; },
+  getSessions: () => sessions, setSessions: (v) => { sessions = v; if (typeof AppState !== "undefined" && AppState.set) AppState.set("sessions", v); },
   getWorkspaces: () => workspaces, setWorkspaces: (v) => { workspaces = v; },
   setActiveId: (id) => { activeId = id; }, getActiveId: () => activeId,
   getBatchMode: () => batchMode, getBatchSel: () => [...batchSel],

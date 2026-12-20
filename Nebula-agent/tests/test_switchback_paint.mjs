@@ -50,7 +50,7 @@ win.eval((fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use 
 ;window.__api = {
   get busy(){return busy}, get activeId(){return activeId}, get messages(){return messages}, get sessions(){return sessions},
   renderChat, renderSessions, selectSession, sendUserMessage,
-  setSeed: (sess, aid) => { sessions = sess; activeId = aid; messages = sess.find(s=>s.id===aid).messages; },
+  setSeed: (sess, aid) => { sessions = sess; if (typeof AppState !== "undefined" && AppState.set) AppState.set("sessions", sess); activeId = aid; messages = sess.find(s=>s.id===aid).messages; },
 };`);
 const api = win.__api;
 const bubblesText = () => [...doc.querySelectorAll(".st-msg")].map((n) => (n.textContent || "")).join(" | ");

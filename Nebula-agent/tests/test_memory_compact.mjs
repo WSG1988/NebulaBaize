@@ -72,7 +72,7 @@ appCode += `
 ;window.__api = {
   DEFAULTS, MEMORY_STORES, MEMORY_ORDER, GLOBAL_ROOT,
   storePath, setSettings: (s) => { settings = Object.assign({}, settings, s); },
-  getSettings: () => settings, setSessions: (s) => { sessions = s; }, setActiveId: (id) => { activeId = id; },
+  getSettings: () => settings, setSessions: (s) => { sessions = s; if (typeof AppState !== "undefined" && AppState.set) AppState.set("sessions", s); }, setActiveId: (id) => { activeId = id; },
   setMcpTools: (n) => { mcpInfo.tools = n; },
   maybeProposeMemory, mergeMemoryInto, compactMemoryStore, restoreCompaction,
   setMemCompactIdleMs,

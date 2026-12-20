@@ -51,7 +51,7 @@ win.eval((fs.readFileSync(path.join(WEB, "app_utils.js"), "utf8").replace(/"use 
   get sessions(){return sessions}, get activeId(){return activeId}, get messages(){return messages},
   get busy(){return busy},
   renderChat, renderSessions, selectSession, sendUserMessage, send, setInputValue: (v) => { const i = document.getElementById('input'); if (i) i.value = v; },
-  setSeed: (sess, aid) => { sessions = sess; activeId = aid; messages = sess.find(s=>s.id===aid).messages; },
+  setSeed: (sess, aid) => { sessions = sess; if (typeof AppState !== "undefined" && AppState.set) AppState.set("sessions", sess); activeId = aid; messages = sess.find(s=>s.id===aid).messages; },
 };`);
 const api = win.__api;
 
