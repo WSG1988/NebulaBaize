@@ -20,7 +20,7 @@ const UTILS = join(WEB, "app_utils.js");
 const CALC  = join(WEB, "app_calc.js");
 const APPJS = join(WEB, "app.js");
 
-const EXPORTS = ["estMsgChars", "modelCompareKey", "modelSameWeights"];
+const EXPORTS = ["estMsgChars", "modelCompareKey", "modelSameWeights", "applyVramToArgs", "vramFromArgs"];
 
 let fails = 0;
 function ok(cond, label) {

@@ -20,6 +20,7 @@ const WEB = path.join(__dirname, "..", "serve", "web");
 const APP = fs.readFileSync(path.join(WEB, "app.js"), "utf8");
 const IX  = fs.readFileSync(path.join(WEB, "index.html"), "utf8");
 const I18 = fs.readFileSync(path.join(WEB, "i18n.js"), "utf8");
+const CALC = fs.readFileSync(path.join(WEB, "app_calc.js"), "utf8");
 
 let FAIL = 0, PASS = 0;
 function check(name, cond, extra) {
@@ -28,10 +29,12 @@ function check(name, cond, extra) {
 }
 
 // ── (A) extract the two REAL helper bodies and eval them (grab-closure, anti-drift) ──
-const fa = /function applyVramToArgs\(args, vram\) \{[\s\S]*?\r?\n\}/.exec(APP);
-check("A0 applyVramToArgs extractable from app.js (anti-drift anchor)", !!fa);
-const fv = /function vramFromArgs\(args\) \{[\s\S]*?\r?\n\}/.exec(APP);
-check("A0 vramFromArgs extractable from app.js (anti-drift anchor)", !!fv);
+// A-tier 2026-12-20: these two PURE helpers moved byte-identical from app.js into app_calc.js, so the
+// anti-drift grab-closure source is now app_calc.js. Call-site wiring (W5/W6 below) still pins app.js.
+const fa = /function applyVramToArgs\(args, vram\) \{[\s\S]*?\r?\n\}/.exec(CALC);
+check("A0 applyVramToArgs extractable from app_calc.js (anti-drift anchor)", !!fa);
+const fv = /function vramFromArgs\(args\) \{[\s\S]*?\r?\n\}/.exec(CALC);
+check("A0 vramFromArgs extractable from app_calc.js (anti-drift anchor)", !!fv);
 if (!fa || !fv) { console.log("HALTED: helper bodies not found"); process.exit(1); }
 // eslint-disable-next-line no-new-func
 const F = new Function(fa[0] + "\n" + fv[0] + "\nreturn {applyVramToArgs, vramFromArgs};")();

@@ -114,3 +114,29 @@ function thinkingBudget(level) {
 let attachPidSeq = 0;                                // stable per-attachment number (deleting the middle never renumbers the rest)
 // ---- attachNextPid ----
 function attachNextPid() { return ++attachPidSeq; }
+// ---- A-tier VRAM batch (2026-12-20): applyVramToArgs + vramFromArgs moved byte-identical from app.js
+// (were L12970-L12991). PURE functions over the args array -- only Array/parseInt/Number/String, ZERO
+// reference to app.js module-level state, no DOM. They share the --max-vram flag so they co-locate; app.js
+// call sites (img-cfg-maxvram read/write) keep working UNCHANGED via the shared global realm.
+// [MAXVRAM-ADAPTIVE 2026-12-12] --max-vram is a per-device GiB budget that sd-cli's --auto-fit
+// (default on) uses to place weights "according to available memory"; 0 = no budget cap = fully
+// adaptive to the real free VRAM at gen time, so a busy-GPU box never over-commits the graph
+// (the exact "RAM graph capacity exceeded / weight preparation failed" crash this replaces the
+// hand-tuned fixed value for). >0 = a fixed GiB cap. These two are PURE functions over the args
+// array so a jsdom gate can pin them; they replace the --max-vram <value> token pair in place.
+function applyVramToArgs(args, vram) {
+  const src = Array.isArray(args) ? args : [];
+  const out = [];
+  for (let i = 0; i < src.length; i++) {
+    if (String(src[i]) === "--max-vram") { i++; continue; }  // drop the flag AND its value token
+    out.push(src[i]);
+  }
+  const v = parseInt(String(vram), 10);
+  out.push("--max-vram", String(Number.isFinite(v) && v > 0 ? v : 0));  // non-numeric/<0 -> 0 (adaptive)
+  return out;
+}
+function vramFromArgs(args) {
+  const a = Array.isArray(args) ? args : [];
+  for (let i = 0; i < a.length; i++) if (String(a[i]) === "--max-vram") { const v = parseInt(String(a[i + 1]), 10); return String(Number.isFinite(v) ? v : 0); }
+  return "0";
+}
