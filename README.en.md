@@ -119,6 +119,15 @@ A local-first agent you run entirely on your own machine, with the model of your
   live without a restart). Cloud models get the same local tools as long as they support function-calling.
 - **~39 local tools over MCP.** File, shell, browser, web search, scheduling, memory, skill
   registry, and more — all executed locally, not in a cloud sandbox.
+- **CREMATOR (惜字炉, "cherished-words furnace"): reversible context folding.** During long sessions it
+  "burns but keeps a copy" of the history sent back to the model — three layers, each doing one job: identical
+  repeated tool results get de-duplicated (**ink-saving / 省墨**, default bar 384 B, tunable 64–8192); runs of
+  ≥2 fruitless searches/recalls get sealed into a single line (**dud-fold / 哑火折**, first & last kept verbatim);
+  and old tool results a later turn has already read — now useless for the next step — get folded to a one-line
+  receipt (**the recall-ledger / 回春账**). Every folded original lands in a **restorable ledger** (the body can be
+  fetched back by `ledger#id`; the ledger rotates at an 8 MB cap). On by default, zero configuration — it saves
+  opportunistically when duplicates occur naturally, and never manufactures duplicates just to save; the context-
+  usage panel shows the running net saving.
 - **A web UI, no framework.** The frontend (`serve/web/`) is plain HTML/JS with no external
   network dependencies; served straight from the gateway at `http://127.0.0.1:8099`.
 - **Skills & self-extending tooling.** Add MCP servers / skills and let the agent propose new
