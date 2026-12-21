@@ -596,6 +596,36 @@ def overflow_action(last_prompt, window, retried):
     return "notice_contention"               # resend already failed: report it honestly
 
 
+# ── 2026-12-21: contention QUEUE (B gateway queue, adopted by 主人). ──
+# The single-resend budget above cleared a ONE-OFF transient eviction, but under a CONCURRENT
+# burst (many big-context sessions hitting the shared conversation-cache pool at once) a single
+# retry is not enough: every session bounces off the 400 and ALL of them give up together --
+# the "wall". Instead we now QUEUE: keep quietly resending, backing off exponentially and with
+# jitter so the sessions that free the pool first get through first and the rest trickle in
+# staggered, instead of stampeding the same instant. The shared pure overflow_action() is UNCHANGED
+# (its retried flag still means "queue budget exhausted"); only the stream drives more attempts.
+_CONTENTION_QUEUE_MAX = 4      # quiet resends per request before surfacing the contention notice
+_CONTENTION_BACKOFF_BASE = 1.0  # first backoff seconds (keeps the original single-retry floor)
+_CONTENTION_BACKOFF_CAP = 15.0  # per-attempt sleep ceiling so a stuck burst still fails bounded
+
+
+def contention_backoff_s(attempt):
+    """Seconds to sleep before quiet resend #attempt (1-based) of a contention-bounced request.
+
+    Pure + side-effect free (tests/test_contention_queue.py). Exponential growth capped at
+    _CONTENTION_BACKOFF_CAP so total queue latency stays bounded, plus deterministic-free jitter
+    so MANY concurrent sessions do NOT wake on the same beat and re-collide (the whole point of a
+    queue is to stagger, not to stampede).
+    """
+    if attempt < 1:
+        attempt = 1
+    grow = _CONTENTION_BACKOFF_BASE * (2 ** (attempt - 1))
+    if grow > _CONTENTION_BACKOFF_CAP:
+        grow = _CONTENTION_BACKOFF_CAP
+    import random as _rnd
+    return grow + _rnd.random() * min(grow, 1.0)   # small jitter, at most ~1s, never a stampede
+
+
 def compute_output_cap(asked, max_context, last_prompt, ceiling=OUTPUT_CEILING,
                        reasoning_budget=0, answer_floor=0):
     """Dynamic single-round generation budget (the fix for "capped at 8192").
@@ -5622,7 +5652,8 @@ class GatewayHandler(BaseHTTPRequestHandler):
             hb_stop.set()
             sse("[DONE]")
 
-        overflow_retried = False     # one quiet resend budget for a resident-contention 400
+        overflow_retried = False     # (legacy) resident-contention already-retried flag, kept for the pure decision
+        overflow_attempts = 0          # 2026-12-21: contention QUEUE -- quiet resends spent so far
         vision_degraded = False      # [VISION-DEGRADE] one text-占位 resend budget when upstream rejects an image
         vision_retry = False         # set by the inner consumer to trigger that single resend
         try:
@@ -5769,11 +5800,14 @@ class GatewayHandler(BaseHTTPRequestHandler):
                         # a scary banner for it. Only if the resend ALSO fails do we surface a
                         # notice, and then we say what it actually is (contention), not the generic
                         # wording that misled the user this time.
-                        _act = overflow_action(_lp, _win or self.state.ctx_window(getattr(self, "_model_override", None)), overflow_retried)
+                        _act = overflow_action(_lp, _win or self.state.ctx_window(getattr(self, "_model_override", None)), overflow_attempts >= _CONTENTION_QUEUE_MAX)
                         if _act == "retry":
-                            overflow_retried = True
-                            time.sleep(1.0)          # let the engine finish the eviction it just did
-                            continue                 # same messages, same round -- quiet resend
+                            overflow_retried = True          # keep the legacy flag in sync (never read by the queue, but harmless)
+                            overflow_attempts += 1
+                            # let the engine finish the eviction it just did, then stagger so concurrent
+                            # sessions trickled past the pool instead of all waking on the same beat.
+                            time.sleep(contention_backoff_s(overflow_attempts))
+                            continue                 # same messages, same round -- quiet resend, now queued
                         if _act == "notice_contention":
                             # A low-occupancy refusal is SHARED-KV-pool contention, not a full window.
                             # Use a DISTINCT code (not context_overflow): the frontend keys context_overflow
