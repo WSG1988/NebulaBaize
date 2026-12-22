@@ -349,6 +349,11 @@ COMMERCIAL-LICENSE-*.md
 
 > 这些规则**绝不能**固化进跟踪的 `.gitignore`——那会把「本项目维护商业双轨授权」的意图暴露到远端。保持 info/exclude 本机专属，换机器时手动补。
 
+
+### 换机器后：若重新启用稀疏检出（sparse-checkout），勿漏 CHANGELOG.md
+
+`.git/info/sparse-checkout` 与上面的 `.git/info/exclude` 一样，**不进 git、也不进 bundle 备份，是本机专属配置**——换机器后规则会一并丢失。本仓库现处 `core.sparseCheckout=false`（稀疏检出已关闭），所以这层是**防御性**的：历史上 CHANGELOG.md 曾被稀疏规则排除，导致它虽被 git 跟踪却在 `git status` 里显示、而工作树缺失（`i/lf w/missing`），每次编辑都得先 `git checkout-index -f --ignore-skip-worktree-bits -- CHANGELOG.md` 恢复才改得动。为免重启用稀疏时再踩这个坑，已在该规则文件末尾加了一条 `/CHANGELOG.md`（锚定仓库根的检出白名单）。**日后若重新 `git sparse-checkout init`，请保留这条规则，勿漏。**
+
 ## Strata 引擎升级后的性能调优保留
 
 本仓库不自带 Strata 引擎。若你给 Strata 配了**会话缓存调优**（如 `--conversation-cache-slots 20 --conversation-cache-mib 32768`），升级 Strata（解压一个类似 `Strata-0.2.15` 的新版文件夹）时，这些 flag 会被新版 setup 生成的出厂 config 丢掉。把它们写进引擎 config 的 `user_args` 字段即可跨升级保留（该字段不在 setup 的重写键内、每次启动都被权威合并）；在 `args` 里也补一份，可让新版引擎下次启动立即生效。

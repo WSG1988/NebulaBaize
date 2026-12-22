@@ -418,6 +418,11 @@ COMMERCIAL-LICENSE-*.md
 
 > These rules must **never** be hardcoded into the tracked `.gitignore` - that would expose the intent that "this project maintains a commercial dual-track licensing" to the remote. Keep info/exclude machine-local and re-add them manually when switching machines.
 
+
+### After a machine switch: if you re-enable sparse-checkout, don't lose CHANGELOG.md
+
+`git/info/sparse-checkout` is machine-local exactly like `.git/info/exclude` above - **it is not in git and not in bundle backups**, so its rules vanish on a new machine. This repo currently has `core.sparseCheckout=false` (sparse-checkout is disabled), so this is a **defensive** note: CHANGELOG.md was historically excluded by the sparse rules, which made it git-tracked yet missing from the working tree (`i/lf w/missing`) - every edit first needed `git checkout-index -f --ignore-skip-worktree-bits -- CHANGELOG.md` to restore it. To avoid stepping on that again, a `/CHANGELOG.md` line (a checkout-whitelist anchored to the repo root) has been added at the end of that rule file. **If you later `git sparse-checkout init`, keep this rule - don't drop it.**
+
 ## Preserving Strata performance tuning across engine upgrades
 
 This repo does not bundle the Strata engine. If you configure **conversation-cache tuning** for Strata (e.g. `--conversation-cache-slots 20 --conversation-cache-mib 32768`), those flags get dropped by the fresh out-of-box config that a new version's setup writes on upgrade (unzipping a folder like `Strata-0.2.15`). Put them in the engine config's `user_args` field and they survive upgrades (that field is outside setup's rewrite keys and is authoritatively merged on every launch); mirror them into `args` too so the new engine picks them up on its next start.
