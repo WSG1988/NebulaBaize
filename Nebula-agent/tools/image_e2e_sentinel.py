@@ -27,6 +27,12 @@ import urllib.error
 GATEWAY_URL = "http://127.0.0.1:8099"
 PROMPT = "a small red apple on a white table, simple, centered"
 SIZE = "512x512"
+# Where the gateway persists generated images (for self-cleanup below): the install root is
+# one level up from tools/, mirroring the backend GENERATED_DIR. The sentinel generates real
+# apples via the gateway, so it MUST delete exactly what it created or every --full run leaks
+# an orphan image the owner never keeps (owner fix 2026-12-23).
+_INSTALL_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_GENERATED_IMAGES = os.path.join(_INSTALL_ROOT, "data", "generated", "images")
 FAST_TIMEOUT_S = 75.0       # 宽松上界（单跑实测~12s，含跨卷 staging copy 代价；2026-11-26 由60s放宽到75s：消除292套件全套并发墙钟争用下 fast-path 60~63s 的反复flaky；SLOW_RATIO_MAX 不动）
 SLOW_RATIO_MAX = 3.0        # 慢路径/快路径 ≤3x（实测仅1.2x，给显存不足场景余量）
 
@@ -113,6 +119,35 @@ def _png_dims(b64: str) -> tuple:
     return (w, h)
 
 
+def _cleanup_gen(resp: dict) -> int:
+    """Remove ONLY the files THIS generation persisted, so a --full run leaves no orphan behind.
+    The gateway returns the absolute saved_path (primary) and a served url (fallback) for each
+    image. We assert on the b64 body, so the on-disk copy is no longer needed; deleting it here is
+    safe. Anything that is not under _GENERATED_IMAGES is left alone (never touch a user image)."""
+    removed = 0
+    for item in (resp.get("data") or []):
+        if not isinstance(item, dict):
+            continue
+        path = item.get("saved_path")
+        if not (isinstance(path, str) and path):
+            url = item.get("url") or ""
+            if url.startswith("/data/generated/images/"):
+                leaf = url[len("/data/generated/images/"):].split("?")[0]
+                path = os.path.join(_GENERATED_IMAGES, leaf)
+        if not (isinstance(path, str) and path):
+            continue
+        ap = os.path.abspath(path)
+        if not ap.startswith(os.path.abspath(_GENERATED_IMAGES) + os.sep):
+            continue          # refuse to delete anything outside the generated-images dir
+        try:
+            if os.path.isfile(ap):
+                os.remove(ap)
+                removed += 1
+        except OSError as e:
+            print(f"  [warn] could not delete test image {ap}: {e}")
+    return removed
+
+
 def run_fast() -> float:
     payload = {"prompt": PROMPT, "size": SIZE, "response_format": "b64_json"}
     t0 = time.time()
@@ -123,6 +158,7 @@ def run_fast() -> float:
     dims = _png_dims(b64)
     assert dims == (512, 512), f"expected (512,512), got {dims}"
     assert elapsed < FAST_TIMEOUT_S, f"fast path took {elapsed:.1f}s > {FAST_TIMEOUT_S}s cap"
+    _cleanup_gen(resp)            # remove this run's on-disk apple so --full leaks nothing
     print(f"  FAST  {elapsed:.1f}s  size={dims}  b64={len(b64)}")
     return elapsed
 
@@ -137,6 +173,7 @@ def run_slow() -> float:
     assert b64, "b64_json must be non-empty (slow path)"
     dims = _png_dims(b64)
     assert dims == (512, 512), f"expected (512,512), got {dims}"
+    _cleanup_gen(resp)            # remove this run's on-disk apple (slow path) too
     print(f"  SLOW  {elapsed:.1f}s  size={dims}  b64={len(b64)}")
     return elapsed
 
