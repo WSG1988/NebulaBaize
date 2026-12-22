@@ -54,6 +54,7 @@ win.EventSource = class { constructor(){} close(){} addEventListener(){} };
 // fetch stub: capture POST bodies, answer the boot GET with an empty background.
 const POSTS = [];
 const DIR_POSTS = []; const DIR_GETS = { n: 0 }; const PICKS = [];
+let SERVER_NAME = null;   // when set, the chat-bg POST response echoes this name (tests the server-is-source overwrite)
 const FAKE_BG_DIR = "C:\\fakebg";
 win.fetch = async (url, opts) => {
   const method = (opts && opts.method) || "GET";
@@ -68,7 +69,7 @@ win.fetch = async (url, opts) => {
   }
   if (String(url).includes("api/chat-bg")) {
     if (method === "POST") { POSTS.push(JSON.parse(opts.body)); }
-    return { ok: true, status: 200, json: async () => ({ ok: true, settings: { url: "", dim: true } }) };
+    return { ok: true, status: 200, json: async () => ({ ok: true, settings: { url: "", dim: true }, name: SERVER_NAME }) };
   }
   return { ok: true, status: 200, json: async () => ({ shared: false }) };
 };
@@ -140,6 +141,25 @@ check("chatBgBrowse opens the picker INSIDE the server-returned dir (DECOY: star
   PICKS.length >= 1 && PICKS[0].start === FAKE_BG_DIR, "picks=" + JSON.stringify(PICKS));
 check("chatBgBrowse picker is still image-filtered (.png,.jpg...)",
   PICKS.length >= 1 && (PICKS[0].ext || "").includes(".png"), "ext=" + (PICKS[0] && PICKS[0].ext));
+
+console.log("\n=== H. show-real-name contract (owner item2: never show a raw bg_<hash> as the label) ===");
+const $val = () => $("chat-bg-val").textContent;
+// H1: chatBgSave with an explicit friendly name shows THAT name, not the path tail. DECOY: dropping
+// the label = name || url preference in renderChatBg would show the /data/generated tail -> reddens.
+SERVER_NAME = null;
+await api.chatBgSave("/data/generated/images/bg/bg_deadbeefcafe.png", true, "\u6211\u7684\u718a\u732b.png");
+check("H1 save with name -> #chat-bg-val shows the friendly name", $val() === "\u6211\u7684\u718a\u732b.png", "val=" + $val());
+// H2: no name supplied -> basename(url) fallback so even a copied bg_ file shows its filename tail.
+await api.chatBgSave("/data/generated/images/bg/cat.png", true);
+check("H2 save without name -> shows basename(url)", $val() === "cat.png", "val=" + $val());
+// H3: a server response carrying a fresher name OVERWRITES the local one (single source = server).
+SERVER_NAME = "server-canonical.png";
+await api.chatBgSave("/data/generated/images/bg/stale.png", true, "stale.png");
+check("H3 server name overwrites the optimistic name (load-bearing single source)", $val() === "server-canonical.png", "val=" + $val());
+SERVER_NAME = null;
+// H4: clear -> name "" -> the localized empty label (never a leftover filename).
+await api.chatBgSave("", true);
+check("H4 clear -> #chat-bg-val falls back to a none label (no stray png)", !/png/i.test($val()), "val=" + $val());
 
 console.log("\nRESULT: " + (FAILURES.length === 0 ? "ALL PASS" : "FAILURES: " + FAILURES.join(", ")));
 process.exit(FAILURES.length === 0 ? 0 : 1);

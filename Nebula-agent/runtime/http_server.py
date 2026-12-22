@@ -371,6 +371,42 @@ def chat_bg_import_local(src_path, bg_dir, url_prefix, allowed_exts):
     return (True, url_prefix + leaf, "")
 
 
+def chat_bg_serve_url_from_local(src_path, root, web_dir, saved_dir, uploads_dir, generated_dir, previews_dir):
+    """Map a machine-local image path to the URL _serve_static ALREADY serves it under, or "" when the
+    path sits outside every served root. Lets the hero picker REFERENCE an in-tree image in place (no
+    copy -> no duplicated bytes) rather than duplicating it into bg/. A Desktop path returns "" so the
+    caller falls back to copying. Prefix order mirrors _serve_static so the URL resolves back to the file.
+    """
+    if not src_path or not os.path.isfile(src_path):
+        return ""
+    try:
+        rp = os.path.realpath(src_path)
+    except OSError:
+        return ""
+    for d, prefix in (
+        (generated_dir, "/data/generated/"),
+        (uploads_dir, "/data/uploads/"),
+        (saved_dir, "/data/saved_images/"),
+        (previews_dir, ("previews/", "/data/generated/")),
+    ):
+        if not d:
+            continue
+        rd = os.path.realpath(d)
+        if rp == rd or rp.startswith(rd + os.sep):
+            rel = os.path.relpath(rp, rd).replace(os.sep, "/")
+            if isinstance(prefix, tuple):
+                # previews lives under generated/ on-tree normally; when redirected off-tree the URL keeps
+                # the /data/generated/previews/ shape _serve_static already maps back to PREVIEWS_DIR.
+                return prefix[1] + prefix[0] + rel
+            return prefix + rel
+    # web root: a file under it is served at /web/<rel> (the frontend references web/ for static assets)
+    if web_dir:
+        rw = os.path.realpath(web_dir)
+        if rp == rw or rp.startswith(rw + os.sep):
+            return "/web/" + os.path.relpath(rp, rw).replace(os.sep, "/")
+    return ""
+
+
 def chat_bg_url_exists(url, root):
     """True if a stored /data/... URL still maps to a real file on disk under root.
 
@@ -4185,24 +4221,38 @@ class GatewayHandler(BaseHTTPRequestHandler):
                                            "message": "url must be a generated/images path"}})
                     return
                 final_url = url
+                final_name = os.path.basename(url)
             elif src_path:
-                # 2) a machine path -> copy into the web-served bg dir, return the servable URL.
-                ok, final_url, err = chat_bg_import_local(src_path, CHAT_BG_DIR, CHAT_BG_URL_PREFIX, CHAT_BG_EXTS)
-                if not ok:
-                    self._json(400, {"error": {"type": "invalid_request", "message": err}})
-                    return
+                # 2) a machine path. PREFER referencing it in place (zero copy) when it already sits under
+                # a served root (generated / uploads / saved_images / previews / web) -- that saves disk and
+                # keeps a single original. Only when it is OUTSIDE those roots (e.g. Desktop) do we copy it
+                # into bg/, because a non-served path cannot be <img>-loaded directly. Owner decision 2026-12-22.
+                ref_url = chat_bg_serve_url_from_local(
+                    src_path, ROOT, WEB_DIR,
+                    os.path.join(ROOT, "data", "saved_images"),
+                    os.path.join(ROOT, "data", "uploads"),
+                    os.path.join(ROOT, "data", "generated"), PREVIEWS_DIR)
+                if ref_url:
+                    final_url = ref_url
+                else:
+                    ok, final_url, err = chat_bg_import_local(src_path, CHAT_BG_DIR, CHAT_BG_URL_PREFIX, CHAT_BG_EXTS)
+                    if not ok:
+                        self._json(400, {"error": {"type": "invalid_request", "message": err}})
+                        return
+                final_name = os.path.basename(src_path)
             else:
                 final_url = ""   # clear
+                final_name = ""
             try:
                 os.makedirs(os.path.dirname(CHAT_BG), exist_ok=True)
                 with io.open(CHAT_BG, "w", encoding="utf-8") as fh:
-                    json.dump({"url": final_url, "dim": dim}, fh, ensure_ascii=False, indent=2)
+                    json.dump({"url": final_url, "dim": dim, "name": final_name}, fh, ensure_ascii=False, indent=2)
             except OSError as e:
                 print("[chat-bg] write failed: %s" % e, file=sys.stderr)
                 self._json(500, {"error": {"type": "internal",
                                     "message": f"cannot write chat_bg: {e}"}})
                 return
-            self._json(200, {"ok": True, "settings": {"url": final_url, "dim": dim}})
+            self._json(200, {"ok": True, "settings": {"url": final_url, "dim": dim}, "name": final_name})
             return
         if method != "GET":
             self._json(405, {"error": {"type": "method_not_allowed",
@@ -4220,7 +4270,9 @@ class GatewayHandler(BaseHTTPRequestHandler):
         # A stored path that no longer exists on disk degrades to "no background" (honest, not a 404 wall).
         if url and not chat_bg_url_exists(url, ROOT):
             url = ""
-        self._json(200, {"ok": True, "settings": {"url": url, "dim": bool(data.get("dim"))}})
+        nm = data.get("name")
+        name = nm.strip() if isinstance(nm, str) and nm.strip() else (os.path.basename(url) if url else "")
+        self._json(200, {"ok": True, "settings": {"url": url, "dim": bool(data.get("dim"))}, "name": name})
 
 
     def _api_mem_recall_health(self, method: str):

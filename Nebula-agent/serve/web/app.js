@@ -495,8 +495,10 @@ function setSidebarTabVisible(name, on) {
 // NOTE: this block sits BEFORE bindSidebarSettings so its top-level call (later) sees chatBg initialized.
 const CHAT_BG_STORE = "chatBg";
 let chatBg = (() => { const v = store.get(CHAT_BG_STORE, null);
-  return (v && typeof v === "object") ? { url: String(v.url || ""), dim: v.dim !== false }
-    : { url: "", dim: true }; })();
+  const mk = (url) => (url ? url.split("/").pop() : "");   // basename fallback for the shown name
+  return (v && typeof v === "object")
+    ? { url: String(v.url || ""), dim: v.dim !== false, name: String((v.name != null ? v.name : mk(v.url)) || "") }
+    : { url: "", dim: true, name: "" }; })();
 const DEFAULT_HERO_URL = "web/img/baize_hero.png";   // brand Baize banner, shown when no custom hero is set
 function applyChatBackground() {
   // The image set here drives the NEW-TASK first-screen hero banner (not a chat background). An empty url
@@ -507,17 +509,21 @@ function applyChatBackground() {
 }
 function renderChatBg() {
   const val = $("chat-bg-val"); const pv = $("chat-bg-preview");
-  if (val) { val.textContent = chatBg.url ? chatBg.url : (typeof t === "function" ? t("sidebar.settings.chatbg.none") : "(none)"); val.title = chatBg.url || ""; }
+  // Show the original filename (chatBg.name) when known; the raw URL stays as the hover title.
+  if (val) { const label = chatBg.url ? (chatBg.name || chatBg.url) : ""; val.textContent = label || (typeof t === "function" ? t("sidebar.settings.chatbg.none") : "(none)"); val.title = chatBg.url || ""; }
   if (pv) { if (chatBg.url) { pv.hidden = false; pv.setAttribute("src", chatBg.url); } else { pv.hidden = true; pv.removeAttribute("src"); } }
 }
-async function chatBgSave(url, dim) {
-  chatBg = { url: String(url || ""), dim: dim !== false };
+async function chatBgSave(url, dim, nameOpt) {
+  const u = String(url || "");
+  const nm = String(nameOpt == null ? (u ? u.split("/").pop() : "") : (nameOpt || ""));
+  chatBg = { url: u, dim: dim !== false, name: nm };
   store.set(CHAT_BG_STORE, chatBg);          // localStorage mirror (instant, offline-capable)
   applyChatBackground(); renderChatBg();      // reflect immediately, no reload
   try {
     const r = await fetch("api/chat-bg", { method: "POST", headers: headers(true),
       body: JSON.stringify({ url: chatBg.url, dim: chatBg.dim }) });
     if (!r.ok) { const e = await r.json().catch(() => ({})); toast("error", (e && e.error && e.error.message) || "chat-bg save failed"); }
+    else { const o = await r.json().catch(() => ({})); if (o && o.name) { chatBg.name = String(o.name); store.set(CHAT_BG_STORE, chatBg); renderChatBg(); } }
   } catch (e) { toast("error", "chat-bg unreachable"); }
 }
 async function chatBgOpenDir() {
@@ -544,7 +550,8 @@ async function chatBgBrowse() {
     const r = await fetch("api/chat-bg", { method: "POST", headers: headers(true),
       body: JSON.stringify({ src_path: res.path, dim: chatBg.dim }) });
     const out = await r.json();
-    if (r.ok && out && out.settings) { chatBg = { url: String(out.settings.url || ""), dim: out.settings.dim !== false };
+    if (r.ok && out && out.settings) { const bu = String(out.settings.url || "");
+      chatBg = { url: bu, dim: out.settings.dim !== false, name: String(out.name || (bu ? bu.split("/").pop() : "")) };
       store.set(CHAT_BG_STORE, chatBg); applyChatBackground(); renderChatBg(); }
     else { toast("error", (out && out.error && out.error.message) || "background import failed"); }
   } catch (e) { toast("error", "background import failed"); }
@@ -555,7 +562,8 @@ async function loadChatBgFromServer() {
     const r = await fetch("api/chat-bg", { headers: headers(false) });
     if (!r.ok) { applyChatBackground(); return; }   // keep whatever localStorage had
     const d = await r.json();
-    if (d && d.settings) { chatBg = { url: String(d.settings.url || ""), dim: d.settings.dim !== false };
+    if (d && d.settings) { const bu = String(d.settings.url || "");
+      chatBg = { url: bu, dim: d.settings.dim !== false, name: String(d.name || d.settings.name || (bu ? bu.split("/").pop() : "")) };
       store.set(CHAT_BG_STORE, chatBg); }
   } catch (e) { /* offline -> use the localStorage mirror already loaded */ }
   applyChatBackground();

@@ -37,10 +37,12 @@ os.environ["STRATA_CHAT_BG"] = _tmp_json
 sys.path.insert(0, os.path.join(ROOT, "runtime"))
 from http_server import (  # noqa: E402
     chat_bg_import_local,
+    chat_bg_serve_url_from_local,
     chat_bg_url_exists,
     GatewayHandler,
     CHAT_BG_URL_PREFIX,
     CHAT_BG_EXTS,
+    WEB_DIR,
 )
 
 fails = []
@@ -129,6 +131,27 @@ check("GET reads back the stored gallery url", pl.get("settings", {}).get("url")
 code, pl = call("POST", {"src_path": png})
 stored = (pl or {}).get("settings", {}).get("url", "")
 check("POST src_path copies in and returns a bg-prefixed URL (200)", code == 200 and stored.startswith(CHAT_BG_URL_PREFIX), "code=%s stored=%s" % (code, stored))
+
+# 2b) REFERENCE-IN-PLACE (owner 2026-12-22): a picked image ALREADY under a served root is referenced,
+#     not copied (saves disk, single original). _seed_abs lives under ROOT/data/generated/images/bg (a
+#     served root) -> the endpoint must return the ORIGINAL-name url (== _SEED_URL) + a "name", NOT a
+#     bg_<hash> copy. DECOY: drop the reference branch -> it would copy -> stored becomes a bg_ hash
+#     (!= _SEED_URL) and name would still echo, so the stored==_SEED_URL check reddens. Load-bearing.
+code, pl = call("POST", {"src_path": _seed_abs})
+stored_ref = (pl or {}).get("settings", {}).get("url", "")
+check("POST src_path INSIDE a served root -> references the original-name url (no bg_ copy)",
+      code == 200 and stored_ref == _SEED_URL and not stored_ref.rsplit("/", 1)[-1].startswith("bg_"),
+      "code=%s stored=%s" % (code, stored_ref))
+check("reference branch echoes the ORIGINAL filename as name (show-real-name, backend half)",
+      (pl or {}).get("name", "") == _SEED_LEAF, "name=%s" % (pl or {}).get("name"))
+# pure-helper differential: in-tree (generated) file -> its data/generated url; outside every root ->
+# "" so the caller falls back to copying. DECOY: removing the containment check returns "" for the
+# in-tree path too (loses the no-copy win) -> the in-tree assertion reddens. png is a tempfile OUTSIDE
+# ROOT so _out_ref must be "" (forces copy); _seed_abs is inside ROOT so _in_ref must be a /data/generated url.
+_in_ref = chat_bg_serve_url_from_local(_seed_abs, ROOT, WEB_DIR, "", "", os.path.join(ROOT, "data", "generated"), "")
+_out_ref = chat_bg_serve_url_from_local(png, ROOT, WEB_DIR, "", "", os.path.join(ROOT, "data", "generated"), "")
+check("pure helper: in-tree (generated) file -> its data/generated url", _in_ref.startswith("/data/generated/"), "ref=%s" % _in_ref)
+check("pure helper DECOY: path outside every root -> empty (forces copy)", _out_ref == "", "ref=%s" % _out_ref)
 
 # 3) POST {} clears -> url ""
 call("POST", {})
