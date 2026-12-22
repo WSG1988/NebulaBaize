@@ -219,6 +219,9 @@ main { flex: 1; min-height: 0; display: flex; }
 @keyframes scrollLatestIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 .chat { max-width: var(--st-chat-w); margin: 0 auto; padding: var(--st-s-8) var(--st-s-6) var(--st-s-6); display: flex;
         flex-direction: column; gap: var(--st-s-6); }
+.chat-bg__preview { width: 64px; height: 64px; object-fit: cover; display: block;
+  border-radius: var(--st-r-3); border: 1px solid var(--st-line); cursor: zoom-in;
+  background: var(--st-line-soft); flex: none; }
 .chat-empty { margin: 12vh auto 0; text-align: center; }
 .chat-empty__title { font-weight: var(--st-fw-black); font-size: var(--st-fs-display); line-height: var(--st-lh-tight);
                      letter-spacing: -.02em; color: var(--st-accent-text); }
@@ -1740,7 +1743,7 @@ audio.md-media { height: 38px; }
 .chat-empty .baize-hero { width: 120px; height: auto; display: block; margin: 0 auto var(--st-s-5); }
 /* custom first-task hero: wide adaptive banner (owner-set image, e.g. 768x432 / 16:9). The default
    Baize art keeps the 120px vertical above; only --custom (set via applyChatBackground) widens it. */
-.chat-empty .baize-hero.baize-hero--custom { width: min(560px, 100%); height: auto;
+.chat-empty .baize-hero.baize-hero--custom { width: min(760px, 100%); height: auto;
   aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--st-r-3);
   box-shadow: 0 0 0 1px var(--st-line); }
 .chat-empty .bz-halo  { fill: url(#bzHalo); transform-box: fill-box; transform-origin: center;
@@ -1763,7 +1766,7 @@ audio.md-media { height: 38px; }
 .chat-empty .baize-hero { width: 120px; height: auto; display: block; margin: 0 auto var(--st-s-5); }
 /* custom first-task hero: wide adaptive banner (owner-set image, e.g. 768x432 / 16:9). The default
    Baize art keeps the 120px vertical above; only --custom (set via applyChatBackground) widens it. */
-.chat-empty .baize-hero.baize-hero--custom { width: min(560px, 100%); height: auto;
+.chat-empty .baize-hero.baize-hero--custom { width: min(760px, 100%); height: auto;
   aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--st-r-3);
   box-shadow: 0 0 0 1px var(--st-line); }
 .chat-empty .bz-halo  { transform-box: fill-box; transform-origin: center; animation: brand-breathe 6s var(--st-ease) infinite; }
