@@ -39,6 +39,10 @@ appCode += `
   chatBgSave,
   chatBgOpenDir,
   chatBgBrowse,
+  chatBgSetDefault,
+  loadChatBgFromServer,
+  getChatBgDefault: () => chatBgDefault,
+  resetChatBgDefault: () => { chatBgDefault = { url: "", dim: true, name: "" }; },
   $,
 };`;
 
@@ -55,6 +59,8 @@ win.EventSource = class { constructor(){} close(){} addEventListener(){} };
 const POSTS = [];
 const DIR_POSTS = []; const DIR_GETS = { n: 0 }; const PICKS = [];
 let SERVER_NAME = null;   // when set, the chat-bg POST response echoes this name (tests the server-is-source overwrite)
+let SERVER_POST = null;      // when set, the chat-bg POST response settings echo this object (set-default promote)
+let SERVER_DEFAULT = null;   // when set, GET echoes this default object (boot folds it into chatBgDefault)
 const FAKE_BG_DIR = "C:\\fakebg";
 win.fetch = async (url, opts) => {
   const method = (opts && opts.method) || "GET";
@@ -69,7 +75,8 @@ win.fetch = async (url, opts) => {
   }
   if (String(url).includes("api/chat-bg")) {
     if (method === "POST") { POSTS.push(JSON.parse(opts.body)); }
-    return { ok: true, status: 200, json: async () => ({ ok: true, settings: { url: "", dim: true }, name: SERVER_NAME }) };
+    const postSettings = SERVER_POST || { url: "", dim: true };
+    return { ok: true, status: 200, json: async () => ({ ok: true, settings: postSettings, name: SERVER_NAME, default: SERVER_DEFAULT }) };
   }
   return { ok: true, status: 200, json: async () => ({ shared: false }) };
 };
@@ -160,6 +167,42 @@ SERVER_NAME = null;
 // H4: clear -> name "" -> the localized empty label (never a leftover filename).
 await api.chatBgSave("", true);
 check("H4 clear -> #chat-bg-val falls back to a none label (no stray png)", !/png/i.test($val()), "val=" + $val());
+
+console.log("\n=== I. set-as-default promotes the current hero into the default layer (plan-C) ===");
+// I1: clicking the button must POST action:set-default carrying the current url. DECOY: an unwired or
+// wrong-action button leaves POSTS without action:set-default -> reddens (the promote is the whole feature).
+SERVER_POST = { url: "/data/generated/images/bg/mydefault.png", dim: false }; SERVER_DEFAULT = null;
+api.setChatBg("/data/generated/images/bg/mydefault.png", false);
+api.renderChatBg();
+POSTS.length = 0;
+$("chat-bg-set-default").onclick();
+await new Promise((r) => setTimeout(r, 0));
+check("I1 set-default POSTs action:set-default with the current url",
+  POSTS.some((p) => p.action === "set-default" && p.url === "/data/generated/images/bg/mydefault.png"), JSON.stringify(POSTS));
+check("I1b the set-default button is wired (onclick function present)", typeof $("chat-bg-set-default").onclick === "function");
+// I2: the optimistic write promoted chatBgDefault to the current image.
+check("I2 chatBgDefault promoted to the current url (optimistic)", api.getChatBgDefault().url === "/data/generated/images/bg/mydefault.png", "def=" + api.getChatBgDefault().url);
+// I3: RESTORE-DEFAULT UPGRADE -- with a default set, clearing current must fall back to the DEFAULT, not brand art.
+await api.chatBgSave("", false);
+await new Promise((r) => setTimeout(r, 0));
+check("I3 restore (clear current) -> #baize-hero-img falls back to the USER DEFAULT, not brand art",
+  ($("baize-hero-img").getAttribute("src") || "").includes("mydefault.png"),
+  JSON.stringify($("baize-hero-img").getAttribute("src")));
+// I4: BACKWARD-COMPAT DECOY -- with NO default set, clearing current still falls back to the brand art.
+api.resetChatBgDefault();
+await api.chatBgSave("", false);
+await new Promise((r) => setTimeout(r, 0));
+check("I4 no default set -> clear current falls back to brand baize_hero.png (backward compat)",
+  ($("baize-hero-img").getAttribute("src") || "").includes("baize_hero.png"),
+  JSON.stringify($("baize-hero-img").getAttribute("src")));
+// I5: the REAL boot loader folds the server default (single source = backend) into chatBgDefault.
+// DECOY: dropping the d.default branch in loadChatBgFromServer leaves chatBgDefault empty -> reddens.
+SERVER_DEFAULT = { url: "/data/generated/images/bg/srvdefault.png", dim: false, name: "srvdefault.png" };
+api.resetChatBgDefault();
+await api.loadChatBgFromServer();
+check("I5 loadChatBgFromServer folds the server GET default (load-bearing single source)",
+  api.getChatBgDefault().url === "/data/generated/images/bg/srvdefault.png", "def=" + api.getChatBgDefault().url);
+SERVER_DEFAULT = null; SERVER_POST = null;
 
 console.log("\nRESULT: " + (FAILURES.length === 0 ? "ALL PASS" : "FAILURES: " + FAILURES.join(", ")));
 process.exit(FAILURES.length === 0 ? 0 : 1);

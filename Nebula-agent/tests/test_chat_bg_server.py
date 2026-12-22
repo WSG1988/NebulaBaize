@@ -171,6 +171,41 @@ check("reject a non-generated url on the verbatim branch", code == 400, "code=%s
 code, _ = call("PUT", {})
 check("unsupported method -> 405", code == 405, "code=%s" % code)
 
+# plan-C: user-customizable DEFAULT layer (the set-as-default button).
+# 5b) set-default promotes the current image into the default layer, preserving it as the stored default.
+call("POST", {"url": _SEED_URL})   # set current = seed
+code, pl = call("POST", {"action": "set-default", "url": _SEED_URL, "dim": False})
+check("set-default promotes to default layer -> 200", code == 200, "code=%s" % code)
+check("set-default echoes the promoted default url", (pl or {}).get("settings", {}).get("url") == _SEED_URL, "pl=%s" % pl)
+check("set-default name echoes the original filename", (pl or {}).get("name") == _SEED_LEAF, "name=%s" % (pl or {}).get("name"))
+# GET must expose the default field.
+code, pl = call("GET", {})
+defl = (pl or {}).get("default", {})
+check("GET exposes the stored default url (plan-C)", defl.get("url") == _SEED_URL, "default=%s" % defl)
+# CRITICAL differential: a plain set of the CURRENT must NOT wipe the default (the old whole-file
+# rewrite would have lost default_*). DECOY: reverting to json.dump({url,dim,name}) with no read-prev
+# merge -> default_url is dropped -> GET default becomes "" -> this reddens. Load-bearing.
+call("POST", {"url": _SEED_URL})   # a plain set must keep the existing default
+code, pl = call("GET", {})
+check("a plain set keeps the existing default (read-prev merge, load-bearing)", (pl or {}).get("default", {}).get("url") == _SEED_URL, "pl=%s" % (pl or {}).get("default"))
+# seed2 lets us test the reverse (clear-default keeps current) while keeping chat_bg_url_exists True.
+_SEED2_LEAF = "_gate_seed_bg2.png"
+_SEED2_URL = "/data/generated/images/bg/" + _SEED2_LEAF
+_seed2_abs = os.path.join(_REAL_BG, _SEED2_LEAF)
+_seed2_absent = not os.path.exists(_seed2_abs)
+io.open(_seed2_abs, "wb").write(b"\x89PNG\r\n\x1a\n" + b"2")
+call("POST", {"url": _SEED2_URL})   # current = seed2
+call("POST", {"action": "clear-default"})
+code, pl = call("GET", {})
+check("set current then clear-default: current stays seed2", (pl or {}).get("settings", {}).get("url") == _SEED2_URL, "pl=%s" % (pl or {}).get("settings"))
+check("clear-default blanks the default layer", (pl or {}).get("default", {}).get("url") == "", "default=%s" % (pl or {}).get("default"))
+# 5c) a deleted default image degrades GET default to "" (same honest rule as current).
+call("POST", {"action": "set-default", "url": _SEED2_URL, "dim": False})
+if _seed2_absent and os.path.exists(_seed2_abs):
+    os.remove(_seed2_abs)
+code, pl = call("GET", {})
+check("GET degrades a deleted default image to empty default", (pl or {}).get("default", {}).get("url") == "", "default=%s" % (pl or {}).get("default"))
+
 # -- chat-bg/dir endpoint: open the background folder + picker-start anchor --
 # stub os.startfile so the test never pops a real Explorer window, and isolate CHAT_BG_DIR to a temp
 # dir so neither GET nor POST litters the repo's real bg dir. The dir endpoint is what powers the

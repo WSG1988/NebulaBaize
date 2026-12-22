@@ -500,18 +500,28 @@ let chatBg = (() => { const v = store.get(CHAT_BG_STORE, null);
     ? { url: String(v.url || ""), dim: v.dim !== false, name: String((v.name != null ? v.name : mk(v.url)) || "") }
     : { url: "", dim: true, name: "" }; })();
 const DEFAULT_HERO_URL = "web/img/baize_hero.png";   // brand Baize banner, shown when no custom hero is set
+const CHAT_BG_DEF_STORE = "chatBgDefault";   // localStorage mirror of the user-chosen DEFAULT hero (plan-C)
+let chatBgDefault = (() => { const v = store.get(CHAT_BG_DEF_STORE, null);
+  return (v && typeof v === "object")
+    ? { url: String(v.url || ""), dim: v.dim !== false, name: String(v.name || "") }
+    : { url: "", dim: true, name: "" }; })();
 function applyChatBackground() {
   // The image set here drives the NEW-TASK first-screen hero banner (not a chat background). An empty url
   // falls back to the default Baize image. The banner is a plain <img>; no dark overlay (dim is ignored here).
   const img = $("baize-hero-img"); if (!img) return;
-  img.src = chatBg.url ? chatBg.url : DEFAULT_HERO_URL;
-  img.classList.toggle("baize-hero--custom", !!chatBg.url);
+  // Priority: an explicitly-picked current image > the user-chosen DEFAULT > the brand Baize art.
+  const eff = chatBg.url || chatBgDefault.url;
+  img.src = eff ? eff : DEFAULT_HERO_URL;
+  img.classList.toggle("baize-hero--custom", !!eff);
 }
 function renderChatBg() {
   const val = $("chat-bg-val"); const pv = $("chat-bg-preview");
   // Show the original filename (chatBg.name) when known; the raw URL stays as the hover title.
-  if (val) { const label = chatBg.url ? (chatBg.name || chatBg.url) : ""; val.textContent = label || (typeof t === "function" ? t("sidebar.settings.chatbg.none") : "(none)"); val.title = chatBg.url || ""; }
-  if (pv) { if (chatBg.url) { pv.hidden = false; pv.setAttribute("src", chatBg.url); } else { pv.hidden = true; pv.removeAttribute("src"); } }
+  // Reflect the effective image (current, else the user default). Keep the raw URL as the hover title.
+  const effUrl = chatBg.url || (chatBgDefault ? chatBgDefault.url : "");
+  const effName = chatBg.url ? (chatBg.name || chatBg.url) : (chatBgDefault && chatBgDefault.url ? (chatBgDefault.name || chatBgDefault.url) : "");
+  if (val) { const label = effUrl ? (effName || effUrl) : ""; val.textContent = label || (typeof t === "function" ? t("sidebar.settings.chatbg.none") : "(none)"); val.title = effUrl || ""; }
+  if (pv) { if (effUrl) { pv.hidden = false; pv.setAttribute("src", effUrl); } else { pv.hidden = true; pv.removeAttribute("src"); } }
 }
 async function chatBgSave(url, dim, nameOpt) {
   const u = String(url || "");
@@ -534,6 +544,23 @@ async function chatBgOpenDir() {
     if (!r.ok) { const e = await r.json().catch(() => ({}));
       toast("error", (e && e.error && e.error.message) || (typeof t === "function" ? t("sidebar.settings.chatbg.opendir.fail") : "open folder failed")); }
   } catch (e) { toast("error", "open folder unavailable"); }
+}
+async function chatBgSetDefault() {
+  // Pin the CURRENTLY-picked image as the DEFAULT that the Restore-default button returns to.
+  // Nothing picked yet -> nothing to promote: toast and no-op (never silently use the brand art).
+  if (!chatBg.url) { if (typeof toast === "function") toast("info", (typeof t === "function" ? t("sidebar.settings.chatbg.setdef.empty") : "Pick an image first")); return; }
+  const nm = chatBg.name || chatBg.url.split("/").pop();
+  chatBgDefault = { url: chatBg.url, dim: chatBg.dim, name: nm };   // optimistic mirror
+  store.set(CHAT_BG_DEF_STORE, chatBgDefault);
+  renderChatBg();
+  try {
+    const r = await fetch("api/chat-bg", { method: "POST", headers: headers(true),
+      body: JSON.stringify({ action: "set-default", url: chatBg.url, dim: chatBg.dim }) });
+    if (!r.ok) { const e = await r.json().catch(() => ({})); toast("error", (e && e.error && e.error.message) || "set-default failed"); }
+    else { const o = await r.json().catch(() => ({})); const s = o && o.settings;
+      if (s) { chatBgDefault = { url: String(s.url || ""), dim: s.dim !== false, name: String((o && o.name) || (s.url ? s.url.split("/").pop() : "")) };
+        store.set(CHAT_BG_DEF_STORE, chatBgDefault); renderChatBg(); } }
+  } catch (e) { toast("error", "chat-bg unreachable"); }
 }
 async function chatBgBrowse() {
   // Native file picker (ext image); on a real pick POST src_path so the backend copies the machine-local
@@ -565,6 +592,9 @@ async function loadChatBgFromServer() {
     if (d && d.settings) { const bu = String(d.settings.url || "");
       chatBg = { url: bu, dim: d.settings.dim !== false, name: String(d.name || d.settings.name || (bu ? bu.split("/").pop() : "")) };
       store.set(CHAT_BG_STORE, chatBg); }
+    if (d && d.default) { const du = String(d.default.url || "");
+      chatBgDefault = { url: du, dim: d.default.dim !== false, name: String(d.default.name || (du ? du.split("/").pop() : "")) };
+      store.set(CHAT_BG_DEF_STORE, chatBgDefault); }
   } catch (e) { /* offline -> use the localStorage mirror already loaded */ }
   applyChatBackground();
 }
@@ -597,6 +627,7 @@ function bindSidebarSettings() {
   const bgBrowse = $("chat-bg-browse"); if (bgBrowse) bgBrowse.onclick = chatBgBrowse;
   const bgOpen = $("chat-bg-open-dir"); if (bgOpen) bgOpen.onclick = chatBgOpenDir;
   const bgClear = $("chat-bg-clear"); if (bgClear) bgClear.onclick = () => chatBgSave("", chatBg.dim);
+  const bgDef = $("chat-bg-set-default"); if (bgDef) bgDef.onclick = chatBgSetDefault;
   renderChatBg();
   loadChatBgFromServer();
 }

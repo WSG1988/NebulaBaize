@@ -4214,6 +4214,18 @@ class GatewayHandler(BaseHTTPRequestHandler):
             src_path = body.get("src_path") if isinstance(body.get("src_path"), str) else ""
             src_path = src_path.strip()
             dim = bool(body.get("dim"))
+            # action selects WHICH layer to write; default keeps today's "set current" behaviour.
+            # A set must PRESERVE the existing default_* and a set-default must PRESERVE the current
+            # fields, so read the current file first and merge rather than rewriting the whole object.
+            action = body.get("action") if isinstance(body.get("action"), str) else "set"
+            action = action.strip().lower() or "set"
+            try:
+                with io.open(CHAT_BG, encoding="utf-8") as _fh:
+                    _prev = json.load(_fh)
+            except (OSError, ValueError):
+                _prev = {}
+            if not isinstance(_prev, dict):
+                _prev = {}
             # 1) an already-served generated image URL -> store verbatim (gallery pick).
             if url and not src_path:
                 if not url.startswith(CHAT_BG_URL_PREFIX) and not url.startswith("/data/generated/images/"):
@@ -4243,16 +4255,43 @@ class GatewayHandler(BaseHTTPRequestHandler):
             else:
                 final_url = ""   # clear
                 final_name = ""
+            # Preserve the layer we are NOT touching (the old code rewrote the whole file and would
+            # have wiped default_* on every "set current").
+            cur = {"url": final_url, "dim": dim, "name": final_name}
+            prev_def = {
+                "url": _prev.get("default_url") if isinstance(_prev.get("default_url"), str) else "",
+                "dim": bool(_prev.get("default_dim")),
+                "name": _prev.get("default_name") if isinstance(_prev.get("default_name"), str) else "",
+            }
+            if action == "set-default":
+                # copy the given (already-resolved) current values into the default layer; keep current as-is
+                cur = {"url": _prev.get("url") if isinstance(_prev.get("url"), str) else "",
+                       "dim": bool(_prev.get("dim")),
+                       "name": _prev.get("name") if isinstance(_prev.get("name"), str) else ""}
+                prev_def = {"url": final_url, "dim": dim, "name": final_name}
+            elif action == "clear-default":
+                # clear ONLY the default; keep the current image as-is (read it from _prev, the body has no url)
+                cur = {"url": _prev.get("url") if isinstance(_prev.get("url"), str) else "",
+                       "dim": bool(_prev.get("dim")),
+                       "name": _prev.get("name") if isinstance(_prev.get("name"), str) else ""}
+                prev_def = {"url": "", "dim": True, "name": ""}
+            merged = {"url": cur["url"], "dim": cur["dim"], "name": cur["name"],
+                      "default_url": prev_def["url"], "default_dim": prev_def["dim"],
+                      "default_name": prev_def["name"]}
             try:
                 os.makedirs(os.path.dirname(CHAT_BG), exist_ok=True)
                 with io.open(CHAT_BG, "w", encoding="utf-8") as fh:
-                    json.dump({"url": final_url, "dim": dim, "name": final_name}, fh, ensure_ascii=False, indent=2)
+                    json.dump(merged, fh, ensure_ascii=False, indent=2)
             except OSError as e:
                 print("[chat-bg] write failed: %s" % e, file=sys.stderr)
                 self._json(500, {"error": {"type": "internal",
                                     "message": f"cannot write chat_bg: {e}"}})
                 return
-            self._json(200, {"ok": True, "settings": {"url": final_url, "dim": dim}, "name": final_name})
+            resp_name = prev_def["name"] if action == "set-default" else final_name
+            self._json(200, {"ok": True,
+                "settings": {"url": prev_def["url"] if action == "set-default" else final_url,
+                             "dim": prev_def["dim"] if action == "set-default" else dim},
+                "name": resp_name})
             return
         if method != "GET":
             self._json(405, {"error": {"type": "method_not_allowed",
@@ -4272,7 +4311,15 @@ class GatewayHandler(BaseHTTPRequestHandler):
             url = ""
         nm = data.get("name")
         name = nm.strip() if isinstance(nm, str) and nm.strip() else (os.path.basename(url) if url else "")
-        self._json(200, {"ok": True, "settings": {"url": url, "dim": bool(data.get("dim"))}, "name": name})
+        # default layer (plan-C): same existence-degrade rule so a deleted default image -> "none", not a 404.
+        du = data.get("default_url")
+        durl = du.strip() if isinstance(du, str) else ""
+        if durl and not chat_bg_url_exists(durl, ROOT):
+            durl = ""
+        dn = data.get("default_name")
+        dname = dn.strip() if isinstance(dn, str) and dn.strip() else (os.path.basename(durl) if durl else "")
+        self._json(200, {"ok": True, "settings": {"url": url, "dim": bool(data.get("dim"))}, "name": name,
+            "default": {"url": durl, "dim": bool(data.get("default_dim")), "name": dname}})
 
 
     def _api_mem_recall_health(self, method: str):
