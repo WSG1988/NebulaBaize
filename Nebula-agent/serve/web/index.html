@@ -1745,6 +1745,20 @@
         <button class="st-btn st-btn--ghost" id="clear-cache-btn" data-i18n="sidebar.settings.clearcache">清除本地缓存</button>
       </div>
     </div>
+    <div class="st-storepath" id="chat-bg-section">
+      <div class="st-storepath__title" data-i18n="sidebar.settings.chatbg">会话背景图</div>
+      <p class="muted small" data-i18n="sidebar.settings.chatbg.hint">为所有新会话设置聊天背景图；可浏览本机图片，也可用已有的背景图（如白泡立绘）。</p>
+      <div class="st-storepath__row">
+        <img class="chat-bg__preview" id="chat-bg-preview" alt="" hidden>
+        <code class="st-storepath__val" id="chat-bg-val" title="" data-i18n="sidebar.settings.chatbg.none">（无）</code>
+      </div>
+      <div class="st-storepath__row">
+        <button class="st-btn st-btn--secondary" id="chat-bg-browse" data-i18n="sidebar.settings.chatbg.browse">浏览本机图片…</button>
+        <button class="st-btn st-btn--ghost" id="chat-bg-preset" data-i18n="sidebar.settings.chatbg.preset">用白泽背景</button>
+        <button class="st-btn st-btn--ghost" id="chat-bg-clear" data-i18n="sidebar.settings.chatbg.clear">清除</button>
+      </div>
+      <div class="toggle-row"><span data-i18n="sidebar.settings.chatbg.dim">背景变暗（突出文字）</span><button class="st-toggle" id="chat-bg-dim" role="switch" aria-checked="true"></button></div>
+    </div>
     <div class="st-modal__actions">
       <button class="st-btn st-btn--ghost" id="sidevis-all" data-i18n="sidebar.settings.showall">全部显示</button>
       <button class="st-btn st-btn--ghost" id="sidevis-none" data-i18n="sidebar.settings.hideall">全部隐藏</button>

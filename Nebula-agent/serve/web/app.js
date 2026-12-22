@@ -472,6 +472,7 @@ function openSidebarSettings() {
   renderSidebarSettings();
   renderStorageUsed();   // [存储上限 2026-12-10] 打开弹窗即显示当前用量
   renderStorePath();          // [存储路径 2026-11-30] 打开弹窗时拉后端真实落盘路径
+  renderChatBg();             // [会话背景图 2026-12-22] 打开弹窗即回填当前背景预览/按钮态
   modal.hidden = false;
 }
 function closeSidebarSettings() { const m = $("sidebar-modal"); if (m) m.hidden = true; }
@@ -489,6 +490,73 @@ function setSidebarTabVisible(name, on) {
   sidebarVisSave();
   sidebarVisApply(tab);   // reflect on the CURRENT view immediately, no reload
 }
+// [会话背景图 2026-12-22] 主人采纳 A：全局统一的聊天背景，后端 data/chat_bg.json 权威 + localStorage 镜像。
+// 复用现成轮子：浏览本机图走 api/pick(kind=file)，本机绝对路径经后端复制进 web 可服务目录再回 URL。
+// NOTE: this block sits BEFORE bindSidebarSettings so its top-level call (later) sees chatBg initialized.
+const CHAT_BG_STORE = "chatBg";
+const CHAT_BG_PRESET_URL = "/data/generated/images/bg/baize-portrait.png";
+let chatBg = (() => { const v = store.get(CHAT_BG_STORE, null);
+  return (v && typeof v === "object") ? { url: String(v.url || ""), dim: v.dim !== false }
+    : { url: "", dim: true }; })();
+function chatBgCss(url, dim) {
+  // Pure: map a stored url+dim to the CSS background-image string applied on #chat (no side effects).
+  if (!url) return "";
+  const u = 'url("' + url + '")';
+  return dim ? ("linear-gradient(rgba(0,0,0,0.45),rgba(0,0,0,0.45)), " + u) : u;
+}
+function applyChatBackground() {
+  const chat = $("chat"); if (!chat) return;
+  const img = chatBgCss(chatBg.url, chatBg.dim !== false);
+  chat.style.backgroundImage = img;
+  if (img) { chat.style.backgroundSize = "cover"; chat.style.backgroundRepeat = "no-repeat"; chat.style.backgroundPosition = "center"; }
+  else { chat.style.backgroundSize = ""; chat.style.backgroundRepeat = ""; chat.style.backgroundPosition = ""; }
+}
+function renderChatBg() {
+  const val = $("chat-bg-val"); const pv = $("chat-bg-preview");
+  if (val) { val.textContent = chatBg.url ? chatBg.url : (typeof t === "function" ? t("sidebar.settings.chatbg.none") : "(none)"); val.title = chatBg.url || ""; }
+  if (pv) { if (chatBg.url) { pv.hidden = false; pv.setAttribute("src", chatBg.url); } else { pv.hidden = true; pv.removeAttribute("src"); } }
+}
+async function chatBgSave(url, dim) {
+  chatBg = { url: String(url || ""), dim: dim !== false };
+  store.set(CHAT_BG_STORE, chatBg);          // localStorage mirror (instant, offline-capable)
+  applyChatBackground(); renderChatBg();      // reflect immediately, no reload
+  try {
+    const r = await fetch("api/chat-bg", { method: "POST", headers: headers(true),
+      body: JSON.stringify({ url: chatBg.url, dim: chatBg.dim }) });
+    if (!r.ok) { const e = await r.json().catch(() => ({})); toast("error", (e && e.error && e.error.message) || "chat-bg save failed"); }
+  } catch (e) { toast("error", "chat-bg unreachable"); }
+}
+async function chatBgPreset() { await chatBgSave(CHAT_BG_PRESET_URL, chatBg.dim); }
+async function chatBgBrowse() {
+  // Native file picker (ext image); on a real pick POST src_path so the backend copies the machine-local
+  // file into the web-served bg dir and returns a servable URL we then apply.
+  let res; try {
+    const r = await fetch("api/pick", { method: "POST", headers: headers(true),
+      body: JSON.stringify({ kind: "file", title: "", start: "", ext: ".png,.jpg,.jpeg,.webp,.gif" }) });
+    res = await r.json();
+  } catch (e) { toast("error", "browse unavailable"); return; }
+  if (!res || res.status !== "native" || !res.path) return;   // cancelled / unavailable
+  try {
+    const r = await fetch("api/chat-bg", { method: "POST", headers: headers(true),
+      body: JSON.stringify({ src_path: res.path, dim: chatBg.dim }) });
+    const out = await r.json();
+    if (r.ok && out && out.settings) { chatBg = { url: String(out.settings.url || ""), dim: out.settings.dim !== false };
+      store.set(CHAT_BG_STORE, chatBg); applyChatBackground(); renderChatBg(); }
+    else { toast("error", (out && out.error && out.error.message) || "background import failed"); }
+  } catch (e) { toast("error", "background import failed"); }
+}
+async function loadChatBgFromServer() {
+  // Boot: backend is source of truth (survives browser cache clears); mirror into localStorage.
+  try {
+    const r = await fetch("api/chat-bg", { headers: headers(false) });
+    if (!r.ok) { applyChatBackground(); return; }   // keep whatever localStorage had
+    const d = await r.json();
+    if (d && d.settings) { chatBg = { url: String(d.settings.url || ""), dim: d.settings.dim !== false };
+      store.set(CHAT_BG_STORE, chatBg); }
+  } catch (e) { /* offline -> use the localStorage mirror already loaded */ }
+  applyChatBackground();
+}
+
 function bindSidebarSettings() {
   const gb = $("sidebar-settings-btn"); if (gb) gb.onclick = openSidebarSettings;
   const cl = $("sidebar-settings-close"); if (cl) cl.onclick = closeSidebarSettings;
@@ -513,6 +581,16 @@ function bindSidebarSettings() {
   }
   const ccBtn = $("clear-cache-btn");   // [清除缓存 2026-12-10]
   if (ccBtn) ccBtn.onclick = clearLocalCache;
+  // [会话背景图 2026-12-22] 主人采纳 A（全局统一）：所有新会话共用一张聊天背景。
+  const bgBrowse = $("chat-bg-browse"); if (bgBrowse) bgBrowse.onclick = chatBgBrowse;
+  const bgPreset = $("chat-bg-preset"); if (bgPreset) bgPreset.onclick = chatBgPreset;
+  const bgClear = $("chat-bg-clear"); if (bgClear) bgClear.onclick = () => chatBgSave("", chatBg.dim);
+  const bgDim = $("chat-bg-dim");
+  if (bgDim) { bgDim.setAttribute("aria-checked", String(chatBg.dim !== false));
+    bgDim.onclick = () => { const on = bgDim.getAttribute("aria-checked") !== "true";
+      bgDim.setAttribute("aria-checked", String(on)); chatBgSave(chatBg.url, on); }; }
+  renderChatBg();
+  loadChatBgFromServer();
 }
 // [存储路径 2026-11-30] 侧栏弹窗展示并切换 ui_state.json 落盘位置。独立走
 // /api/store（读路径）+ /api/pick kind=folder（系统原生浏览文件夹）+ /api/store/move

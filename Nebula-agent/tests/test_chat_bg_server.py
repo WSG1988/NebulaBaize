@@ -1,0 +1,154 @@
+# -*- coding: utf-8 -*-
+"""Gate for the chat-background backend (owner adopted 2026-12-22 "A global unified").
+
+Two halves, both load-bearing / differential:
+
+  Pure helpers (chat_bg_import_local / chat_bg_url_exists), imported from runtime/http_server.py:
+    * chat_bg_import_local copies a picked LOCAL image into a temp bg dir, returns a servable
+      /data/generated/images/bg/<name> URL; DECOY flips: a non-existent path / a wrong extension
+      must be REJECTED (an endpoint that blindly copied anything would serve garbage or crash later).
+    * idempotence: re-picking the SAME image -> same hashed leaf, no second copy (a naive
+      uuid-name impl would litter duplicates -> fails).
+    * chat_bg_url_exists: a /data/generated/images/bg/<missing>.png maps to a real-file check that
+      returns False (this is what lets GET degrade a dangling background to "none", not a 404 wall);
+      an http(s) URL is trusted True (cannot stat).
+
+  Endpoint round-trip via a fake self (never boots the long-lived server), STRATA_CHAT_BG isolated:
+    * POST {url: gallery pick} stores it verbatim, GET reads it back.
+    * POST {src_path: a local image copied in (isolated dir)} -> stored URL is under the bg prefix.
+    * POST {} (clear) -> stored url "" and GET returns url "".
+    * POST a *dangling* bg-prefixed url then GET -> url degrades to "" (the honest-not-404 rule).
+
+The json file is isolated via STRATA_CHAT_BG set BEFORE import; the copy dir is passed explicitly so
+the test never litters the real data/generated/images/bg. Pure standard library. Registers in tools/run_tests.py.
+"""
+import io
+import json
+import os
+import sys
+import tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # Nebula-agent
+
+# isolate the authoritative json BEFORE importing http_server (the CHAT_BG constant is module-level)
+_tmp_json = os.path.join(tempfile.mkdtemp(prefix="chatbg_"), "chat_bg.json")
+os.environ["STRATA_CHAT_BG"] = _tmp_json
+
+sys.path.insert(0, os.path.join(ROOT, "runtime"))
+from http_server import (  # noqa: E402
+    chat_bg_import_local,
+    chat_bg_url_exists,
+    GatewayHandler,
+    CHAT_BG_URL_PREFIX,
+    CHAT_BG_EXTS,
+)
+
+fails = []
+
+
+def check(name, cond, extra=""):
+    print(("OK   " if cond else "FAIL ") + name + ((" -> " + extra) if extra else ""))
+    if not cond:
+        fails.append(name)
+
+
+# ── pure: chat_bg_import_local ──
+tmp_bg = tempfile.mkdtemp(prefix="chatbg_dir_")
+srcdir = tempfile.mkdtemp(prefix="chatbg_src_")
+# write a tiny fake png (header bytes are irrelevant to the helper; only ext + existence matter)
+png = os.path.join(srcdir, "pic.png")
+io.open(png, "wb").write(b"\x89PNG\r\n\x1a\n" + b"x" * 32)
+
+ok, url, err = chat_bg_import_local(png, tmp_bg, CHAT_BG_URL_PREFIX, CHAT_BG_EXTS)
+check("import a real png -> ok + bg-prefixed URL", ok and url.startswith(CHAT_BG_URL_PREFIX), "ok=%s url=%s err=%s" % (ok, url, err))
+leaf = url[len(CHAT_BG_URL_PREFIX):] if ok else ""
+check("copied file physically lands in the temp bg dir", ok and os.path.isfile(os.path.join(tmp_bg, leaf)), "leaf=%s" % leaf)
+
+# idempotence: re-pick same image -> SAME leaf, copy count stays 1
+ok2, url2, _ = chat_bg_import_local(png, tmp_bg, CHAT_BG_URL_PREFIX, CHAT_BG_EXTS)
+check("idempotent: same source -> same hashed leaf (no duplicate)", ok2 and url2 == url, "first=%s second=%s" % (url, url2))
+copies = sorted(os.listdir(tmp_bg))
+check("idempotent: exactly ONE file after two imports", len(copies) == 1, "files=%s" % copies)
+
+# DECOY rejections (load-bearing): a missing path and a non-image ext must be rejected
+ok3, u3, e3 = chat_bg_import_local(os.path.join(srcdir, "ghost.png"), tmp_bg, CHAT_BG_URL_PREFIX, CHAT_BG_EXTS)
+check("reject a non-existent source path (not blind-copy)", (not ok3) and u3 == "", "ok=%s err=%s" % (ok3, e3))
+txt = os.path.join(srcdir, "note.txt")
+io.open(txt, "wb").write(b"hello")
+ok4, u4, e4 = chat_bg_import_local(txt, tmp_bg, CHAT_BG_URL_PREFIX, CHAT_BG_EXTS)
+check("reject a non-image extension (.txt)", (not ok4) and u4 == "", "ok=%s err=%s" % (ok4, e4))
+
+# ── pure: chat_bg_url_exists ──
+check("dangling bg url -> exists False (lets GET degrade, not 404 wall)",
+      chat_bg_url_exists("/data/generated/images/bg/definitely_missing_zzz.png", ROOT) is False)
+check("http(s) url is trusted True (cannot stat)", chat_bg_url_exists("https://x.example/a.png", ROOT) is True)
+check("an existing bg image under real ROOT -> exists True",
+      chat_bg_url_exists("/data/generated/images/bg/baize-portrait.png", ROOT) is True,
+      "uses a real bg file under ROOT, not the temp copy")
+
+
+# ── endpoint round-trip via a fake self ──
+class Fake:
+    def __init__(self):
+        self.code = None
+        self.payload = None
+        self._body = {}
+
+    def _read_json(self):
+        return self._body
+
+    def _json(self, code, payload):
+        self.code = code
+        self.payload = payload
+
+
+def call(method, body):
+    f = Fake()
+    f._body = body
+    GatewayHandler._api_chat_bg(f, method)
+    return f.code, f.payload
+
+
+# 1) POST a gallery-pick url (verbatim, no FS copy), GET reads it back
+code, _ = call("POST", {"url": "/data/generated/images/bg/baize-portrait.png"})
+check("POST gallery url -> 200", code == 200, "code=%s" % code)
+code, pl = call("GET", {})
+check("GET reads back the stored gallery url", pl.get("settings", {}).get("url") == "/data/generated/images/bg/baize-portrait.png", "pl=%s" % pl)
+
+# 2) POST a src_path (local image) -> stored URL under the bg prefix (uses module CHAT_BG_DIR copy, isolated json only)
+code, pl = call("POST", {"src_path": png})
+stored = (pl or {}).get("settings", {}).get("url", "")
+check("POST src_path copies in and returns a bg-prefixed URL (200)", code == 200 and stored.startswith(CHAT_BG_URL_PREFIX), "code=%s stored=%s" % (code, stored))
+
+# 3) POST {} clears -> url ""
+call("POST", {})
+code, pl = call("GET", {})
+check("POST {} (clear) -> GET returns empty url", (pl or {}).get("settings", {}).get("url", "x") == "", "pl=%s" % pl)
+
+# 4) POST a dangling bg url then GET -> degrades to "" (honest-not-404)
+call("POST", {"url": "/data/generated/images/bg/no_such_zzz.png"})
+code, pl = call("GET", {})
+check("GET degrades a dangling bg url to empty (honest, not 404)", (pl or {}).get("settings", {}).get("url", "x") == "", "pl=%s" % pl)
+
+# 5) a foreign url that is NOT under generated/images is rejected by the verbatim branch
+code, pl = call("POST", {"url": "/etc/passwd.png"})
+check("reject a non-generated url on the verbatim branch", code == 400, "code=%s" % code)
+
+# 6) wrong method -> 405
+code, _ = call("PUT", {})
+check("unsupported method -> 405", code == 405, "code=%s" % code)
+
+# cleanup the real bg copy created by case 2 so the repo's real bg dir is not littered by this test
+if stored.startswith(CHAT_BG_URL_PREFIX):
+    leaf2 = stored[len(CHAT_BG_URL_PREFIX):]
+    p = os.path.join(ROOT, "data", "generated", "images", "bg", leaf2)
+    try:
+        if os.path.isfile(p) and leaf2.startswith("bg_"):
+            os.remove(p)
+    except OSError as e:
+        print("(note) bg cleanup skipped: %s" % e)
+
+if fails:
+    print("\nFAILED: " + ", ".join(fails))
+    sys.exit(1)
+print("\nALL CHAT-BG BACKEND TESTS PASSED")

@@ -318,6 +318,9 @@ SAMPLING_SNAPSHOT = os.environ.get("STRATA_SAMPLING_SNAPSHOT",
 # 类模型的解析默认：sampling=euler_a、scheduler=simple；换 Flux/SD3/Wan 类引擎时用户可设 euler）。
 SAMPLING_DEFAULTS = os.environ.get("STRATA_SAMPLING_DEFAULTS",
                                   os.path.join(ROOT, "data", "sampling_defaults.json"))
+# 2026-12-22: chat session background (owner-adopted "A global-uniform"). One global wallpaper
+# applied to every chat area (not per-session). Source of truth = gitignored runtime file so it
+# rides the bundle backup and survives self-heal restarts, like sampling_defaults.
 
 # 方案B（2026-12-18）：原生「浏览文件夹/文件」对话框的上次位置，按 kind 分开记忆
 #（folder 与 file 各一条）。落 data/pick_history.json（data/ 被 gitignore，与 ui_state.json
@@ -328,6 +331,64 @@ PICK_HISTORY = os.environ.get("STRATA_PICK_HISTORY",
                               os.path.join(ROOT, "data", "pick_history.json"))
 PICK_HISTORY_KINDS = ("folder", "file")
 
+# Chat background (owner adopted 2026-12-22, "A global unified"): the image shown behind the
+# chat for ALL new sessions. Source of truth = data/chat_bg.json (gitignored runtime state, same
+# family as ui_state.json / sampling_defaults.json; mirrored to localStorage by the frontend).
+# POST copies a picked LOCAL file into CHAT_BG_DIR (a web-served subdir under generated/images)
+# so an absolute machine path becomes a servable /data/generated/images/bg/<name> URL.
+CHAT_BG = os.environ.get("STRATA_CHAT_BG", os.path.join(ROOT, "data", "chat_bg.json"))
+CHAT_BG_DIR = os.path.join(ROOT, "data", "generated", "images", "bg")
+CHAT_BG_URL_PREFIX = "/data/generated/images/bg/"
+# Only images already under generated/images (gallery picks) are used by URL verbatim; anything
+# else must arrive as src_path (a machine path from the native picker) and get copied in.
+CHAT_BG_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".gif")
+
+
+def chat_bg_import_local(src_path, bg_dir, url_prefix, allowed_exts):
+    """Copy a picked machine-local image into bg_dir and return (ok, web_url, err).
+
+    Pure-ish (touch the FS only inside this helper so the endpoint + tests stay side-effect honest).
+    Rejects anything that is not an existing file with an allowed extension, and never follows a path
+    outside the file system (the picker already gave an absolute path). Filename = short hash + ext so
+    re-picking the SAME image is idempotent (same destination, no duplicates) -- a load-bearing rule
+    locked by tests/test_chat_bg_server.py.
+    """
+    if not src_path or not os.path.isfile(src_path):
+        return (False, "", "file not found")
+    ext = os.path.splitext(src_path)[1].lower()
+    if ext not in allowed_exts:
+        return (False, "", "unsupported image type " + ext)
+    try:
+        with open(src_path, "rb") as fh:
+            digest = hashlib.sha1(fh.read()).hexdigest()[:12]
+        os.makedirs(bg_dir, exist_ok=True)
+        leaf = "bg_" + digest + ext
+        dst = os.path.join(bg_dir, leaf)
+        if not os.path.isfile(dst):   # idempotent: same source image -> same dest, copy once
+            shutil.copyfile(src_path, dst)
+    except OSError as e:
+        return (False, "", "copy failed: %s" % e)
+    return (True, url_prefix + leaf, "")
+
+
+def chat_bg_url_exists(url, root):
+    """True if a stored /data/... URL still maps to a real file on disk under root.
+
+    Pure path check (no HTTP): strips the leading /data/ and joins under root. Lets the GET branch
+    degrade a dangling background to "none" instead of handing the frontend a 404 image.
+    """
+    if not url:
+        return True
+    if url.startswith("/data/generated/images/bg/"):
+        leaf = url[len("/data/generated/images/bg/"):]
+        return os.path.isfile(os.path.join(root, "data", "generated", "images", "bg", leaf))
+    if url.startswith("/data/generated/images/"):
+        leaf = url[len("/data/"):]   # serve maps /data/<x> -> root/data/<x>
+        return os.path.isfile(os.path.join(root, leaf))
+    if url.startswith("/data/"):
+        return os.path.isfile(os.path.join(root, url[len("/data/"):]))
+    # an absolute http(s) or other-scheme URL: trust it (cannot stat); the browser decides.
+    return True
 
 def _pick_history_read():
     """Return the remembered dialog locations as {kind: path}.
@@ -2682,6 +2743,11 @@ class GatewayHandler(BaseHTTPRequestHandler):
             self._api_sampling_defaults(method)   # [方案A 2026-11-28] 默认采样方法/调度器落盘
             return True
 
+        if path.rstrip("/") == "/api/chat-bg":
+            self._api_chat_bg(method)   # chat background read/write (A global unified)
+            return True
+            return True
+
         if path.rstrip("/") == "/api/gateway-port":
             self._api_gateway_port(method)   # [服务器端口 2026-12] listen-port source of truth read/write
             return True
@@ -4054,6 +4120,72 @@ class GatewayHandler(BaseHTTPRequestHandler):
             if isinstance(v, str) and v.strip():
                 merged[k] = v.strip()
         self._json(200, {"ok": True, "path": path, "settings": merged})
+
+    def _api_chat_bg(self, method: str):
+        """Chat background (A global unified). GET reads data/chat_bg.json -> {url, dim}; POST sets it.
+
+        POST body: {url?} an existing generated-image URL (gallery pick, used verbatim) OR
+        {src_path?} a machine path from the native picker (copied into CHAT_BG_DIR, then returned as
+        a servable /data/generated/images/bg/<name> URL); {dim?} bool darkening overlay; an empty
+        url with no src_path clears the background. The pure decision helpers below are split out so
+        tests/test_chat_bg.mjs / test_chat_bg_server.py can lock the path-copy and URL rules without
+        booting the long-lived server.
+        """
+        if method == "POST":
+            body = self._read_json()
+            if not isinstance(body, dict):
+                self._json(400, {"error": {"type": "invalid_request",
+                                       "message": "object required"}})
+                return
+            url = body.get("url") if isinstance(body.get("url"), str) else ""
+            url = url.strip()
+            src_path = body.get("src_path") if isinstance(body.get("src_path"), str) else ""
+            src_path = src_path.strip()
+            dim = bool(body.get("dim"))
+            # 1) an already-served generated image URL -> store verbatim (gallery pick).
+            if url and not src_path:
+                if not url.startswith(CHAT_BG_URL_PREFIX) and not url.startswith("/data/generated/images/"):
+                    self._json(400, {"error": {"type": "invalid_request",
+                                           "message": "url must be a generated/images path"}})
+                    return
+                final_url = url
+            elif src_path:
+                # 2) a machine path -> copy into the web-served bg dir, return the servable URL.
+                ok, final_url, err = chat_bg_import_local(src_path, CHAT_BG_DIR, CHAT_BG_URL_PREFIX, CHAT_BG_EXTS)
+                if not ok:
+                    self._json(400, {"error": {"type": "invalid_request", "message": err}})
+                    return
+            else:
+                final_url = ""   # clear
+            try:
+                os.makedirs(os.path.dirname(CHAT_BG), exist_ok=True)
+                with io.open(CHAT_BG, "w", encoding="utf-8") as fh:
+                    json.dump({"url": final_url, "dim": dim}, fh, ensure_ascii=False, indent=2)
+            except OSError as e:
+                print("[chat-bg] write failed: %s" % e, file=sys.stderr)
+                self._json(500, {"error": {"type": "internal",
+                                    "message": f"cannot write chat_bg: {e}"}})
+                return
+            self._json(200, {"ok": True, "settings": {"url": final_url, "dim": dim}})
+            return
+        if method != "GET":
+            self._json(405, {"error": {"type": "method_not_allowed",
+                                     "message": f"{method} not allowed"}})
+            return
+        try:
+            with io.open(CHAT_BG, encoding="utf-8") as fh:
+                data = json.load(fh)
+        except (OSError, ValueError):
+            data = {}
+        if not isinstance(data, dict):
+            data = {}
+        u = data.get("url")
+        url = u.strip() if isinstance(u, str) else ""
+        # A stored path that no longer exists on disk degrades to "no background" (honest, not a 404 wall).
+        if url and not chat_bg_url_exists(url, ROOT):
+            url = ""
+        self._json(200, {"ok": True, "settings": {"url": url, "dim": bool(data.get("dim"))}})
+
 
     def _api_mem_recall_health(self, method: str):
         """GET /api/mem-recall-health: read-only semantic recall-health stats.
