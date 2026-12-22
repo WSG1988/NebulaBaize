@@ -1,8 +1,8 @@
-/* jsdom behaviour gate - chat-background feature (owner adopted 2026-12-22 "A global unified").
-   Locks: a pure chatBgCss(url,dim) maps a stored url+dim to the CSS painted on #chat; setting a
-   background paints it (preset -> Baize, browse -> server-returned URL), clear empties it, and the
-   dim switch toggles the darkening overlay. The pure helper is the load-bearing core, proven by a
-   differential (url-empty -> no paint; url+dim -> gradient+url; url-only -> url but NO gradient).
+/* jsdom behaviour gate - NEW-TASK HERO banner (owner re-scoped 2026-12-23: this image now drives the
+   first-screen banner on the New-task page, NOT a chat background). Locks: applyChatBackground feeds
+   the chosen image onto #baize-hero-img.src and toggles .baize-hero--custom; an empty url falls back
+   to DEFAULT_HERO_URL (the brand Baize art). Preset -> Baize portrait, clear -> fallback to default.
+   The darkening overlay / dim switch and the chatBgCss helper were dropped (a banner never dims text).
 
    Run: node tests/test_chat_bg_jsdom.mjs
 */
@@ -34,7 +34,7 @@ appCode += `
   getChatBg: () => chatBg,
   setChatBg: (u, d) => { chatBg = { url: u, dim: d }; },
   applyChatBackground,
-  chatBgCss,
+  DEFAULT_HERO_URL,
   renderChatBg,
   chatBgSave,
   chatBgPreset,
@@ -87,67 +87,53 @@ const $ = api.$;
 
 console.log("\n=== A. DOM skeleton: the chat-background section + controls exist ===");
 check("#chat-bg-section exists", !!$("chat-bg-section"));
-["chat-bg-browse", "chat-bg-open-dir", "chat-bg-preset", "chat-bg-clear", "chat-bg-preview", "chat-bg-val", "chat-bg-dim"]
+["chat-bg-browse", "chat-bg-open-dir", "chat-bg-preset", "chat-bg-clear", "chat-bg-preview", "chat-bg-val"]
   .forEach((id) => check("control #" + id + " exists", !!$(id)));
+check("first-screen hero #baize-hero-img exists", !!$("baize-hero-img"));
+check("hero control list has NO dim switch (dim removed)", !$("chat-bg-dim"));
 
-console.log("\n=== B. PURE chatBgCss differential (the load-bearing core) ===");
-check("url empty -> no CSS (no background at all)", api.chatBgCss("", true) === "");
-const dark = api.chatBgCss("/x/a.png", true);
-check("url + dim -> contains BOTH the gradient overlay and the url()", /linear-gradient/.test(dark) && dark.includes('url("/x/a.png")'), dark);
-const light = api.chatBgCss("/x/a.png", false);
-check("url + NO dim -> url() but NOT the gradient (DECOY: dropping the dim branch reddens this)",
-  light.includes('url("/x/a.png")') && !/linear-gradient/.test(light), light);
-
-console.log("\n=== C. applyChatBackground paints the stored url onto #chat, clear removes it ===");
-api.setChatBg("/data/generated/images/bg/baize-portrait.png", true);
+console.log("\n=== B. applyChatBackground feeds #baize-hero-img (custom url) + toggle class ===");
+api.setChatBg("/data/generated/images/bg/mine.png", true);
 api.applyChatBackground();
-check("after setting a url, #chat.style.backgroundImage paints it",
-  String($("chat").style.backgroundImage).includes("baize-portrait.png"),
-  JSON.stringify($("chat").style.backgroundImage));
+check("custom url -> #baize-hero-img.src is that url",
+  ($("baize-hero-img").getAttribute("src") || "").includes("/data/generated/images/bg/mine.png"),
+  JSON.stringify($("baize-hero-img").getAttribute("src")));
+check("custom url -> .baize-hero--custom added (banner widens to 16:9)",
+  $("baize-hero-img").classList.contains("baize-hero--custom"),
+  "class=" + $("baize-hero-img").className);
+
+console.log("\n=== C. empty url FALLS BACK to the default Baize art + drops the custom class (DECOY) ===");
 api.setChatBg("", true);
 api.applyChatBackground();
-check("after clearing, #chat background-image is empty",
-  String($("chat").style.backgroundImage) === "", JSON.stringify($("chat").style.backgroundImage));
+// DECOY: if applyChatBackground stopped falling back (left src empty), this reddens -> the brand
+// banner would vanish from the New-task page, so the fallback is the load-bearing contract.
+check("empty url -> src falls back to DEFAULT_HERO_URL (baize_hero.png)",
+  ($("baize-hero-img").getAttribute("src") || "").includes("baize_hero.png"),
+  JSON.stringify($("baize-hero-img").getAttribute("src")));
+check("empty url -> .baize-hero--custom removed (stays the default 120px art)",
+  !$("baize-hero-img").classList.contains("baize-hero--custom"),
+  "class=" + $("baize-hero-img").className);
 
-console.log("\n=== D. preset button sets the Baize url + POSTs it ===");
+console.log("\n=== D. preset button sets the Baize hero + POSTs it ===");
 POSTS.length = 0;
-$("chat-bg-preset").onclick();   // live onclick (async; fire-and-forget, POST captured synchronously-ish)
+$("chat-bg-preset").onclick();
 await new Promise((r) => setTimeout(r, 0));
 check("preset -> chatBg.url becomes the Baize preset URL",
   api.getChatBg().url === api.CHAT_BG_PRESET_URL, "url=" + api.getChatBg().url);
 check("preset -> POST api/chat-bg carries that url", POSTS.some((p) => p.url === api.CHAT_BG_PRESET_URL), JSON.stringify(POSTS));
-check("preset -> #chat paints the Baize image", String($("chat").style.backgroundImage).includes("baize-portrait.png"));
+check("preset -> #baize-hero-img.src becomes the Baize portrait",
+  ($("baize-hero-img").getAttribute("src") || "").includes("baize-portrait.png"),
+  JSON.stringify($("baize-hero-img").getAttribute("src")));
 
-console.log("\n=== E. clear button empties the background (the exact user-named action) ===");
+console.log("\n=== E. restore-default button falls back to the brand art (the owner-named action) ===");
 POSTS.length = 0;
 $("chat-bg-clear").onclick();
 await new Promise((r) => setTimeout(r, 0));
-check("clear -> chatBg.url is empty", api.getChatBg().url === "", "url=" + api.getChatBg().url);
-check("clear -> POST api/chat-bg with empty url", POSTS.some((p) => p.url === ""), JSON.stringify(POSTS));
-check("clear -> #chat background-image cleared", String($("chat").style.backgroundImage) === "");
-
-console.log("\n=== F. dim SWITCH toggles the overlay (drives the real aria-checked source) ===");
-// The dim toggle is driven by its own aria-checked (initialised at bind time from chatBg.dim),
-// NOT by setChatBg - so we test the actual button, clicking twice to prove a real back-and-forth.
-{
-  // First, paint a known url with dim ON so the url is present in the style.
-  api.setChatBg("/data/generated/images/bg/baize-portrait.png", true);
-  api.applyChatBackground();
-  const dim = $("chat-bg-dim");
-  // Force the switch into its dimmed (true) state to make the start deterministic, independent of
-  // whatever the boot flow left on it.
-  if (dim.getAttribute("aria-checked") !== "true") dim.onclick();   // ensure aria-checked == true now
-  await new Promise((r) => setTimeout(r, 0));
-  check("dim switch starts aria-checked=true after normalising", dim.getAttribute("aria-checked") === "true", dim.getAttribute("aria-checked"));
-  dim.onclick();   // -> turn dim OFF (aria-checked false)
-  await new Promise((r) => setTimeout(r, 0));
-  check("after 1 click -> chatBg.dim false (overlay removed)", api.getChatBg().dim === false, JSON.stringify(api.getChatBg()));
-  check("after 1 click -> url still painted but NO gradient", String($("chat").style.backgroundImage).includes("baize-portrait.png") && !/linear-gradient/.test(String($("chat").style.backgroundImage)), String($("chat").style.backgroundImage));
-  dim.onclick();   // -> back to dim ON
-  await new Promise((r) => setTimeout(r, 0));
-  check("after 2 clicks -> chatBg.dim true again (toggles back)", api.getChatBg().dim === true, JSON.stringify(api.getChatBg()));
-  check("after 2 clicks -> url AND gradient both present again", String($("chat").style.backgroundImage).includes("baize-portrait.png") && /linear-gradient/.test(String($("chat").style.backgroundImage)), String($("chat").style.backgroundImage));
-}
+check("restore-default -> chatBg.url is empty", api.getChatBg().url === "", "url=" + api.getChatBg().url);
+check("restore-default -> POST api/chat-bg with empty url", POSTS.some((p) => p.url === ""), JSON.stringify(POSTS));
+check("restore-default -> #baize-hero-img.src back to default baize_hero.png",
+  ($("baize-hero-img").getAttribute("src") || "").includes("baize_hero.png"),
+  JSON.stringify($("baize-hero-img").getAttribute("src")));
 
 console.log("\n=== G. open-folder button + browse-opens-inside-bg (A enhancement wiring) ===");
 check("#chat-bg-open-dir exists", !!$("chat-bg-open-dir"));

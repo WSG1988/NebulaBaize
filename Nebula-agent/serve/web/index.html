@@ -241,7 +241,7 @@
     <div class="chat-scroll" id="chat-scroll">
       <div class="chat" id="chat">
         <div class="chat-empty" id="chat-empty">
-                    <img class="baize-hero" src="web/img/baize_hero.png" alt="白泽神兽" role="img">
+                    <img class="baize-hero" id="baize-hero-img" src="web/img/baize_hero.png" alt="白泽神兽" role="img">
           <div class="chat-empty__title" data-i18n="chat.empty">Ask anything</div>
           <div class="chat-empty__sub" id="chat-empty-sub" data-i18n="chat.empty.sub">The model runs on this PC. Nothing leaves it.</div>
         </div>
@@ -1746,19 +1746,18 @@
       </div>
     </div>
     <div class="st-storepath" id="chat-bg-section">
-      <div class="st-storepath__title" data-i18n="sidebar.settings.chatbg">会话背景图</div>
-      <p class="muted small" data-i18n="sidebar.settings.chatbg.hint">为所有新会话设置聊天背景图；可浏览本机图片，也可用已有的背景图（如白泡立绘）。</p>
+      <div class="st-storepath__title" data-i18n="sidebar.settings.chatbg">新建任务首屏图</div>
+      <p class="muted small" data-i18n="sidebar.settings.chatbg.hint">替换「新建任务」页顶部的白泽横幅图（建议 16:9，如 768×432）；可浏览本机图片，也可从背景文件夹里选。</p>
       <div class="st-storepath__row">
         <img class="chat-bg__preview" id="chat-bg-preview" alt="" hidden>
         <code class="st-storepath__val" id="chat-bg-val" title="" data-i18n="sidebar.settings.chatbg.none">（无）</code>
       </div>
       <div class="st-storepath__row">
         <button class="st-btn st-btn--secondary" id="chat-bg-browse" data-i18n="sidebar.settings.chatbg.browse">浏览本机图片…</button>
-        <button class="st-btn st-btn--ghost" id="chat-bg-preset" data-i18n="sidebar.settings.chatbg.preset">用白泽背景</button>
-        <button class="st-btn st-btn--ghost" id="chat-bg-clear" data-i18n="sidebar.settings.chatbg.clear">清除</button>
+        <button class="st-btn st-btn--ghost" id="chat-bg-preset" data-i18n="sidebar.settings.chatbg.preset">用默认白泽</button>
+        <button class="st-btn st-btn--ghost" id="chat-bg-clear" data-i18n="sidebar.settings.chatbg.clear">恢复默认</button>
         <button class="st-btn st-btn--ghost" id="chat-bg-open-dir" data-i18n="sidebar.settings.chatbg.opendir">打开背景文件夹</button>
       </div>
-      <div class="toggle-row"><span data-i18n="sidebar.settings.chatbg.dim">背景变暗（突出文字）</span><button class="st-toggle" id="chat-bg-dim" role="switch" aria-checked="true"></button></div>
     </div>
     <div class="st-modal__actions">
       <button class="st-btn st-btn--ghost" id="sidevis-all" data-i18n="sidebar.settings.showall">全部显示</button>

@@ -1738,6 +1738,11 @@ audio.md-media { height: 38px; }
 .nebula .neb-core { fill: var(--wu-eye); }
 /* —— 空态中央·白泽神兽大图（方案A：端坐金色星云+五行星尘环绕）——
 .chat-empty .baize-hero { width: 120px; height: auto; display: block; margin: 0 auto var(--st-s-5); }
+/* custom first-task hero: wide adaptive banner (owner-set image, e.g. 768x432 / 16:9). The default
+   Baize art keeps the 120px vertical above; only --custom (set via applyChatBackground) widens it. */
+.chat-empty .baize-hero.baize-hero--custom { width: min(560px, 100%); height: auto;
+  aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--st-r-3);
+  box-shadow: 0 0 0 1px var(--st-line); }
 .chat-empty .bz-halo  { fill: url(#bzHalo); transform-box: fill-box; transform-origin: center;
   animation: brand-breathe 6s var(--st-ease) infinite; }
 .chat-empty .bz-swirl { transform-box: fill-box; transform-origin: center;
@@ -1756,6 +1761,11 @@ audio.md-media { height: 38px; }
 @keyframes bz-glow { 0%,100% { opacity:.78; } 50% { opacity:1; } }
 /* 白泽神兽动效（颜色全 inline，此处只留动画/光晕）
 .chat-empty .baize-hero { width: 120px; height: auto; display: block; margin: 0 auto var(--st-s-5); }
+/* custom first-task hero: wide adaptive banner (owner-set image, e.g. 768x432 / 16:9). The default
+   Baize art keeps the 120px vertical above; only --custom (set via applyChatBackground) widens it. */
+.chat-empty .baize-hero.baize-hero--custom { width: min(560px, 100%); height: auto;
+  aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--st-r-3);
+  box-shadow: 0 0 0 1px var(--st-line); }
 .chat-empty .bz-halo  { transform-box: fill-box; transform-origin: center; animation: brand-breathe 6s var(--st-ease) infinite; }
 .chat-empty .bz-swirl { transform-box: fill-box; transform-origin: center; animation: brand-spin 44s linear infinite; }
 .chat-empty .bz-dust  { transform-box: fill-box; transform-origin: center; animation: brand-spin 26s linear infinite reverse; }

@@ -498,18 +498,13 @@ const CHAT_BG_PRESET_URL = "/data/generated/images/bg/baize-portrait.png";
 let chatBg = (() => { const v = store.get(CHAT_BG_STORE, null);
   return (v && typeof v === "object") ? { url: String(v.url || ""), dim: v.dim !== false }
     : { url: "", dim: true }; })();
-function chatBgCss(url, dim) {
-  // Pure: map a stored url+dim to the CSS background-image string applied on #chat (no side effects).
-  if (!url) return "";
-  const u = 'url("' + url + '")';
-  return dim ? ("linear-gradient(rgba(0,0,0,0.45),rgba(0,0,0,0.45)), " + u) : u;
-}
+const DEFAULT_HERO_URL = "web/img/baize_hero.png";   // brand Baize banner, shown when no custom hero is set
 function applyChatBackground() {
-  const chat = $("chat"); if (!chat) return;
-  const img = chatBgCss(chatBg.url, chatBg.dim !== false);
-  chat.style.backgroundImage = img;
-  if (img) { chat.style.backgroundSize = "cover"; chat.style.backgroundRepeat = "no-repeat"; chat.style.backgroundPosition = "center"; }
-  else { chat.style.backgroundSize = ""; chat.style.backgroundRepeat = ""; chat.style.backgroundPosition = ""; }
+  // The image set here drives the NEW-TASK first-screen hero banner (not a chat background). An empty url
+  // falls back to the default Baize image. The banner is a plain <img>; no dark overlay (dim is ignored here).
+  const img = $("baize-hero-img"); if (!img) return;
+  img.src = chatBg.url ? chatBg.url : DEFAULT_HERO_URL;
+  img.classList.toggle("baize-hero--custom", !!chatBg.url);
 }
 function renderChatBg() {
   const val = $("chat-bg-val"); const pv = $("chat-bg-preview");
@@ -597,10 +592,6 @@ function bindSidebarSettings() {
   const bgOpen = $("chat-bg-open-dir"); if (bgOpen) bgOpen.onclick = chatBgOpenDir;
   const bgPreset = $("chat-bg-preset"); if (bgPreset) bgPreset.onclick = chatBgPreset;
   const bgClear = $("chat-bg-clear"); if (bgClear) bgClear.onclick = () => chatBgSave("", chatBg.dim);
-  const bgDim = $("chat-bg-dim");
-  if (bgDim) { bgDim.setAttribute("aria-checked", String(chatBg.dim !== false));
-    bgDim.onclick = () => { const on = bgDim.getAttribute("aria-checked") !== "true";
-      bgDim.setAttribute("aria-checked", String(on)); chatBgSave(chatBg.url, on); }; }
   renderChatBg();
   loadChatBgFromServer();
 }
