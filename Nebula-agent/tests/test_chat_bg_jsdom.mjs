@@ -67,7 +67,7 @@ win.fetch = async (url, opts) => {
   // chat-bg/dir must be matched BEFORE the generic "api/chat-bg" substring branch (it also contains it)
   if (String(url).includes("api/chat-bg/dir")) {
     if (method === "POST") DIR_POSTS.push(method); else DIR_GETS.n++;
-    return { ok: true, status: 200, json: async () => ({ ok: true, dir: FAKE_BG_DIR, url_prefix: "/data/generated/images/bg/" }) };
+    return { ok: true, status: 200, json: async () => ({ ok: true, dir: FAKE_BG_DIR, url_prefix: "/data/saved_images/bg/" }) };
   }
   if (String(url).includes("api/pick")) {
     PICKS.push(JSON.parse(opts.body || "{}"));
@@ -99,10 +99,10 @@ check("first-screen hero #baize-hero-img exists", !!$("baize-hero-img"));
 check("hero control list has NO dim switch (dim removed)", !$("chat-bg-dim"));
 
 console.log("\n=== B. applyChatBackground feeds #baize-hero-img (custom url) + toggle class ===");
-api.setChatBg("/data/generated/images/bg/mine.png", true);
+api.setChatBg("/data/saved_images/bg/mine.png", true);
 api.applyChatBackground();
 check("custom url -> #baize-hero-img.src is that url",
-  ($("baize-hero-img").getAttribute("src") || "").includes("/data/generated/images/bg/mine.png"),
+  ($("baize-hero-img").getAttribute("src") || "").includes("/data/saved_images/bg/mine.png"),
   JSON.stringify($("baize-hero-img").getAttribute("src")));
 check("custom url -> .baize-hero--custom added (banner widens to 16:9)",
   $("baize-hero-img").classList.contains("baize-hero--custom"),
@@ -154,14 +154,14 @@ const $val = () => $("chat-bg-val").textContent;
 // H1: chatBgSave with an explicit friendly name shows THAT name, not the path tail. DECOY: dropping
 // the label = name || url preference in renderChatBg would show the /data/generated tail -> reddens.
 SERVER_NAME = null;
-await api.chatBgSave("/data/generated/images/bg/bg_deadbeefcafe.png", true, "\u6211\u7684\u718a\u732b.png");
+await api.chatBgSave("/data/saved_images/bg/bg_deadbeefcafe.png", true, "\u6211\u7684\u718a\u732b.png");
 check("H1 save with name -> #chat-bg-val shows the friendly name", $val() === "\u6211\u7684\u718a\u732b.png", "val=" + $val());
 // H2: no name supplied -> basename(url) fallback so even a copied bg_ file shows its filename tail.
-await api.chatBgSave("/data/generated/images/bg/cat.png", true);
+await api.chatBgSave("/data/saved_images/bg/cat.png", true);
 check("H2 save without name -> shows basename(url)", $val() === "cat.png", "val=" + $val());
 // H3: a server response carrying a fresher name OVERWRITES the local one (single source = server).
 SERVER_NAME = "server-canonical.png";
-await api.chatBgSave("/data/generated/images/bg/stale.png", true, "stale.png");
+await api.chatBgSave("/data/saved_images/bg/stale.png", true, "stale.png");
 check("H3 server name overwrites the optimistic name (load-bearing single source)", $val() === "server-canonical.png", "val=" + $val());
 SERVER_NAME = null;
 // H4: clear -> name "" -> the localized empty label (never a leftover filename).
@@ -171,17 +171,17 @@ check("H4 clear -> #chat-bg-val falls back to a none label (no stray png)", !/pn
 console.log("\n=== I. set-as-default promotes the current hero into the default layer (plan-C) ===");
 // I1: clicking the button must POST action:set-default carrying the current url. DECOY: an unwired or
 // wrong-action button leaves POSTS without action:set-default -> reddens (the promote is the whole feature).
-SERVER_POST = { url: "/data/generated/images/bg/mydefault.png", dim: false }; SERVER_DEFAULT = null;
-api.setChatBg("/data/generated/images/bg/mydefault.png", false);
+SERVER_POST = { url: "/data/saved_images/bg/mydefault.png", dim: false }; SERVER_DEFAULT = null;
+api.setChatBg("/data/saved_images/bg/mydefault.png", false);
 api.renderChatBg();
 POSTS.length = 0;
 $("chat-bg-set-default").onclick();
 await new Promise((r) => setTimeout(r, 0));
 check("I1 set-default POSTs action:set-default with the current url",
-  POSTS.some((p) => p.action === "set-default" && p.url === "/data/generated/images/bg/mydefault.png"), JSON.stringify(POSTS));
+  POSTS.some((p) => p.action === "set-default" && p.url === "/data/saved_images/bg/mydefault.png"), JSON.stringify(POSTS));
 check("I1b the set-default button is wired (onclick function present)", typeof $("chat-bg-set-default").onclick === "function");
 // I2: the optimistic write promoted chatBgDefault to the current image.
-check("I2 chatBgDefault promoted to the current url (optimistic)", api.getChatBgDefault().url === "/data/generated/images/bg/mydefault.png", "def=" + api.getChatBgDefault().url);
+check("I2 chatBgDefault promoted to the current url (optimistic)", api.getChatBgDefault().url === "/data/saved_images/bg/mydefault.png", "def=" + api.getChatBgDefault().url);
 // I3: RESTORE-DEFAULT UPGRADE -- with a default set, clearing current must fall back to the DEFAULT, not brand art.
 await api.chatBgSave("", false);
 await new Promise((r) => setTimeout(r, 0));
@@ -197,11 +197,11 @@ check("I4 no default set -> clear current falls back to brand baize_hero.png (ba
   JSON.stringify($("baize-hero-img").getAttribute("src")));
 // I5: the REAL boot loader folds the server default (single source = backend) into chatBgDefault.
 // DECOY: dropping the d.default branch in loadChatBgFromServer leaves chatBgDefault empty -> reddens.
-SERVER_DEFAULT = { url: "/data/generated/images/bg/srvdefault.png", dim: false, name: "srvdefault.png" };
+SERVER_DEFAULT = { url: "/data/saved_images/bg/srvdefault.png", dim: false, name: "srvdefault.png" };
 api.resetChatBgDefault();
 await api.loadChatBgFromServer();
 check("I5 loadChatBgFromServer folds the server GET default (load-bearing single source)",
-  api.getChatBgDefault().url === "/data/generated/images/bg/srvdefault.png", "def=" + api.getChatBgDefault().url);
+  api.getChatBgDefault().url === "/data/saved_images/bg/srvdefault.png", "def=" + api.getChatBgDefault().url);
 SERVER_DEFAULT = null; SERVER_POST = null;
 
 console.log("\nRESULT: " + (FAILURES.length === 0 ? "ALL PASS" : "FAILURES: " + FAILURES.join(", ")));

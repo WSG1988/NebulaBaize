@@ -334,11 +334,12 @@ PICK_HISTORY_KINDS = ("folder", "file")
 # Chat background (owner adopted 2026-12-22, "A global unified"): the image shown behind the
 # chat for ALL new sessions. Source of truth = data/chat_bg.json (gitignored runtime state, same
 # family as ui_state.json / sampling_defaults.json; mirrored to localStorage by the frontend).
-# POST copies a picked LOCAL file into CHAT_BG_DIR (a web-served subdir under generated/images)
-# so an absolute machine path becomes a servable /data/generated/images/bg/<name> URL.
+# POST copies a picked LOCAL file into CHAT_BG_DIR (a web-served subdir under saved_images)
+# so an absolute machine path becomes a servable /data/saved_images/bg/<name> URL.
+# (moved off generated/images/bg on owner request 2026-12-23; /data/saved_images/ is already served).
 CHAT_BG = os.environ.get("STRATA_CHAT_BG", os.path.join(ROOT, "data", "chat_bg.json"))
-CHAT_BG_DIR = os.path.join(ROOT, "data", "generated", "images", "bg")
-CHAT_BG_URL_PREFIX = "/data/generated/images/bg/"
+CHAT_BG_DIR = os.path.join(ROOT, "data", "saved_images", "bg")
+CHAT_BG_URL_PREFIX = "/data/saved_images/bg/"
 # Only images already under generated/images (gallery picks) are used by URL verbatim; anything
 # else must arrive as src_path (a machine path from the native picker) and get copied in.
 CHAT_BG_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".gif")
@@ -415,6 +416,11 @@ def chat_bg_url_exists(url, root):
     """
     if not url:
         return True
+    if url.startswith("/data/saved_images/bg/"):
+        # new (owner 2026-12-23) hero dir; mirror _serve_static /data/saved_images/ -> ROOT/data/
+        # saved_images/ exactly (the generic /data/ branch below drops the data/ segment).
+        leaf = url[len("/data/saved_images/bg/"):]
+        return os.path.isfile(os.path.join(root, "data", "saved_images", "bg", leaf))
     if url.startswith("/data/generated/images/bg/"):
         leaf = url[len("/data/generated/images/bg/"):]
         return os.path.isfile(os.path.join(root, "data", "generated", "images", "bg", leaf))
@@ -4198,7 +4204,7 @@ class GatewayHandler(BaseHTTPRequestHandler):
 
         POST body: {url?} an existing generated-image URL (gallery pick, used verbatim) OR
         {src_path?} a machine path from the native picker (copied into CHAT_BG_DIR, then returned as
-        a servable /data/generated/images/bg/<name> URL); {dim?} bool darkening overlay; an empty
+        a servable /data/saved_images/bg/<name> URL); {dim?} bool darkening overlay; an empty
         url with no src_path clears the background. The pure decision helpers below are split out so
         tests/test_chat_bg.mjs / test_chat_bg_server.py can lock the path-copy and URL rules without
         booting the long-lived server.
@@ -4230,7 +4236,7 @@ class GatewayHandler(BaseHTTPRequestHandler):
             if url and not src_path:
                 if not url.startswith(CHAT_BG_URL_PREFIX) and not url.startswith("/data/generated/images/"):
                     self._json(400, {"error": {"type": "invalid_request",
-                                           "message": "url must be a generated/images path"}})
+                                           "message": "url must be a served images path"}})
                     return
                 final_url = url
                 final_name = os.path.basename(url)

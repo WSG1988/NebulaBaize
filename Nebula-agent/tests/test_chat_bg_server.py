@@ -5,11 +5,11 @@ Two halves, both load-bearing / differential:
 
   Pure helpers (chat_bg_import_local / chat_bg_url_exists), imported from runtime/http_server.py:
     * chat_bg_import_local copies a picked LOCAL image into a temp bg dir, returns a servable
-      /data/generated/images/bg/<name> URL; DECOY flips: a non-existent path / a wrong extension
+      /data/saved_images/bg/<name> URL; DECOY flips: a non-existent path / a wrong extension
       must be REJECTED (an endpoint that blindly copied anything would serve garbage or crash later).
     * idempotence: re-picking the SAME image -> same hashed leaf, no second copy (a naive
       uuid-name impl would litter duplicates -> fails).
-    * chat_bg_url_exists: a /data/generated/images/bg/<missing>.png maps to a real-file check that
+    * chat_bg_url_exists: a /data/saved_images/bg/<missing>.png maps to a real-file check that
       returns False (this is what lets GET degrade a dangling background to "none", not a 404 wall);
       an http(s) URL is trusted True (cannot stat).
 
@@ -34,7 +34,7 @@ Two halves, both load-bearing / differential:
       exactly like it already does for the current url (same chat_bg_url_exists honest-not-404 rule).
 
 The json file is isolated via STRATA_CHAT_BG set BEFORE import; the copy dir is passed explicitly so
-the test never litters the real data/generated/images/bg. Pure standard library. Registers in tools/run_tests.py.
+the test never litters the real data/saved_images/bg. Pure standard library. Registers in tools/run_tests.py.
 """
 import io
 import json
@@ -96,15 +96,15 @@ check("reject a non-image extension (.txt)", (not ok4) and u4 == "", "ok=%s err=
 
 # ── pure: chat_bg_url_exists ──
 check("dangling bg url -> exists False (lets GET degrade, not 404 wall)",
-      chat_bg_url_exists("/data/generated/images/bg/definitely_missing_zzz.png", ROOT) is False)
+      chat_bg_url_exists("/data/saved_images/bg/definitely_missing_zzz.png", ROOT) is False)
 check("http(s) url is trusted True (cannot stat)", chat_bg_url_exists("https://x.example/a.png", ROOT) is True)
 # Seed a real, self-owned bg image under the REAL ROOT bg dir so the "file exists" assertion is
 # deterministic and independent of any user/running-state png (the old preset baize-portrait.png
 # the owner dropped, which is gitignored). Cleaned up at the end of the file.
-_REAL_BG = os.path.join(ROOT, "data", "generated", "images", "bg")
+_REAL_BG = os.path.join(ROOT, "data", "saved_images", "bg")
 os.makedirs(_REAL_BG, exist_ok=True)
 _SEED_LEAF = "_gate_seed_bg.png"
-_SEED_URL = "/data/generated/images/bg/" + _SEED_LEAF
+_SEED_URL = "/data/saved_images/bg/" + _SEED_LEAF
 _seed_abs = os.path.join(_REAL_BG, _SEED_LEAF)
 _seed_absent = not os.path.exists(_seed_abs)   # only delete on cleanup if WE created it
 io.open(_seed_abs, "wb").write(b"\x89PNG\r\n\x1a\n" + b"g")
@@ -147,7 +147,7 @@ stored = (pl or {}).get("settings", {}).get("url", "")
 check("POST src_path copies in and returns a bg-prefixed URL (200)", code == 200 and stored.startswith(CHAT_BG_URL_PREFIX), "code=%s stored=%s" % (code, stored))
 
 # 2b) REFERENCE-IN-PLACE (owner 2026-12-22): a picked image ALREADY under a served root is referenced,
-#     not copied (saves disk, single original). _seed_abs lives under ROOT/data/generated/images/bg (a
+#     not copied (saves disk, single original). _seed_abs lives under ROOT/data/saved_images/bg (a
 #     served root) -> the endpoint must return the ORIGINAL-name url (== _SEED_URL) + a "name", NOT a
 #     bg_<hash> copy. DECOY: drop the reference branch -> it would copy -> stored becomes a bg_ hash
 #     (!= _SEED_URL) and name would still echo, so the stored==_SEED_URL check reddens. Load-bearing.
@@ -158,13 +158,13 @@ check("POST src_path INSIDE a served root -> references the original-name url (n
       "code=%s stored=%s" % (code, stored_ref))
 check("reference branch echoes the ORIGINAL filename as name (show-real-name, backend half)",
       (pl or {}).get("name", "") == _SEED_LEAF, "name=%s" % (pl or {}).get("name"))
-# pure-helper differential: in-tree (generated) file -> its data/generated url; outside every root ->
+# pure-helper differential: in-tree (saved_images) file -> its data/saved_images url; outside every root ->
 # "" so the caller falls back to copying. DECOY: removing the containment check returns "" for the
 # in-tree path too (loses the no-copy win) -> the in-tree assertion reddens. png is a tempfile OUTSIDE
-# ROOT so _out_ref must be "" (forces copy); _seed_abs is inside ROOT so _in_ref must be a /data/generated url.
-_in_ref = chat_bg_serve_url_from_local(_seed_abs, ROOT, WEB_DIR, "", "", os.path.join(ROOT, "data", "generated"), "")
+# ROOT so _out_ref must be "" (forces copy); _seed_abs is inside ROOT so _in_ref must be a /data/saved_images url.
+_in_ref = chat_bg_serve_url_from_local(_seed_abs, ROOT, WEB_DIR, os.path.join(ROOT, "data", "saved_images"), "", "", "")
 _out_ref = chat_bg_serve_url_from_local(png, ROOT, WEB_DIR, "", "", os.path.join(ROOT, "data", "generated"), "")
-check("pure helper: in-tree (generated) file -> its data/generated url", _in_ref.startswith("/data/generated/"), "ref=%s" % _in_ref)
+check("pure helper: in-tree (saved_images) file -> its data/saved_images url", _in_ref.startswith("/data/saved_images/"), "ref=%s" % _in_ref)
 check("pure helper DECOY: path outside every root -> empty (forces copy)", _out_ref == "", "ref=%s" % _out_ref)
 
 # 3) POST {} clears -> url ""
@@ -173,7 +173,7 @@ code, pl = call("GET", {})
 check("POST {} (clear) -> GET returns empty url", (pl or {}).get("settings", {}).get("url", "x") == "", "pl=%s" % pl)
 
 # 4) POST a dangling bg url then GET -> degrades to "" (honest-not-404)
-call("POST", {"url": "/data/generated/images/bg/no_such_zzz.png"})
+call("POST", {"url": "/data/saved_images/bg/no_such_zzz.png"})
 code, pl = call("GET", {})
 check("GET degrades a dangling bg url to empty (honest, not 404)", (pl or {}).get("settings", {}).get("url", "x") == "", "pl=%s" % pl)
 
@@ -204,7 +204,7 @@ code, pl = call("GET", {})
 check("a plain set keeps the existing default (read-prev merge, load-bearing)", (pl or {}).get("default", {}).get("url") == _SEED_URL, "pl=%s" % (pl or {}).get("default"))
 # seed2 lets us test the reverse (clear-default keeps current) while keeping chat_bg_url_exists True.
 _SEED2_LEAF = "_gate_seed_bg2.png"
-_SEED2_URL = "/data/generated/images/bg/" + _SEED2_LEAF
+_SEED2_URL = "/data/saved_images/bg/" + _SEED2_LEAF
 _seed2_abs = os.path.join(_REAL_BG, _SEED2_LEAF)
 _seed2_absent = not os.path.exists(_seed2_abs)
 io.open(_seed2_abs, "wb").write(b"\x89PNG\r\n\x1a\n" + b"2")
@@ -280,7 +280,7 @@ if _seed_absent and os.path.exists(_seed_abs):
 
 if stored.startswith(CHAT_BG_URL_PREFIX):
     leaf2 = stored[len(CHAT_BG_URL_PREFIX):]
-    p = os.path.join(ROOT, "data", "generated", "images", "bg", leaf2)
+    p = os.path.join(ROOT, "data", "saved_images", "bg", leaf2)
     try:
         if os.path.isfile(p) and leaf2.startswith("bg_"):
             os.remove(p)
