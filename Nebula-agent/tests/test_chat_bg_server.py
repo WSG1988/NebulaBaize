@@ -19,6 +19,20 @@ Two halves, both load-bearing / differential:
     * POST {} (clear) -> stored url "" and GET returns url "".
     * POST a *dangling* bg-prefixed url then GET -> url degrades to "" (the honest-not-404 rule).
 
+  Plan-C default layer (the set-as-default button; owner chose it 2026-12-23): the same json now also
+  carries the backward-compatible fields default_url / default_dim / default_name -- the user-chosen
+  DEFAULT that the Restore-default button returns to (the brand banner stays the FINAL fallback when
+  this layer is empty).
+    * POST {action:"set-default", url, dim} promotes the CURRENT image into default_* while PRESERVING
+      the current url; POST {action:"clear-default"} blanks ONLY default_* and PRESERVES current (the
+      gate caught an initial bug where clear-default also wiped current -- it now reads current from
+      prev); POST with no action == the legacy "set current" behaviour, fully backward-compatible.
+    * EVERY action reads the previous file and MERGES the untouched layer (the old whole-file json.dump
+      would have wiped default_* on any plain set; this read-prev merge is load-bearing -- reverting it
+      to a blind rewrite reddens the "a plain set keeps the existing default" differential check).
+    * GET additionally returns default:{url,name,dim} and degrades a *dangling* default image to ""
+      exactly like it already does for the current url (same chat_bg_url_exists honest-not-404 rule).
+
 The json file is isolated via STRATA_CHAT_BG set BEFORE import; the copy dir is passed explicitly so
 the test never litters the real data/generated/images/bg. Pure standard library. Registers in tools/run_tests.py.
 """
