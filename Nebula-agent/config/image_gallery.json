@@ -88,6 +88,56 @@
       "saved": true,
       "source": "import",
       "category": "saved"
+    },
+    {
+      "url": "/data/saved_images/gen_20261128_112041_130b25c5.png",
+      "prompt": "(本地添加 · gen_20261128_112041_130b25c5.png)",
+      "name": "gen_20261128_112041_130b25c5.png",
+      "ts": 1797964727432,
+      "saved": true,
+      "source": "import",
+      "category": "saved",
+      "size": "768x1024"
+    },
+    {
+      "url": "/data/saved_images/gen_20261128_103451_4c29bec8.png",
+      "prompt": "(本地添加 · gen_20261128_103451_4c29bec8.png)",
+      "name": "gen_20261128_103451_4c29bec8.png",
+      "ts": 1797964727433,
+      "saved": true,
+      "source": "import",
+      "category": "saved",
+      "size": "448x768"
+    },
+    {
+      "url": "/data/saved_images/gen_20261128_105710_ff8c31f2.png",
+      "prompt": "(本地添加 · gen_20261128_105710_ff8c31f2.png)",
+      "name": "gen_20261128_105710_ff8c31f2.png",
+      "ts": 1797964727434,
+      "saved": true,
+      "source": "import",
+      "category": "saved",
+      "size": "1280x1696"
+    },
+    {
+      "url": "/data/saved_images/gen_20261128_112135_80914f5b.png",
+      "prompt": "(本地添加 · gen_20261128_112135_80914f5b.png)",
+      "name": "gen_20261128_112135_80914f5b.png",
+      "ts": 1797964727435,
+      "saved": true,
+      "source": "import",
+      "category": "saved",
+      "size": "768x1024"
+    },
+    {
+      "url": "/data/saved_images/job_4df490d1e34e.png",
+      "prompt": "(本地添加 · job_4df490d1e34e.png)",
+      "name": "job_4df490d1e34e.png",
+      "ts": 1797964727436,
+      "saved": true,
+      "source": "import",
+      "category": "saved",
+      "size": "768x448"
     }
   ]
 }
