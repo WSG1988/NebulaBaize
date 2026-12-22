@@ -2748,6 +2748,10 @@ class GatewayHandler(BaseHTTPRequestHandler):
             return True
             return True
 
+        if path.rstrip("/") == "/api/chat-bg/dir":
+            self._api_chat_bg_dir(method)   # chat-bg folder: GET -> abs path (picker start), POST -> open in Explorer
+            return True
+
         if path.rstrip("/") == "/api/gateway-port":
             self._api_gateway_port(method)   # [服务器端口 2026-12] listen-port source of truth read/write
             return True
@@ -4120,6 +4124,38 @@ class GatewayHandler(BaseHTTPRequestHandler):
             if isinstance(v, str) and v.strip():
                 merged[k] = v.strip()
         self._json(200, {"ok": True, "path": path, "settings": merged})
+
+    def _api_chat_bg_dir(self, method: str):
+        """GET  -> {"dir": <abs CHAT_BG_DIR>, "url_prefix": ...} so the picker can start inside the folder
+                    the user copies wallpapers into (CHAT_BG_DIR is created if missing).
+        POST -> os.startfile(CHAT_BG_DIR): open the background folder in the OS file manager so the
+                user can drag/copy their own images straight in, then pick one in the UI. Best-effort:
+                a startfile failure returns 500 (folder exists check first) -- never raises, the frontend
+                just toasts. Pure stdlib (os); stdlib-safe; the except body logs (code-hygiene).
+        """
+        if method == "POST":
+            try:
+                os.makedirs(CHAT_BG_DIR, exist_ok=True)
+            except OSError as e:
+                print("[chat-bg] mkdir failed: %s" % e, file=sys.stderr)
+                self._json(500, {"error": {"type": "internal", "message": "cannot create bg dir: %s" % e}})
+                return
+            try:
+                os.startfile(CHAT_BG_DIR)
+            except (OSError, AttributeError) as e:
+                print("[chat-bg] open folder failed: %s" % e, file=sys.stderr)
+                self._json(500, {"error": {"type": "internal", "message": "cannot open folder: %s" % e}})
+                return
+            self._json(200, {"ok": True, "dir": CHAT_BG_DIR})
+            return
+        if method != "GET":
+            self._json(405, {"error": {"type": "method_not_allowed", "message": f"{method} not allowed"}})
+            return
+        try:
+            os.makedirs(CHAT_BG_DIR, exist_ok=True)
+        except OSError as e:
+            print("[chat-bg] mkdir (GET) failed: %s" % e, file=sys.stderr)
+        self._json(200, {"ok": True, "dir": CHAT_BG_DIR, "url_prefix": CHAT_BG_URL_PREFIX})
 
     def _api_chat_bg(self, method: str):
         """Chat background (A global unified). GET reads data/chat_bg.json -> {url, dim}; POST sets it.

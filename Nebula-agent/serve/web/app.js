@@ -527,12 +527,23 @@ async function chatBgSave(url, dim) {
   } catch (e) { toast("error", "chat-bg unreachable"); }
 }
 async function chatBgPreset() { await chatBgSave(CHAT_BG_PRESET_URL, chatBg.dim); }
+async function chatBgOpenDir() {
+  // Open the background folder in the OS file manager so the owner can drop their own images straight in,
+  // then choose one (the browse button opens the very same folder). Best-effort: a backend failure toasts.
+  try {
+    const r = await fetch("api/chat-bg/dir", { method: "POST", headers: headers(true) });
+    if (!r.ok) { const e = await r.json().catch(() => ({}));
+      toast("error", (e && e.error && e.error.message) || (typeof t === "function" ? t("sidebar.settings.chatbg.opendir.fail") : "open folder failed")); }
+  } catch (e) { toast("error", "open folder unavailable"); }
+}
 async function chatBgBrowse() {
   // Native file picker (ext image); on a real pick POST src_path so the backend copies the machine-local
   // file into the web-served bg dir and returns a servable URL we then apply.
   let res; try {
+    // open the picker inside the background folder so the user lands on the images they just copied in
+    let startDir = ""; try { const d = await (await fetch("api/chat-bg/dir", { headers: headers(false) })).json(); if (d && d.dir) startDir = d.dir; } catch (e) { startDir = ""; }
     const r = await fetch("api/pick", { method: "POST", headers: headers(true),
-      body: JSON.stringify({ kind: "file", title: "", start: "", ext: ".png,.jpg,.jpeg,.webp,.gif" }) });
+      body: JSON.stringify({ kind: "file", title: "", start: startDir, ext: ".png,.jpg,.jpeg,.webp,.gif" }) });
     res = await r.json();
   } catch (e) { toast("error", "browse unavailable"); return; }
   if (!res || res.status !== "native" || !res.path) return;   // cancelled / unavailable
@@ -583,6 +594,7 @@ function bindSidebarSettings() {
   if (ccBtn) ccBtn.onclick = clearLocalCache;
   // [会话背景图 2026-12-22] 主人采纳 A（全局统一）：所有新会话共用一张聊天背景。
   const bgBrowse = $("chat-bg-browse"); if (bgBrowse) bgBrowse.onclick = chatBgBrowse;
+  const bgOpen = $("chat-bg-open-dir"); if (bgOpen) bgOpen.onclick = chatBgOpenDir;
   const bgPreset = $("chat-bg-preset"); if (bgPreset) bgPreset.onclick = chatBgPreset;
   const bgClear = $("chat-bg-clear"); if (bgClear) bgClear.onclick = () => chatBgSave("", chatBg.dim);
   const bgDim = $("chat-bg-dim");

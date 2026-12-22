@@ -138,7 +138,58 @@ check("reject a non-generated url on the verbatim branch", code == 400, "code=%s
 code, _ = call("PUT", {})
 check("unsupported method -> 405", code == 405, "code=%s" % code)
 
-# cleanup the real bg copy created by case 2 so the repo's real bg dir is not littered by this test
+# -- chat-bg/dir endpoint: open the background folder + picker-start anchor --
+# stub os.startfile so the test never pops a real Explorer window, and isolate CHAT_BG_DIR to a temp
+# dir so neither GET nor POST litters the repo's real bg dir. The dir endpoint is what powers the
+# "open background folder" button + makes the native picker open INSIDE the folder the user drops
+# their own images into, then they pick one in the UI.
+import http_server as HS  # noqa: E402
+_orig_startfile = getattr(HS.os, "startfile", None)
+_orig_dir = HS.CHAT_BG_DIR
+HS.CHAT_BG_DIR = os.path.join(tempfile.mkdtemp(prefix="chatbg_opendir_"), "bg")
+opened = []
+def _fake_startfile(p):
+    opened.append(p)
+HS.os.startfile = _fake_startfile
+
+
+def call_dir(method, body=None):
+    f = Fake()
+    f._body = body or {}
+    HS.GatewayHandler._api_chat_bg_dir(f, method)
+    return f.code, f.payload
+
+
+# 7) GET -> 200 carrying the absolute bg dir (the picker start anchor the frontend fetches)
+code, pl = call_dir("GET")
+check("GET /chat-bg/dir -> 200 with abs dir + url_prefix",
+      code == 200 and (pl or {}).get("dir") == HS.CHAT_BG_DIR and (pl or {}).get("url_prefix") == CHAT_BG_URL_PREFIX,
+      "code=%s pl=%s" % (code, pl))
+# 7b) GET must create the dir if missing so the very first open/copy always has a target
+check("GET creates the bg dir if missing", os.path.isdir(HS.CHAT_BG_DIR), "dir=%s" % HS.CHAT_BG_DIR)
+
+# 8) POST -> opens the folder via os.startfile(dir) exactly once, returns 200
+code, pl = call_dir("POST")
+check("POST /chat-bg/dir -> 200", code == 200, "code=%s" % code)
+check("POST calls os.startfile on the bg dir (load-bearing)", opened == [HS.CHAT_BG_DIR], "opened=%s" % opened)
+
+# 9) DECOY: if startfile raises (e.g. headless session with no shell), the endpoint must 500 honestly
+#    rather than crash -- the frontend then just toasts. Removing the try/except would make this raise.
+def _boom(p):
+    raise OSError("no shell")
+HS.os.startfile = _boom
+code, pl = call_dir("POST")
+check("DECOY startfile failure -> 500 (honest, no crash)", code == 500, "code=%s pl=%s" % (code, pl))
+
+# 10) unsupported method -> 405
+code, _ = call_dir("PUT")
+check("chat-bg/dir unsupported method -> 405", code == 405, "code=%s" % code)
+
+# restore module globals so a later import in the full-suite process sees the real values
+if _orig_startfile is not None:
+    HS.os.startfile = _orig_startfile
+HS.CHAT_BG_DIR = _orig_dir
+
 if stored.startswith(CHAT_BG_URL_PREFIX):
     leaf2 = stored[len(CHAT_BG_URL_PREFIX):]
     p = os.path.join(ROOT, "data", "generated", "images", "bg", leaf2)

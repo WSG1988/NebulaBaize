@@ -38,6 +38,8 @@ appCode += `
   renderChatBg,
   chatBgSave,
   chatBgPreset,
+  chatBgOpenDir,
+  chatBgBrowse,
   CHAT_BG_PRESET_URL,
   $,
 };`;
@@ -53,8 +55,19 @@ win.EventSource = class { constructor(){} close(){} addEventListener(){} };
 
 // fetch stub: capture POST bodies, answer the boot GET with an empty background.
 const POSTS = [];
+const DIR_POSTS = []; const DIR_GETS = { n: 0 }; const PICKS = [];
+const FAKE_BG_DIR = "C:\\fakebg";
 win.fetch = async (url, opts) => {
   const method = (opts && opts.method) || "GET";
+  // chat-bg/dir must be matched BEFORE the generic "api/chat-bg" substring branch (it also contains it)
+  if (String(url).includes("api/chat-bg/dir")) {
+    if (method === "POST") DIR_POSTS.push(method); else DIR_GETS.n++;
+    return { ok: true, status: 200, json: async () => ({ ok: true, dir: FAKE_BG_DIR, url_prefix: "/data/generated/images/bg/" }) };
+  }
+  if (String(url).includes("api/pick")) {
+    PICKS.push(JSON.parse(opts.body || "{}"));
+    return { ok: true, status: 200, json: async () => ({ status: "cancelled" }) };   // cancel -> browse returns early
+  }
   if (String(url).includes("api/chat-bg")) {
     if (method === "POST") { POSTS.push(JSON.parse(opts.body)); }
     return { ok: true, status: 200, json: async () => ({ ok: true, settings: { url: "", dim: true } }) };
@@ -74,7 +87,7 @@ const $ = api.$;
 
 console.log("\n=== A. DOM skeleton: the chat-background section + controls exist ===");
 check("#chat-bg-section exists", !!$("chat-bg-section"));
-["chat-bg-browse", "chat-bg-preset", "chat-bg-clear", "chat-bg-preview", "chat-bg-val", "chat-bg-dim"]
+["chat-bg-browse", "chat-bg-open-dir", "chat-bg-preset", "chat-bg-clear", "chat-bg-preview", "chat-bg-val", "chat-bg-dim"]
   .forEach((id) => check("control #" + id + " exists", !!$(id)));
 
 console.log("\n=== B. PURE chatBgCss differential (the load-bearing core) ===");
@@ -135,6 +148,25 @@ console.log("\n=== F. dim SWITCH toggles the overlay (drives the real aria-check
   check("after 2 clicks -> chatBg.dim true again (toggles back)", api.getChatBg().dim === true, JSON.stringify(api.getChatBg()));
   check("after 2 clicks -> url AND gradient both present again", String($("chat").style.backgroundImage).includes("baize-portrait.png") && /linear-gradient/.test(String($("chat").style.backgroundImage)), String($("chat").style.backgroundImage));
 }
+
+console.log("\n=== G. open-folder button + browse-opens-inside-bg (A enhancement wiring) ===");
+check("#chat-bg-open-dir exists", !!$("chat-bg-open-dir"));
+check("#chat-bg-open-dir is wired to a handler (onclick set at bind time)", typeof $("chat-bg-open-dir").onclick === "function");
+// G-open: firing the button must POST api/chat-bg/dir (best-effort open in Explorer). Load-bearing: an
+// unwired button (onclick null / wrong target) leaves DIR_POSTS empty -> reddens.
+DIR_POSTS.length = 0;
+await api.chatBgOpenDir();
+check("chatBgOpenDir POSTs api/chat-bg/dir (load-bearing: unwired -> empty)", DIR_POSTS.length === 1, JSON.stringify(DIR_POSTS));
+// G-browse: chatBgBrowse fetches the abs bg dir then opens the picker with start == that dir, so the user
+// lands on the folder they just dropped images into. DECOY: if chatBgBrowse still hardcoded start:"" the
+// captured pick body would carry start=="" not FAKE_BG_DIR -> this check reddens (proves the locate is load-bearing).
+PICKS.length = 0; DIR_GETS.n = 0;
+await api.chatBgBrowse();
+check("chatBgBrowse first GETs api/chat-bg/dir for the start anchor", DIR_GETS.n === 1, JSON.stringify(DIR_GETS));
+check("chatBgBrowse opens the picker INSIDE the server-returned dir (DECOY: start:'' reddens)",
+  PICKS.length >= 1 && PICKS[0].start === FAKE_BG_DIR, "picks=" + JSON.stringify(PICKS));
+check("chatBgBrowse picker is still image-filtered (.png,.jpg...)",
+  PICKS.length >= 1 && (PICKS[0].ext || "").includes(".png"), "ext=" + (PICKS[0] && PICKS[0].ext));
 
 console.log("\nRESULT: " + (FAILURES.length === 0 ? "ALL PASS" : "FAILURES: " + FAILURES.join(", ")));
 process.exit(FAILURES.length === 0 ? 0 : 1);
