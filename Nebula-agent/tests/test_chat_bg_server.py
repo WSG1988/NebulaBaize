@@ -82,9 +82,19 @@ check("reject a non-image extension (.txt)", (not ok4) and u4 == "", "ok=%s err=
 check("dangling bg url -> exists False (lets GET degrade, not 404 wall)",
       chat_bg_url_exists("/data/generated/images/bg/definitely_missing_zzz.png", ROOT) is False)
 check("http(s) url is trusted True (cannot stat)", chat_bg_url_exists("https://x.example/a.png", ROOT) is True)
+# Seed a real, self-owned bg image under the REAL ROOT bg dir so the "file exists" assertion is
+# deterministic and independent of any user/running-state png (the old preset baize-portrait.png
+# the owner dropped, which is gitignored). Cleaned up at the end of the file.
+_REAL_BG = os.path.join(ROOT, "data", "generated", "images", "bg")
+os.makedirs(_REAL_BG, exist_ok=True)
+_SEED_LEAF = "_gate_seed_bg.png"
+_SEED_URL = "/data/generated/images/bg/" + _SEED_LEAF
+_seed_abs = os.path.join(_REAL_BG, _SEED_LEAF)
+_seed_absent = not os.path.exists(_seed_abs)   # only delete on cleanup if WE created it
+io.open(_seed_abs, "wb").write(b"\x89PNG\r\n\x1a\n" + b"g")
 check("an existing bg image under real ROOT -> exists True",
-      chat_bg_url_exists("/data/generated/images/bg/baize-portrait.png", ROOT) is True,
-      "uses a real bg file under ROOT, not the temp copy")
+      chat_bg_url_exists(_SEED_URL, ROOT) is True,
+      "uses the self-seeded real bg file under ROOT, not the temp copy")
 
 
 # ── endpoint round-trip via a fake self ──
@@ -110,10 +120,10 @@ def call(method, body):
 
 
 # 1) POST a gallery-pick url (verbatim, no FS copy), GET reads it back
-code, _ = call("POST", {"url": "/data/generated/images/bg/baize-portrait.png"})
+code, _ = call("POST", {"url": _SEED_URL})
 check("POST gallery url -> 200", code == 200, "code=%s" % code)
 code, pl = call("GET", {})
-check("GET reads back the stored gallery url", pl.get("settings", {}).get("url") == "/data/generated/images/bg/baize-portrait.png", "pl=%s" % pl)
+check("GET reads back the stored gallery url", pl.get("settings", {}).get("url") == _SEED_URL, "pl=%s" % pl)
 
 # 2) POST a src_path (local image) -> stored URL under the bg prefix (uses module CHAT_BG_DIR copy, isolated json only)
 code, pl = call("POST", {"src_path": png})
@@ -189,6 +199,12 @@ check("chat-bg/dir unsupported method -> 405", code == 405, "code=%s" % code)
 if _orig_startfile is not None:
     HS.os.startfile = _orig_startfile
 HS.CHAT_BG_DIR = _orig_dir
+# teardown the self-seeded real bg png only if this run created it (never touch a pre-existing file)
+if _seed_absent and os.path.exists(_seed_abs):
+    try:
+        os.remove(_seed_abs)
+    except OSError as _e:
+        print("[chat-bg] seed cleanup failed: %s" % _e, file=sys.stderr)
 
 if stored.startswith(CHAT_BG_URL_PREFIX):
     leaf2 = stored[len(CHAT_BG_URL_PREFIX):]

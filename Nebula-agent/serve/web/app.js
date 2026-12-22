@@ -494,7 +494,6 @@ function setSidebarTabVisible(name, on) {
 // 复用现成轮子：浏览本机图走 api/pick(kind=file)，本机绝对路径经后端复制进 web 可服务目录再回 URL。
 // NOTE: this block sits BEFORE bindSidebarSettings so its top-level call (later) sees chatBg initialized.
 const CHAT_BG_STORE = "chatBg";
-const CHAT_BG_PRESET_URL = "/data/generated/images/bg/baize-portrait.png";
 let chatBg = (() => { const v = store.get(CHAT_BG_STORE, null);
   return (v && typeof v === "object") ? { url: String(v.url || ""), dim: v.dim !== false }
     : { url: "", dim: true }; })();
@@ -521,7 +520,6 @@ async function chatBgSave(url, dim) {
     if (!r.ok) { const e = await r.json().catch(() => ({})); toast("error", (e && e.error && e.error.message) || "chat-bg save failed"); }
   } catch (e) { toast("error", "chat-bg unreachable"); }
 }
-async function chatBgPreset() { await chatBgSave(CHAT_BG_PRESET_URL, chatBg.dim); }
 async function chatBgOpenDir() {
   // Open the background folder in the OS file manager so the owner can drop their own images straight in,
   // then choose one (the browse button opens the very same folder). Best-effort: a backend failure toasts.
@@ -590,7 +588,6 @@ function bindSidebarSettings() {
   // [会话背景图 2026-12-22] 主人采纳 A（全局统一）：所有新会话共用一张聊天背景。
   const bgBrowse = $("chat-bg-browse"); if (bgBrowse) bgBrowse.onclick = chatBgBrowse;
   const bgOpen = $("chat-bg-open-dir"); if (bgOpen) bgOpen.onclick = chatBgOpenDir;
-  const bgPreset = $("chat-bg-preset"); if (bgPreset) bgPreset.onclick = chatBgPreset;
   const bgClear = $("chat-bg-clear"); if (bgClear) bgClear.onclick = () => chatBgSave("", chatBg.dim);
   renderChatBg();
   loadChatBgFromServer();
@@ -9550,7 +9547,7 @@ function bindSparks() {
   // dblclick on inline thumbnails in contenteditable inputs -> lightbox
   document.addEventListener("dblclick", (e) => {
     const img = e.target;
-    if (img.tagName === "IMG" && (img.closest(".ce-input")||(img.classList&&img.classList.contains("donate-qr"))||(img.classList&&img.classList.contains("inline-ce-img")&&img.closest("[data-bugtoggle]")))) {
+    if (img.tagName === "IMG" && (img.closest(".ce-input")||(img.classList&&img.classList.contains("donate-qr"))||(img.classList&&img.classList.contains("chat-bg__preview"))||(img.classList&&img.classList.contains("inline-ce-img")&&img.closest("[data-bugtoggle]")))) {
       openImageView(img.src, img.alt || "image");
     }
   });

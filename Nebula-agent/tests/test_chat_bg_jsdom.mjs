@@ -37,10 +37,8 @@ appCode += `
   DEFAULT_HERO_URL,
   renderChatBg,
   chatBgSave,
-  chatBgPreset,
   chatBgOpenDir,
   chatBgBrowse,
-  CHAT_BG_PRESET_URL,
   $,
 };`;
 
@@ -87,7 +85,7 @@ const $ = api.$;
 
 console.log("\n=== A. DOM skeleton: the chat-background section + controls exist ===");
 check("#chat-bg-section exists", !!$("chat-bg-section"));
-["chat-bg-browse", "chat-bg-open-dir", "chat-bg-preset", "chat-bg-clear", "chat-bg-preview", "chat-bg-val"]
+["chat-bg-browse", "chat-bg-open-dir", "chat-bg-clear", "chat-bg-preview", "chat-bg-val"]
   .forEach((id) => check("control #" + id + " exists", !!$(id)));
 check("first-screen hero #baize-hero-img exists", !!$("baize-hero-img"));
 check("hero control list has NO dim switch (dim removed)", !$("chat-bg-dim"));
@@ -113,17 +111,6 @@ check("empty url -> src falls back to DEFAULT_HERO_URL (baize_hero.png)",
 check("empty url -> .baize-hero--custom removed (stays the default 120px art)",
   !$("baize-hero-img").classList.contains("baize-hero--custom"),
   "class=" + $("baize-hero-img").className);
-
-console.log("\n=== D. preset button sets the Baize hero + POSTs it ===");
-POSTS.length = 0;
-$("chat-bg-preset").onclick();
-await new Promise((r) => setTimeout(r, 0));
-check("preset -> chatBg.url becomes the Baize preset URL",
-  api.getChatBg().url === api.CHAT_BG_PRESET_URL, "url=" + api.getChatBg().url);
-check("preset -> POST api/chat-bg carries that url", POSTS.some((p) => p.url === api.CHAT_BG_PRESET_URL), JSON.stringify(POSTS));
-check("preset -> #baize-hero-img.src becomes the Baize portrait",
-  ($("baize-hero-img").getAttribute("src") || "").includes("baize-portrait.png"),
-  JSON.stringify($("baize-hero-img").getAttribute("src")));
 
 console.log("\n=== E. restore-default button falls back to the brand art (the owner-named action) ===");
 POSTS.length = 0;
