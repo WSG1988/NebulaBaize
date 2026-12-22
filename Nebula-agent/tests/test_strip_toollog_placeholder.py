@@ -48,4 +48,27 @@ ok(s("X[truncated to 600 chars — see (tool-log id=tl_9)]Y")=="XY", "嵌套括�
 ok(s("超过上限则 truncated 一次")=="超过上限则 truncated 一次", "裸词 truncated 被误删")
 # C7: bare "[tool-log id=...]" bracket note also scrubbed
 ok("tool-log id=" not in s("结论[see tool-log id=tl_ab]"), "bare tool-log 方括号注释未净化")
+# C8 (round-bracket-form extension, 2026-12-23): a truncation note wrapped in PARENTHESES and WITHOUT the
+# 'FULL output saved as tool-log id=' prefix was missed by BOTH stages -- stage-1 only strips spans that
+# start with that prefix (scan-based); stage-2 (pre-fix) matched ONLY the [square-bracket] form. The
+# widened stage-2 now also removes ( ... truncated ... ) and ( ... tool-log id= ... ).
+import re as _re_dec
+ok("truncated to" not in s("\u771f\u5b9e\u7ed3\u8bba (truncated to 600 chars)"), "round-bracket note not scrubbed")
+ok("\u771f\u5b9e\u7ed3\u8bba" in s("\u771f\u5b9e\u7ed3\u8bba (truncated to 600 chars)"), "round-bracket scrub over-stripped the conclusion")
+# C9: a legit round-parenthetical (no truncated / tool-log word) and a bare word "truncated" must SURVIVE.
+ok(s("\u7ed3\u8bba (see appendix) \u5b8c") == "\u7ed3\u8bba (see appendix) \u5b8c", "legit round-paren wrongly stripped")
+ok(s("\u8d85\u8fc7\u4e0a\u9650\u5219 truncated \u4e00\u6b21") == "\u8d85\u8fc7\u4e0a\u9650\u5219 truncated \u4e00\u6b21", "bare truncated word stripped")
+# C10 DECOY (load-bearing): build a REDUCED regex = only the round-bracket-free (square-bracket) branches
+# of the LIVE cached pattern; it MUST fail to scrub a (paren) truncation note while live s() succeeds.
+# Proves the two new paren branches carry the fix (not decoration). Mirrors the repo DECOY convention.
+s("warm (truncated to 1 chars) up")            # force the live fn to build+cache its stage-2 pattern
+_live = s._trunc_re
+_alts = _live.pattern.split("|")
+ok(len(_alts) == 4, "live pattern should have 4 alternations, got %d" % len(_alts))
+_reduced = _re_dec.compile("|".join(a for a in _alts if "(" not in a))
+ok("(truncated to" in _reduced.sub("", "\u7ed3\u8bba (truncated to 600 chars)"),
+   "DECOY: reduced square-bracket-only regex unexpectedly scrubs the paren note -> paren branch not load-bearing")
+ok("truncated to" not in s("\u7ed3\u8bba (truncated to 600 chars)"),
+   "live s() failed the paren scrub that the extension is supposed to perform")
+
 print("STRIPOUT-GATE: ALL %d CHECKS PASSED"%checks)

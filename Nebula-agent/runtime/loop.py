@@ -118,7 +118,9 @@ def _strip_toollog_placeholders(text: str) -> str:
     if _pat is None:
         _pat = _re.compile(
             r"\[[^\]]*\btruncated\b[^\]]*\]|"
-            r"\[[^\]]*\btool-log id=[^\]]*\]")
+            r"\([^)]*\btruncated\b[^)]*\)|"
+            r"\[[^\]]*\btool-log id=[^\]]*\]|"
+            r"\([^)]*\btool-log id=[^)]*\)")
         _strip_toollog_placeholders._trunc_re = _pat
     out = _pat.sub("", out)
     return out.strip()
