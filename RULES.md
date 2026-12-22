@@ -407,7 +407,5 @@ baseline 账本「速览最新回滚点」指针行正文绝不能含「上一�
 账本速览「降级行」marker 必须含「上一」/(previous) 才会被 ledger_speedview_pointer 门禁 LATEST_RE 与关键字双重跳过；最新行正文用「退居次位」（不含上一）才安全。降级行漏掉降级关键字会被误判成第二个 latest 触发 P2 红
 凡真改用户长期记忆库的「自动淘汰」功能必须：opt-in 默认关（五处接线）+ 归档而非物理删（复用现成 .cold.md 冷归档语义、可还原）+ 判据取最严 AND（untracked 零召回本身即最安全信号）+ 敏感存储（rules）调用点与函数内双重拒绝
 接「按引用缓存 flatten 结果」的原语到行级循环时，调用点读 settings 用 __SS().field（与同作用域既有 memCompactLLM 读法一致），勿臆造 getter 名
-éªè¯ãé»è®¤ OFF ç opt-in é¾æ°æ§ä¸è§¦åãç¨è¡ä¸ºçº§å·®åé¨ç¦ï¼ä»çå®æºç æ½ gate å(if flag){...}é free var æ³¨å¥æ AsyncFunctionï¼åç¬è·å·®åï¼ç¿»è½¬å¼å³è®¡ pruneColdStore è¢«è°æ¬¡æ° OFFâ0/ON+knowledgeâ1/ON+rulesâ0ï¼åå®æ°æ§ç­è·¯+è°ç¨ç¹æç» rules
-发版时 CHANGELOG 段与 README 直引的先后铁律：先补 CHANGELOG 真实段并读回坐实存在，再改 README 直引该段，最后才改 README 引用——避免 README 直引悬空
-CHANGELOG.md 为单版中英混排（i/lf w/lf 纯 LF，无 .en 对照版），不同于 README/baseline 账本的中英双版；脚本编辑按 LF 处理
-记忆库(RULES/knowledge/experience)漂移做 chore 落账前，先扫正文内嵌的截断标记污染(按完整标记形态非裸词 tool-log)；本轮 diff 触及的污染行落账前必删防固化进 bundle，HEAD 既有未触及的污染留主人单独拍板不擅自扩大改动范围
+éªè¯ãé»è®¤ OFF ç opt-in é¾æ°æ§ä¸è§¦åãç¨è¡ä¸ºçº§å·®åé¨ç¦ï¼ä»çå®æºç
+门禁测试严禁硬依赖 gitignored 运行态资源（如 data/generated/images/ 下某张具体图）作「文件存在」断言的前提：缺图/换机即稳定红且与本轮改动无关。须改为门禁自 seed 一个自属 fixture（写真实 ROOT 下临时文件→断言→teardown 仅删本轮自建、不碰既有文件），把依赖变成测试自控。
