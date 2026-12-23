@@ -4049,7 +4049,11 @@ let pendingCompactOwner = null;   // C2 (2026-11-08): the session that armed the
 // cross-session finalize must not silently clear a compact that belongs to the ORIGINATING session —
 // doing so was how a failed compaction lost its resume and the old task wedged (only a new task ran).
 let continueRequested = false;   // A: a Continue click on a context_overflow forces the compaction through, past the chain-active guard
-let resumeSnapshot = null;                                 // auto-resume: set before any compaction (auto or manual), consumed once by the hook
+let resumeSnapshot = null;   // auto-resume: set before any compaction (auto or manual), consumed once by the hook.
+// owner-binding (2026-12, mirrors pendingCompactOwner C2): {leftItems, owner:activeId}. A snapshot that
+// belongs to a DIFFERENT session than the one compacting must never be reused as the resume signal for
+// this session -- that was the stale-resume bug (a left-over snapshot from an abandoned task made the
+// next compaction's toast show the OLD task's leftItems). Cleared on compact-fail / undo / a new human task.
 let resumeBadge = null;             // auto-resume badge for the next streamed turn (meta label + hidden autoResume flag)
 let pendingResume = null;             // auto-resume undo window: {timer} while the deferred send() waits; null once fired or cancelled
 let pendingHumanSend = false;           // 方案A human-input queue (2026-12): a manual send() during a busy auto-drive turn parks here (the input box is NOT overwritten by the next full-auto ignite) and fires FIRST at the next finalize, so a manual task typed mid-chain is processed with top priority instead of being lost.
@@ -4791,7 +4795,10 @@ async function compactConversation(auto = false) {
   // reversing the 2026-10-19 scan-decides rule now that the 3s undo window and Stop are the
   // user's regret gates). A missed resume stalls a live task; a spurious one costs only a
   // polite closing turn. The scan still runs first so the panel and snapshot keep their signal.
-  if (!resumeSnapshot) resumeSnapshot = taskResumeSnapshot() || {leftItems: null};
+  // owner-binding + re-shoot-per-current-task (2026-12): reuse the existing snapshot ONLY when it was
+  // armed for THIS session; a stale one from another task is re-shot fresh from the current transcript.
+  if (!resumeSnapshot || resumeSnapshot.owner !== activeId)
+    resumeSnapshot = Object.assign(taskResumeSnapshot() || {leftItems: null}, {owner: activeId});
   // Whole history + compact prompt must fit ONE request; otherwise pre-condense in bounded chunks
   // first (the old single-shot 400ed "even when compacting" exactly on oversized histories).
   const budget = compactReqBudgetChars();
@@ -4799,7 +4806,7 @@ async function compactConversation(auto = false) {
   if (total > budget) {
     const _byContinue = continueRequested; continueRequested = false;   // A: single-shot -> only the Continue-asked compaction skips the guard
     if (auto && autoDriveDepth > 0 && !_byContinue) { pendingCompact = false; resumeSnapshot = null; toast("warn", t("insp.compact.deferred.title"), t("insp.compact.deferred.msg"), 6000); return; }   // chain-active guard: chunking a RUNNING task is the interruption; defer to the chain tail. B: was silent, now says so.
-    if (!resumeSnapshot) resumeSnapshot = taskResumeSnapshot() || {leftItems: null}; precondenseAndCompact(auto); return;
+    if (!resumeSnapshot || resumeSnapshot.owner !== activeId) resumeSnapshot = Object.assign(taskResumeSnapshot() || {leftItems: null}, {owner: activeId}); precondenseAndCompact(auto); return;
   }
   ceSetText($("input"), t("insp.compact.prompt"));
   send();
@@ -4952,6 +4959,9 @@ if (noteEl) noteEl.onclick = (e) => {
   if (!pendingResume || !e.target.closest('[data-action="resume-undo"]')) return;
   clearTimeout(pendingResume.timer);
   pendingResume = null;
+  resumeSnapshot = null;   // (2026-12 stale-resume fix) undo cancels this resume -- clear the snapshot so a
+                           // LATER compaction re-shoots from the current transcript instead of reusing this
+                           // abandoned task's leftItems.
   resumeBadge = null;   // don't let the cancelled resume leak its "自动续跑" badge onto the next stream
   renderInspector();
   toast("ok", t("chat.resume.cancelled"));
@@ -10486,6 +10496,11 @@ async function send(human = true, targetSession = null) {
   }
   if (chunkedCompacting) return;   // chunked pre-compaction owns the transcript while it folds (kept silent: the auto path must not spam)
   if (human) { autoDriveDepth = 0; autoDriveAbort = false; showAutoDrivePill(false); autoResumeChain = 0; emptyRoundChain = 0; autoFullReset(); autoFullAbort = false; }  // a human turn starts a fresh chain on every lane (and re-arms full-auto after a prior Stop)
+  // stale-resume fix (2026-12): a genuine NEW human task (not the compact request's own send(), which is
+  // guarded by pendingCompact, and not a resume/drive send which is human=false) abandons any task left
+  // over from a prior interrupted turn -- drop its resume snapshot so the NEXT compaction re-shoots from
+  // this fresh task rather than resuming the one the user just superseded.
+  if (human && !pendingCompact) resumeSnapshot = null;
   if (pendingPastes.size) await Promise.allSettled(pendingPastes);   // 2026-11: a paste still landing (DOM+array) must not read as empty here
   let text = ceText($("input"));
   reconcileArray($("input"));   // 方案1: the array is the source of truth for sending -- drop any chip the DOM no longer shows (browser-native Backspace bypasses our handler)
@@ -11244,6 +11259,11 @@ body.empty_round_max = (__SS().emptyRoundMax >= 0 ? +__SS().emptyRoundMax : 12);
       precondenseDepth = 0;
       toast("err", t("insp.compact.loopstop.title"), t("insp.compact.loopstop.msg"), 12000);
       compactLocalTrimFallback();
+      // stale-resume fix (2026-12): the cap path did a local lossy trim and does NOT resume (no live
+      // task to continue after a lossy trim) -- clear the snapshot so it cannot leak into the next
+      // compaction's toast. (The pre-condense RETRY path above deliberately KEEPS it: that one still
+      // resumes once the chunks fit.)
+      resumeSnapshot = null;
       renderInspector();
       return;
     }
