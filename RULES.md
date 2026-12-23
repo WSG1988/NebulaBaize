@@ -408,4 +408,7 @@ baseline 账本「速览最新回滚点」指针行正文绝不能含「上一�
 凡真改用户长期记忆库的「自动淘汰」功能必须：opt-in 默认关（五处接线）+ 归档而非物理删（复用现成 .cold.md 冷归档语义、可还原）+ 判据取最严 AND（untracked 零召回本身即最安全信号）+ 敏感存储（rules）调用点与函数内双重拒绝
 接「按引用缓存 flatten 结果」的原语到行级循环时，调用点读 settings 用 __SS().field（与同作用域既有 memCompactLLM 读法一致），勿臆造 getter 名
 éªè¯ãé»è®¤ OFF ç opt-in é¾æ°æ§ä¸è§¦åãç¨è¡ä¸ºçº§å·®åé¨ç¦ï¼ä»çå®æºç
-门禁测试严禁硬依赖 gitignored 运行态资源（如 data/generated/images/ 下某张具体图）作「文件存在」断言的前提：缺图/换机即稳定红且与本轮改动无关。须改为门禁自 seed 一个自属 fixture（写真实 ROOT 下临时文件→断言→teardown 仅删本轮自建、不碰既有文件），把依赖变成测试自控。
+…[truncated to 60000 chars]
+(FULL output saved as tool-log id=tl_e5801b0c0300; call recall_tool_log("tl_e5801b0c0300") to read all 60478 chars)
+[frontend] 给同类、语义相同的多个控件补悬浮 title 时，用 1 个共享 title 键（具体名由兄弟 label 承载），别为每个控件造 N 个冗余键；且只对「旁无行内说明文字」的控件补，有 hint 的跳过避免冗余
+给 index.html 静态开关补 title 走 declarative data-i18n-attr（applyI18n 翻译）；标签页 label 键不是统一 tab.<id>——debug 标签页键是 debug.title，引用前务必读源码核对，否则 test_i18n「data-i18n* 引用的键均已定义」当场翻红
