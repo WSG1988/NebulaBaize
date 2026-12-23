@@ -1145,7 +1145,7 @@ function renderMonitor(live, hw, st, eng, h, last, requests, totals, kept) {
 
 function facts(el, rows) {
   el.innerHTML = rows.filter((r) => r[1] != null && r[1] !== "").map(([k, v, copy]) =>
-    `<dt>${esc(k)}</dt><dd>${copy ? `<code>${esc(v)}</code><button class="st-btn st-btn--icon" data-copy="${esc(v)}" aria-label="${esc(t("ctx.copy"))}">${icon("copy")}</button>` : esc(v)}</dd>`).join("");
+    `<dt>${esc(k)}</dt><dd>${copy ? `<code>${esc(v)}</code><button class="st-btn st-btn--icon" data-copy="${esc(v)}" aria-label="${esc(t("ctx.copy"))}" title="${esc(t("ctx.copy"))}">${icon("copy")}</button>` : esc(v)}</dd>`).join("");
 }
 function renderAbout(eng, hw, st) {
   const kv = {int8: "8-bit", q4_0: "4-bit (Hadamard-rotated)", fp16: "16-bit"}[eng.kv] || eng.kv;
@@ -1508,7 +1508,7 @@ function codeBlock(lang, code) {
   const l = String(lang || "").trim();
   return `<div class="st-code"><div class="st-code__head">` +
     `<span class="st-code__lang">${esc(l || "code")}</span>` +
-    `<button class="st-btn st-btn--icon st-code__copy" data-code-copy aria-label="${esc(t("ctx.copy.code"))}">${icon("copy")}</button>` +
+    `<button class="st-btn st-btn--icon st-code__copy" data-code-copy aria-label="${esc(t("ctx.copy.code"))}" title="${esc(t("ctx.copy.code"))}">${icon("copy")}</button>` +
     `</div><pre><code>${hl(code, l)}</code></pre></div>`;
 }
 // propose-rules/knowledge/experience fences are a DRAFT of entries the human approves before they
@@ -1533,7 +1533,7 @@ function proposeBlock(lang, code) {
   const body = items.length ? (`<ul class="propose-card__list">${lis}</ul>`) : "";
   return `<div class="st-code propose-card"><div class="st-code__head">` +
     `<span class="st-code__lang propose-card__title">${esc(title)}</span>` +
-    `<button class="st-btn st-btn--icon st-code__copy" data-code-copy aria-label="${esc(t("ctx.copy.code"))}">${icon("copy")}</button>` +
+    `<button class="st-btn st-btn--icon st-code__copy" data-code-copy aria-label="${esc(t("ctx.copy.code"))}" title="${esc(t("ctx.copy.code"))}">${icon("copy")}</button>` +
     `</div>${body}<pre class="propose-card__raw" hidden>${esc(code)}</pre></div>`;
 }
 // Route a fenced block to the right renderer by its language tag (propose-* cards vs code).
@@ -1967,7 +1967,7 @@ function wsRow(g) {
     <div class="st-ws${g.collapsed ? " collapsed" : ""}${loose ? " st-ws--loose" : ""}${g.pinned ? " st-ws--pinned" : ""}" data-ws="${esc(g.path)}"${loose || g.pinned ? "" : " draggable=\"true\""}>
       <div class="st-ws__head" data-ws-head="${esc(g.path)}">
         <button class="st-ws__toggle" data-ws-toggle="${esc(g.path)}" aria-expanded="${g.collapsed ? "false" : "true"}"
-                aria-label="${esc(g.name)}">${icon("chevron", "st-icon")}</button>
+                aria-label="${esc(g.name)}" title="${esc(g.name)}">${icon("chevron", "st-icon")}</button>
         ${icon("folder", "st-icon st-icon--sm")}
         <span class="st-ws__name" data-ws-name="${esc(g.path)}" title="${esc(g.path || t("side.noworkspace"))}">${esc(g.name)}</span>
         <span class="st-ws__count">${g.tasks.length}</span>
@@ -3419,7 +3419,7 @@ function renderNextSteps(el, m) {
     html += sel.size
       ? `<span class="next-steps__acts">` +
         `<button type="button" class="st-btn st-btn--primary st-btn--sm" data-steps-send data-n="${sel.size}">${esc(t("nextsteps.send.n", {n: sel.size}))}</button>` +
-        `<button type="button" class="st-btn st-btn--ghost st-btn--sm" data-steps-clear>${esc(t("nextsteps.clear"))}</button>` +
+        `<button type="button" class="st-btn st-btn--ghost st-btn--sm" data-steps-clear title="${esc(t("nextsteps.clear.tip"))}">${esc(t("nextsteps.clear"))}</button>` +
         `<span class="next-steps__custom"></span></span>`
       : "";
     box.hidden = html === "";                 // every tier filtered (hideavoid) -> collapse, no blank bar
@@ -7207,7 +7207,7 @@ async function renderArchiveManager() {
     return '<div class="mem-kb-item"><div class="kb-source"><span class="kb-source__name" title="' + esc(f) + '">' + esc(f) +
       '</span><button class="st-btn st-btn--ghost st-btn--sm" data-arc-view="' + esc(path) + '">' + t("mem.kb.view") +
       '</button><button class="st-btn st-btn--ghost st-btn--sm" data-arc-edit="' + esc(path) + '">' + t("drawer.archive.edit") +
-      '</button><button class="st-btn st-btn--ghost st-btn--sm" data-arc-del="' + esc(path) + '">' + t("side.delete") +
+      '</button><button class="st-btn st-btn--ghost st-btn--sm" data-arc-del="' + esc(path) + '" title="' + esc(t("side.archive.del.tip")) + '">' + t("side.delete") +
       '</button></div>' +
       '<pre class="mem-src-body" hidden></pre></div>';
   }).join("");
@@ -7352,7 +7352,7 @@ async function renderLedgerManager() {
     // Shown only when there is a non-zero cumulative AND we have a concrete sid.
     const _s = ((activeSession() || {}).id) || activeId || "";
     const resetBtn = (pN > 0 && _s)
-      ? ' <button type="button" class="st-btn st-btn--ghost st-btn--sm" data-ledger-reset="1">' + esc(t("drawer.ledger.reset")) + '</button>'
+      ? ' <button type="button" class="st-btn st-btn--ghost st-btn--sm" data-ledger-reset="1" title="' + esc(t("drawer.ledger.reset.tip")) + '">' + esc(t("drawer.ledger.reset")) + '</button>'
       : '';
     banner = '<div class="muted small ledger-stats" style="margin:0 0 6px">' +
       esc(t("drawer.ledger.acc", { n: pN, b: fb(pB), tok: Math.max(0, Math.round(pB / 3.5)) })) +
@@ -7658,7 +7658,7 @@ async function renderKbCard() {
       '</span><span class="muted small">' + esc(n) + ' ' + t("mem.kb.chunks") + '</span>' +
       '<button class="st-btn st-btn--ghost st-btn--sm" data-kb-view="' + esc(name) + '">' + t("mem.kb.view") + '</button>' +
       '<button class="st-btn st-btn--ghost st-btn--sm" data-kb-edit="' + esc(name) + '">' + t("drawer.archive.edit") + '</button>' +
-      '<button class="st-btn st-btn--ghost st-btn--sm" data-kb-del="' + esc(name) + '">' + t("side.delete") + '</button></div>' +
+      '<button class="st-btn st-btn--ghost st-btn--sm" data-kb-del="' + esc(name) + '" title="' + esc(t("side.kb.del.tip")) + '">' + t("side.delete") + '</button></div>' +
       '<pre class="mem-src-body" hidden></pre></div>';
   }).join("");
   restoreMemExpand("mem-kb-list", memExpanded.kb);
@@ -8107,7 +8107,7 @@ async function renderNotesCard() {
     return '<div class="mem-kb-item"><div class="kb-source"><span class="kb-source__name" title="' + esc(f) + '">' + esc(f) +
       '</span><button class="st-btn st-btn--ghost st-btn--sm" data-note-view="' + esc(path) + '">' + t("mem.kb.view") +
       '</button><button class="st-btn st-btn--ghost st-btn--sm" data-note-edit="' + esc(path) + '">' + t("drawer.archive.edit") +
-      '</button><button class="st-btn st-btn--ghost st-btn--sm" data-note-del="' + esc(path) + '">' + t("side.delete") + '</button></div>' +
+      '</button><button class="st-btn st-btn--ghost st-btn--sm" data-note-del="' + esc(path) + '" title="' + esc(t("side.note.del.tip")) + '">' + t("side.delete") + '</button></div>' +
       '<pre class="mem-src-body" hidden></pre></div>';
   }).join("");
   restoreMemExpand("mem-notes-list", memExpanded.notes);
@@ -8904,7 +8904,7 @@ function sparkCardHtml(s) {
         ${(s.status === "pending" || s.status === "error" || s.status === "done") ? `<button type="button" class="st-btn st-btn--small st-btn--primary ${s.status === "done" ? "spark-rerun" : "spark-exec"}" data-id="${s.id}" data-i18n="${s.status === "error" ? "spark.retry.btn" : (s.status === "done" ? "spark.rerun.btn" : "spark.item.exec")}">${s.status === "error" ? "Retry" : (s.status === "done" ? "Re-run" : "Run")}</button>` : ""}
         ${s.status === "queued" ? `<button type="button" class="st-btn st-btn--small st-btn--secondary spark-unqueue" data-id="${s.id}" data-i18n="spark.unqueue.btn">Unqueue</button>` : ""}
         <button type="button" class="st-btn st-btn--small st-btn--secondary spark-edit" data-id="${s.id}" data-i18n="spark.item.edit">Edit</button>
-        <button type="button" class="st-btn st-btn--small st-btn--ghost spark-del" data-id="${s.id}" data-i18n="spark.item.del">Delete</button>
+        <button type="button" class="st-btn st-btn--small st-btn--ghost spark-del" data-id="${s.id}" data-i18n="spark.item.del" title="${esc(t("spark.item.del.tip"))}">Delete</button>
         <button type="button" class="st-btn st-btn--small ${s.fav ? "spark-fav is-fav" : "st-btn--ghost spark-fav"}" data-id="${s.id}" data-i18n="${s.fav ? "spark.fav.cancel" : "spark.fav.set"}">${s.fav ? "★" : "☆"}</button>
         <button type="button" class="st-btn st-btn--small st-btn--ghost spark-promote" data-id="${s.id}" data-i18n="spark.promote.btn">Promote</button>
       </div>
@@ -9016,7 +9016,7 @@ function renderSparkMemory() {
       </div>
       <div class="spark-item__actions">
         <button type="button" class="st-btn st-btn--small st-btn--secondary spark-restore" data-id="${m.id}" data-i18n="spark.restore.btn">Restore</button>
-        <button type="button" class="st-btn st-btn--small st-btn--ghost spark-mem-del" data-id="${m.id}" data-i18n="spark.item.del">Delete</button>
+        <button type="button" class="st-btn st-btn--small st-btn--ghost spark-mem-del" data-id="${m.id}" data-i18n="spark.item.del" title="${esc(t("spark.item.del.tip"))}">Delete</button>
       </div>
     </div>`).join("");
   for (const el of list.querySelectorAll(".spark-memory-item")) {
@@ -9545,7 +9545,7 @@ async function pasteImageToRich(e, editable) {
         const entry = {kind: "image", url: dataUrl, name: _nm, pid};
         if (document.queryCommandSupported && document.queryCommandSupported("insertHTML")) {
           document.execCommand("insertHTML", false,
-            `<span class="ce-thumb" contenteditable="false" data-pid="${pid}" title="${esc(_nm)}"><span class="ce-thumb__box"><img class="inline-ce-img" src="${dataUrl}" alt="${esc(_nm)}" title="${esc(_nm)}"><button type="button" class="ce-thumb__x" data-delpid="${pid}" aria-label="${esc(t("attach.remove"))}">${icon("trash")}</button></span></span>`);
+            `<span class="ce-thumb" contenteditable="false" data-pid="${pid}" title="${esc(_nm)}"><span class="ce-thumb__box"><img class="inline-ce-img" src="${dataUrl}" alt="${esc(_nm)}" title="${esc(_nm)}"><button type="button" class="ce-thumb__x" data-delpid="${pid}" aria-label="${esc(t("attach.remove"))}" title="${esc(t("attach.remove"))}">${icon("trash")}</button></span></span>`);
         } else {
           editable.appendChild(makeInlineThumb({ pid, url: dataUrl, name: _nm }, editable));
         }
@@ -10175,7 +10175,7 @@ function renderModelList() {
       `<span class="model-pop__name">${esc(m.name || m.model || m.id)}</span>` +
       `<span class="model-pop__sub">${esc(modelSub(m))}${m.api_key_set ? " · " + esc(t("model.key.saved")) : ""}</span></span>` +
       `<button type="button" class="st-btn st-btn--secondary" data-mact="edit">${esc(t("model.edit"))}</button>` +
-      `<button type="button" class="st-btn st-btn--secondary" data-mact="del">${esc(t("model.delete"))}</button></div>`).join("") ||
+      `<button type="button" class="st-btn st-btn--secondary" data-mact="del" title="${esc(t("model.delete.tip"))}">${esc(t("model.delete"))}</button></div>`).join("") ||
     `<p class="muted small">${esc(t("model.empty"))}</p>`;
 }
 function openModelModal(mode, id) {
@@ -11464,7 +11464,7 @@ function ensureEditUI() {
     '<div class="st-modal__card">' +
       '<div class="st-modal__head"><span class="card-title" data-i18n="ctx.edit.title">编辑这条任务对话</span>' +
         '<span class="st-modal__grip"><svg class="st-icon st-icon--sm st-modal__grip-icon"><use href="#i-grip"/></svg></span>' +
-        '<button class="st-btn st-btn--icon" id="edit-x" aria-label="Close"><svg class="st-icon st-icon--sm"><use href="#i-close"/></svg></button></div>' +
+        '<button class="st-btn st-btn--icon" id="edit-x" aria-label="Close" title="Close"><svg class="st-icon st-icon--sm"><use href="#i-close"/></svg></button></div>' +
       '<div class="st-modal__body" style="padding:14px 16px">' +
         '<div id="edit-area" class="st-textarea ce-input" contenteditable="true" role="textbox" aria-multiline="true"></div>' +
         '<div class="attachments" id="edit-attachments" hidden></div>' +
