@@ -500,6 +500,7 @@
       "mon.req.proj.stock": "原生",
       "mon.cc.mem": "占用内存（RAM）",
       "mon.mcp": "MCP 服务器",
+      "mon.mcp.summary.tip": "展开查看各 MCP 服务器的状态与工具",
       "mon.mcp.note": "它们的工具以你的权限在这台电脑上运行，由模型决定何时调用（仅限本页聊天；可在「采样」中关闭）。",
       "mon.mcp.reload": "重载子进程",
       "mon.mcp.reload.tip": "从磁盘的 mcp_servers.json 重新拉起全部 MCP 子进程：改代理等 env 后免重启生效（子进程 env 在启动时注入）",
@@ -694,7 +695,7 @@
       /* ── Sampling drawer ── */
       "drawer.title": "采样",
       "drawer.close": "关闭",      "sidebar.settings.btn": "显示设置",
-"sidebar.vis.toggle.tip": "在此标签页显示或隐藏左侧边栏（开启＝显示）",
+"sidebar.vis.toggle.tip": "显示/隐藏本标签页边栏",
       "sidebar.settings.title": "显示设置",
       "sidebar.settings.desc": "选择在哪些标签页里显示左侧边栏（任务列表）。",
       "sidebar.settings.showall": "全部显示",
@@ -2382,6 +2383,7 @@
       "mon.req.proj.stock": "stock",
       "mon.cc.mem": "Their memory (RAM)",
       "mon.mcp": "MCP servers",
+      "mon.mcp.summary.tip": "Expand to view each MCP server's status and tools",
       "mon.mcp.note": "Their tools run on this PC with your rights, when the model decides to call them (in this page's chat only; switch it off in Sampling).",
       "mon.mcp.reload": "Reload servers",
       "mon.mcp.reload.tip": "Re-spawn every MCP server from the on-disk mcp_servers.json: a proxy or other env change takes effect without a restart (child env is injected at spawn time)",
@@ -2541,7 +2543,7 @@
       /* ── Sampling drawer ── */
       "drawer.title": "Sampling",
       "drawer.close": "Close",      "sidebar.settings.btn": "Display settings",
-"sidebar.vis.toggle.tip": "Show or hide the left sidebar on this tab (on = shown)",
+"sidebar.vis.toggle.tip": "Show/hide the sidebar on this tab",
       "sidebar.settings.title": "Display settings",
       "sidebar.settings.desc": "Choose which views show the left sidebar (task list).",
       "sidebar.settings.showall": "Show all",
