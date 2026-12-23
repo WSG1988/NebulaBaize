@@ -694,6 +694,7 @@
       /* ── Sampling drawer ── */
       "drawer.title": "采样",
       "drawer.close": "关闭",      "sidebar.settings.btn": "显示设置",
+"sidebar.vis.toggle.tip": "在此标签页显示或隐藏左侧边栏（开启＝显示）",
       "sidebar.settings.title": "显示设置",
       "sidebar.settings.desc": "选择在哪些标签页里显示左侧边栏（任务列表）。",
       "sidebar.settings.showall": "全部显示",
@@ -2540,6 +2541,7 @@
       /* ── Sampling drawer ── */
       "drawer.title": "Sampling",
       "drawer.close": "Close",      "sidebar.settings.btn": "Display settings",
+"sidebar.vis.toggle.tip": "Show or hide the left sidebar on this tab (on = shown)",
       "sidebar.settings.title": "Display settings",
       "sidebar.settings.desc": "Choose which views show the left sidebar (task list).",
       "sidebar.settings.showall": "Show all",
