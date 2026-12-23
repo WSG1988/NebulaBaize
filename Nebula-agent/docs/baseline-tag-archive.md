@@ -2903,7 +2903,7 @@ git checkout -b restore-v0.1.5 v0.1.5
 ```
 
 
-## v0.1.5.3（当前发布点）
+## v0.1.5.3（上一发布点）
 
 - 固化本轮发布 **NebulaBaize 0.1.5.3（源码版 / source-only）** 的最终权威 HEAD `b0c8258`：左上角版本号 `Nebula-agent/VERSION` 与前端 `serve/web/index.html` brand-version 兜底 `0.1.5.2`→`0.1.5.3`；`CHANGELOG.md` 新建 `## [0.1.5.3] - 2026-12-20` 段（Added：sessions 读点接管批1 + 跨区召回按相关度自动判条数；Changed：版本号 bump），中英 README 发布点叙事直引该段。
 - 本发布点为 `v0.1.5.2` 之上的版本号 patch；主要改动 sessions 读点接管批1（app.js `__SESS()` 访问器 + 23 处视图纯读改走 AppState seam + 9 harness 适配，视图簇唯一剩余前置清零）+ 跨区召回按相关度自动判条数 + 采样抽屉召回上限可调框，详见 CHANGELOG `[0.1.5.3]` 段。
@@ -2918,6 +2918,14 @@ git fetch --tags origin          # 远端已含该 tag
 git checkout -b restore-v0.1.5.3 v0.1.5.3
 # 或只看不切：git show v0.1.5.3 --stat
 ```
+
+## v0.1.5.4（当前发布点）
+
+- 固化本轮发布 **NebulaBaize 0.1.5.4（源码版 / source-only）**：左上角版本号 `Nebula-agent/VERSION` 与前端 `serve/web/index.html:121` brand-version 兜底 `0.1.5.3` -> `0.1.5.4`（三方落点单一真源的前两界面落点；`/api/version` 每次请求实时读 VERSION 即生效、无需重启，资源 `?v=` 随 VERSION 自动反映）。
+- 本发布点为 `v0.1.5.3`（commit `b0c8258`，CHANGELOG `[0.1.5.3] - 2026-12-20`）之上的版本号 patch；累积改动含 title 悬浮提示精修系列（MCP 折叠标题 + 10 侧栏开关共享 title 精简文案）、image-e2e-sentinel 修复、orphan patrol 扫描器等；变更明细见 CHANGELOG `[0.1.5.4] - 2026-12-23` 段。
+- release tag `v0.1.5.4`（annotated）指向含版本号 bump 与账本速览 `-e` 升级的权威 HEAD `6bc092e`（版本 bump commit `0135997` 之上再叠账本 commit）；GitHub 自动提供 Source code zip/tarball。按惯例 release 点推远端（`git push origin v0.1.5.4`）。
+- **实测坐实**（agent 管道）：已在运行的 8099 网关 `/api/version` 实时返 `{"version":"0.1.5.4","tag":"v-baseline-2026-12-23-e"}`；`test_index_verinject` ALL PASSED、每个 `?v=` 值 == ROOT/VERSION 内容 `0.1.5.4`。最近一次带全套 `--full` 复验记录的发布点仍是 `v0.1.5.2`（`418 PASS / 0 FAIL`）；本点 0.1.5.4 未额外跑 full（源码版、仅版本号字符串 bump）。
+- 对应 baseline 回滚点 `v-baseline-2026-12-23-e`（commit `0135997`，版本 bump 点，账本速览最新指针已同步到 -e）。上一 release 点 `v0.1.5.3`（commit `b0c8258`）退居历史。
 
 ## 已知不可归属孤儿桶（2026-12-18 实测穷尽三源 · 后续勿重查）
 

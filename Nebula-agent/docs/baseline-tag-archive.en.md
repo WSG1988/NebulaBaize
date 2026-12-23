@@ -2663,7 +2663,7 @@ git checkout -b restore-v0.1.5 v0.1.5
 ```
 
 
-## v0.1.5.3 (current release point)
+## v0.1.5.3 (previous release point)
 
 - Pins the final authoritative HEAD `b0c8258` of this release, **NebulaBaize 0.1.5.3 (source-only)**: the top-left version `Nebula-agent/VERSION` and the front-end `serve/web/index.html` brand-version fallback `0.1.5.2` -> `0.1.5.3`; a new `## [0.1.5.3] - 2026-12-20` section in `CHANGELOG.md` (Added: sessions read-site takeover batch-1 + cross-workspace recall auto-cutting by relevance; Changed: version bump); the zh/en README release-point narrative references that section directly.
 - This release is a patch version bump over `v0.1.5.2`; the main change is sessions read-site takeover batch-1 (app.js `__SESS()` accessor + 23 in-function pure reads routed through the AppState seam + 9 harness adaptations; the view cluster's sole remaining precondition cleared) + cross-workspace recall auto-cutting by relevance + a new recall-cap field in the sampling drawer; see the CHANGELOG `[0.1.5.3]` section.
@@ -2678,6 +2678,14 @@ git fetch --tags origin          # the remote already carries this tag
 git checkout -b restore-v0.1.5.3 v0.1.5.3
 # or inspect without switching: git show v0.1.5.3 --stat
 ```
+
+## v0.1.5.4 (current release point)
+
+- Pins this release **NebulaBaize 0.1.5.4 (source-only)**: the top-left version `Nebula-agent/VERSION` and the front-end `serve/web/index.html:121` brand-version fallback `0.1.5.3` -> `0.1.5.4` (the first two of the single-source trio; `/api/version` reads VERSION live per request so it takes effect without a restart, and the `?v=` asset stamp follows VERSION automatically).
+- This release is a patch version bump over `v0.1.5.3` (commit `b0c8258`, CHANGELOG `[0.1.5.3] - 2026-12-20`); the accumulated changes cover the hover-title polish series (MCP fold-summary title + shortening the 10 sidebar-switch shared title), the image-e2e-sentinel fix and the orphan-patrol scanner; details in CHANGELOG `[0.1.5.4] - 2026-12-23`.
+- The annotated release tag `v0.1.5.4` points at the authoritative HEAD `6bc092e` (the version-bump commit `0135997` plus the ledger speed-view `-e` commit above it); GitHub auto-generates the Source code zip/tarball. Release points are pushed to the remote per convention (`git push origin v0.1.5.4`).
+- **Verified** (agent pipe): the already-running gateway `/api/version` returns `{"version":"0.1.5.4","tag":"v-baseline-2026-12-23-e"}` live; `test_index_verinject` ALL PASSED with every `?v=` value == the ROOT/VERSION content `0.1.5.4`. The most recent release point carrying a full `--full` re-verification record is still `v0.1.5.2` (`418 PASS / 0 FAIL`); this 0.1.5.4 point did not run a full suite (source-only, a version-string bump).
+- Corresponding baseline rollback point `v-baseline-2026-12-23-e` (commit `0135997`, the version-bump point; the ledger speed-view latest pointer is synced to -e). The previous release point `v0.1.5.3` (commit `b0c8258`) steps back into history.
 
 ## Known un-attributable orphan buckets (three sources exhausted on 2026-12-18 -- do not re-query)
 

@@ -9,6 +9,12 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.1.5.4] - 2026-12-23
+
+### Changed / 变更
+- **左上角版本号 bump 0.1.5.3 → 0.1.5.4**（2026-12-23，`Nebula-agent/VERSION`、`serve/web/index.html:121`）：三方落点单一真源的前两处界面落点（权威 `VERSION` + 前端 brand-version 兜底）同步到 v0.1.5.4，`/api/version` 每次请求实时读 VERSION 即生效、无需重启；资源戳 `?v=` 随 VERSION 自动反映。本发布点为**源码版**（source-only，GitHub 自动提供 zip/tarball，不含编译产物），对应 baseline 回滚点 `v-baseline-2026-12-23-e`（commit `0135997`）。
+
+
 ### Fixed / 修复
 - **image-e2e-sentinel 不再泄漏测试生成的盘上图（根除「红苹果」堆积）**（2026-12-23，`tools/image_e2e_sentinel.py`、`runtime/http_server.py`）：full-tier 真机 e2e 每次 `--full` 经网关真发 fast+slow 两张 512×512「红苹果」，网关 `_gen_local` 无条件把每张落 `data/generated/images/gen_*.png`，但 sentinel 只断言 b64、从不读返回的 saved_path 也从不清理 → 每跑一次泄漏两张画廊永不保留的孤儿苹果，越攒越多。新增 `_cleanup_gen(resp)`：两路生图断言后据返回的 saved_path（主）/ url 叶名（兜底）精确删除「本次」产生的盘上图，目录外一律不碰（绝不误删用户作品）。实跑坐实：真发两张苹果后 `generated/images` 的 512²计数跑前=跑后=0（零残留）。配离线纯 stdlib 门禁 `tests/test_sentinel_cleanup_leak.py`（含 saved_path 图删除 / 目录外文件保护的两条 load-bearing 差分）。
   *The live image-e2e-sentinel no longer leaks test-generated images to disk (rooting out the "red apple" pile-up) (2026-12-23): each `--full` run had the gateway's `_gen_local` persist every real fast+slow 512×512 apple into `data/generated/images/gen_*.png`, but the sentinel only asserted the b64 body and never read the returned `saved_path` nor cleaned up, so every run leaked two gallery-orphan apples. A new `_cleanup_gen(resp)` deletes exactly the files THIS call produced (saved_path primary, served url leaf fallback) and leaves anything outside the generated-images dir untouched. Proven live: the 512×512 count in `generated/images` is 0 both before and after a real two-apple run (zero leftovers).*
