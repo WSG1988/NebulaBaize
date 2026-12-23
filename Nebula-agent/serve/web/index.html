@@ -213,7 +213,7 @@
       <button class="st-btn" data-batch="all" data-i18n="side.batch.all">全选</button>
       <button class="st-btn" data-batch="pin" data-i18n="side.batch.pin">置顶</button>
       <button class="st-btn" data-batch="unpin" data-i18n="side.batch.unpin">取消置顶</button>
-      <button class="st-btn st-batch__danger" data-batch="del" data-i18n="side.batch.del">删除</button>
+      <button class="st-btn st-batch__danger" data-batch="del" data-i18n="side.batch.del" data-i18n-attr="title:side.batch.del.tip">删除</button>
       <select class="st-input st-batch__move" id="batch-move" aria-label="Move to workspace" data-i18n-attr="aria-label:side.batch.move"></select>
       <button class="st-btn" data-batch="done" data-i18n="side.batch.done">完成</button>
     </div>
@@ -388,7 +388,7 @@
         <div class="img-row img-promptbook-head">
           <span data-i18n="img.promptbook">Prompt book</span>
           <button type="button" class="st-btn st-btn--ghost" id="img-promptbook-save" data-i18n="img.promptbook.save">Save current</button>
-          <button type="button" class="st-btn st-btn--ghost" id="img-promptbook-clear" data-i18n="img.promptbook.clear">Clear</button>
+          <button type="button" class="st-btn st-btn--ghost" id="img-promptbook-clear" data-i18n="img.promptbook.clear" data-i18n-attr="title:img.promptbook.clear.tip">Clear</button>
         </div>
         <ul class="img-seedbook img-promptbook" id="img-promptbook"></ul>
         <!-- resolution tier + ratio chips (click fills W/H below; W/H stay editable) -->
@@ -485,7 +485,7 @@
         <!-- [种子收藏 2026-11-14] localStorage: strata.imgSeedBook，生成成功即记真实seed，点击回填 -->
         <div class="img-row img-seedbook-head">
           <span data-i18n="img.seedbook">Seed book</span>
-          <button type="button" class="st-btn st-btn--ghost" id="img-seedbook-clear" data-i18n="img.seedbook.clear">Clear</button>
+          <button type="button" class="st-btn st-btn--ghost" id="img-seedbook-clear" data-i18n="img.seedbook.clear" data-i18n-attr="title:img.seedbook.clear.tip">Clear</button>
         </div>
         <ul class="img-seedbook" id="img-seedbook"></ul>
         <!-- ── Image config: two slots, runtime mode-selectable (added 2026-11-13) ── -->
@@ -728,7 +728,7 @@
       <button class="db-subtab" role="tab" data-db="bugbox" aria-selected="true" data-i18n="debug.tab.bugbox">Bug 收集箱</button>
       <button class="db-subtab" role="tab" data-db="live" aria-selected="false" data-i18n="debug.tab.live">实时异常流</button>
       <button class="db-subtab" role="tab" data-db="gateway" aria-selected="false" data-i18n="debug.tab.gateway">网关侧</button>
-      <button class="db-subtab" role="tab" data-db="recycle" aria-selected="false" data-i18n="debug.tab.recycle">垃圾回收</button>
+      <button class="db-subtab" role="tab" data-db="recycle" aria-selected="false" data-i18n="debug.tab.recycle" data-i18n-attr="title:debug.tab.recycle.tip">垃圾回收</button>
       <button class="db-subtab" role="tab" data-db="probe" aria-selected="false" data-i18n="hw.chip.title">Hardware probe</button>
     </div>
 
@@ -737,11 +737,11 @@
     <div class="st-card db-tabpanel mem-tabpanel is-active" data-db="bugbox">
       <div class="req-head"><span class="card-title" id="bugbox-title" data-i18n="debug.bugbox.title">Bug 收集箱</span></div>
       <div class="mem-kb-bar" id="bugbox-search-bar"><input class="st-input" id="bugbox-search" type="text" data-i18n-attr="placeholder:debug.bugbox.search.ph"><select class="st-input" id="bugbox-filter"><option value="" data-i18n="debug.bugbox.filter.all">All statuses</option><option value="open" data-i18n="debug.bugbox.stats.open">Open</option><option value="fixing" data-i18n="debug.bugbox.status.fixing">Fixing</option><option value="verified" data-i18n="debug.bugbox.status.verified">Verified</option></select></div>
-      <div class="mem-actions"><button class="st-btn st-btn--ghost st-btn--sm" id="bugbox-expandall" data-i18n="chat.expand.all">Expand all</button><button class="st-btn st-btn--ghost st-btn--sm" id="bugbox-foldall" data-i18n="chat.fold.all">Collapse all</button><button class="st-btn st-btn--primary st-btn--sm" id="bugbox-fixone" data-i18n="debug.bugbox.fixone">Fix one now</button><button class="st-btn st-btn--primary st-btn--sm" id="bugbox-fixall" data-i18n="debug.bugbox.fixall">Fix all (poll)</button><button class="st-btn st-btn--ghost st-btn--sm" id="bugbox-stopall" data-i18n="debug.bugbox.stopall" style="display:none">Stop polling</button><button class="st-btn st-btn--secondary st-btn--sm" id="bugbox-mergedup" data-i18n="debug.bugbox.mergedup">Merge duplicates</button><button class="st-btn st-btn--danger st-btn--sm" id="bugbox-clearall" data-i18n="debug.bugbox.clearall">Clear all</button><button class="st-btn st-btn--secondary st-btn--sm" id="bugbox-addman" data-i18n="debug.bugbox.addman">Add manually</button></div>
+      <div class="mem-actions"><button class="st-btn st-btn--ghost st-btn--sm" id="bugbox-expandall" data-i18n="chat.expand.all">Expand all</button><button class="st-btn st-btn--ghost st-btn--sm" id="bugbox-foldall" data-i18n="chat.fold.all">Collapse all</button><button class="st-btn st-btn--primary st-btn--sm" id="bugbox-fixone" data-i18n="debug.bugbox.fixone">Fix one now</button><button class="st-btn st-btn--primary st-btn--sm" id="bugbox-fixall" data-i18n="debug.bugbox.fixall">Fix all (poll)</button><button class="st-btn st-btn--ghost st-btn--sm" id="bugbox-stopall" data-i18n="debug.bugbox.stopall" style="display:none">Stop polling</button><button class="st-btn st-btn--secondary st-btn--sm" id="bugbox-mergedup" data-i18n="debug.bugbox.mergedup">Merge duplicates</button><button class="st-btn st-btn--danger st-btn--sm" id="bugbox-clearall" data-i18n="debug.bugbox.clearall" data-i18n-attr="title:debug.bugbox.clearall.tip">Clear all</button><button class="st-btn st-btn--secondary st-btn--sm" id="bugbox-addman" data-i18n="debug.bugbox.addman">Add manually</button></div>
       <div class="st-modal" id="bugbox-addmodal" hidden role="dialog" aria-modal="true" data-i18n-attr="aria-label:debug.bugbox.addman">
         <div class="st-modal__card">
           <div class="st-modal__head"><span class="card-title" data-i18n="debug.bugbox.addman">Add manually</span>
-            <button class="st-btn st-btn--icon" id="bugbox-addmodal-close" aria-label="Close" data-i18n-attr="aria-label:drawer.close">
+            <button class="st-btn st-btn--icon" id="bugbox-addmodal-close" aria-label="Close" data-i18n-attr="aria-label:drawer.close,title:drawer.close">
               <svg class="st-icon st-icon--sm"><use href="web/sprite.svg#i-close"/></svg></button></div>
           <label class="st-label" for="bugbox-am-title" data-i18n="debug.bugbox.addman.prompt.title">Title</label>
           <input class="st-input" id="bugbox-am-title" type="text" spellcheck="false" autocomplete="off">
@@ -811,7 +811,7 @@
           <p class="muted small" data-i18n="recycle.retention.note">note</p>
         </div>
       <div class="mem-actions">
-        <button class="st-btn st-btn--primary st-btn--sm" id="recycle-trash-sel" type="button" data-i18n="recycle.trash">把勾选项送入回收站</button>
+        <button class="st-btn st-btn--primary st-btn--sm" id="recycle-trash-sel" type="button" data-i18n="recycle.trash" data-i18n-attr="title:recycle.trash.tip">把勾选项送入回收站</button>
         <button class="st-btn st-btn--secondary st-btn--sm" id="recycle-audit-refresh" type="button" data-i18n="recycle.audit.refresh">刷新审计</button></div>
       <div class="mem-actions" id="recycle-progress-row" style="display:none;align-items:center;gap:8px">
         <div class="st-progress" style="flex:1"><div class="st-progress__bar" id="recycle-progress-bar" style="width:0%"></div></div>
@@ -871,16 +871,16 @@
 
       <div class="st-card mem-tabpanel" data-mem="tuning">
         <div class="req-head"><span class="card-title" data-i18n="mem.fb.linesTitle">逐行调权</span>
-          <span class="muted small" data-i18n="mem.fb.linesHint">给正被注入的条目行投 👍/👎，下轮排序据此调权</span><button type="button" class="st-btn st-btn--ghost st-btn--sm mem-fb-clear mem-fb-clear--all" data-fb-clear-all data-i18n="mem.fb.clearAll">清除全部子节投票</button></div>
+          <span class="muted small" data-i18n="mem.fb.linesHint">给正被注入的条目行投 👍/👎，下轮排序据此调权</span><button type="button" class="st-btn st-btn--ghost st-btn--sm mem-fb-clear mem-fb-clear--all" data-fb-clear-all data-i18n="mem.fb.clearAll" data-i18n-attr="title:mem.fb.clearAll.tip">清除全部子节投票</button></div>
         <div class="mem-subsec" data-subkey="kb">
         <div class="mem-subhead"><span class="card-title" data-i18n="mem.kb.title">知识库</span>
-          <span class="muted small" data-i18n="mem.fb.linesHint">给正被注入的知识条目行投 👍/👎，下轮排序据此调权</span><button type="button" class="st-btn st-btn--ghost st-btn--sm mem-fb-clear" data-fb-clear-sub data-fb-scope="workspace" data-fb-list="mem-kb-lines" data-i18n="mem.fb.clearSub">清除本子节投票</button></div>
+          <span class="muted small" data-i18n="mem.fb.linesHint">给正被注入的知识条目行投 👍/👎，下轮排序据此调权</span><button type="button" class="st-btn st-btn--ghost st-btn--sm mem-fb-clear" data-fb-clear-sub data-fb-scope="workspace" data-fb-list="mem-kb-lines" data-i18n="mem.fb.clearSub" data-i18n-attr="title:mem.fb.clearSub.tip">清除本子节投票</button></div>
         <div class="muted small mem-tune-sum" id="mem-tune-kb-sum"></div>
         <div class="kb-panel__list mem-subsec__body" id="mem-kb-lines"></div>
       </div>
         <div class="mem-subsec" data-subkey="exp">
         <div class="mem-subhead"><span class="card-title" data-i18n="mem.notes.title">经验库</span>
-          <span class="muted small" data-i18n="mem.fb.linesHint">给正被注入的经验条目行投 👍/👎，下轮排序据此调权</span><button type="button" class="st-btn st-btn--ghost st-btn--sm mem-fb-clear" data-fb-clear-sub data-fb-scope="workspace" data-fb-list="mem-exp-lines" data-i18n="mem.fb.clearSub">清除本子节投票</button></div>
+          <span class="muted small" data-i18n="mem.fb.linesHint">给正被注入的经验条目行投 👍/👎，下轮排序据此调权</span><button type="button" class="st-btn st-btn--ghost st-btn--sm mem-fb-clear" data-fb-clear-sub data-fb-scope="workspace" data-fb-list="mem-exp-lines" data-i18n="mem.fb.clearSub" data-i18n-attr="title:mem.fb.clearSub.tip">清除本子节投票</button></div>
         <div class="muted small mem-tune-sum" id="mem-tune-exp-sum"></div>
         <div class="kb-panel__list mem-subsec__body" id="mem-exp-lines"></div>
       </div>
@@ -943,7 +943,7 @@
           <button class="st-btn st-btn--secondary st-btn--sm" id="mem-private-pass-set" data-i18n="mem.private.pass_set">Set passphrase</button>
           <button class="st-btn st-btn--secondary st-btn--sm" id="mem-private-unlock" data-i18n="mem.private.unlock">Unlock</button>
           <button class="st-btn st-btn--ghost st-btn--sm" id="mem-private-lock" data-i18n="mem.private.lock">Re-lock</button>
-          <button class="st-btn st-btn--ghost st-btn--sm" id="mem-private-clear" data-i18n="mem.private.clear">Clear gate</button>
+          <button class="st-btn st-btn--ghost st-btn--sm" id="mem-private-clear" data-i18n="mem.private.clear" data-i18n-attr="title:mem.private.clear.tip">Clear gate</button>
         </div>
         <p class="muted small" data-i18n="mem.private.note"></p>
       </div>
@@ -1006,10 +1006,10 @@
         <div class="spark-toolbar">
           <label class="spark-toolbar__check"><input type="checkbox" id="spark-selall"><span data-i18n="spark.sel.all">Select all</span></label>
           <span class="spacer"></span>
-          <button type="button" class="st-btn st-btn--small st-btn--ghost" id="spark-delselected" data-i18n="spark.delselected.btn">Delete selected</button>
+          <button type="button" class="st-btn st-btn--small st-btn--ghost" id="spark-delselected" data-i18n="spark.delselected.btn" data-i18n-attr="title:spark.delselected.btn.tip">Delete selected</button>
           <button type="button" class="st-btn st-btn--small st-btn--primary" id="spark-runall" data-i18n="spark.runall.btn">Run all</button>
-          <button type="button" class="st-btn st-btn--small st-btn--secondary" id="spark-cleardone" data-i18n="spark.clear.done">Clear done</button>
-          <button type="button" class="st-btn st-btn--small st-btn--ghost" id="spark-clearall" data-i18n="spark.clear.all">Clear all</button>
+          <button type="button" class="st-btn st-btn--small st-btn--secondary" id="spark-cleardone" data-i18n="spark.clear.done" data-i18n-attr="title:spark.clear.done.tip">Clear done</button>
+          <button type="button" class="st-btn st-btn--small st-btn--ghost" id="spark-clearall" data-i18n="spark.clear.all" data-i18n-attr="title:spark.clear.all.tip">Clear all</button>
         </div>
         <p class="muted small" id="spark-empty" data-i18n="spark.empty" hidden></p>
         <div class="kb-panel__list" id="spark-list"></div>
@@ -1184,13 +1184,13 @@
 <!-- ============================ Sampling drawer ============================ -->
 <aside class="st-drawer" id="drawer" data-open="false" aria-label="Sampling and thinking" aria-hidden="true" data-i18n-attr="aria-label:chat.sampling">
   <div class="st-drawer__head"><span class="card-title" data-i18n="drawer.title">Sampling</span>
-    <button class="st-btn st-btn--icon" id="drawer-close" aria-label="Close" data-i18n-attr="aria-label:drawer.close">
+    <button class="st-btn st-btn--icon" id="drawer-close" aria-label="Close" data-i18n-attr="aria-label:drawer.close,title:drawer.close">
       <svg class="st-icon"><use href="web/sprite.svg#i-close"/></svg></button></div>
   <div class="st-drawer__body">
     <div class="toggle-row" id="s-ledgermgr-row"><span data-i18n="drawer.ledger.mgr">折叠账本</span>
       <span style="display:inline-flex;gap:6px">
       <button class="st-btn st-btn--ghost st-btn--sm" id="ledger-mgr-refresh" data-i18n-attr="aria-label:drawer.ledger.refresh" data-i18n="drawer.ledger.refresh">刷新</button>
-      <button class="st-btn st-btn--ghost st-btn--sm" id="ledger-mgr-clear" data-i18n-attr="aria-label:drawer.ledger.clear" data-i18n="drawer.ledger.clear">一键清理</button></span></div>
+      <button class="st-btn st-btn--ghost st-btn--sm" id="ledger-mgr-clear" data-i18n-attr="aria-label:drawer.ledger.clear,title:drawer.ledger.clear.tip" data-i18n="drawer.ledger.clear">一键清理</button></span></div>
     <div class="muted small" id="ledger-mgr-hint" data-i18n="drawer.ledger.mgr.hint"></div>
     <div class="toggle-row"><span><span data-i18n="drawer.ledger.show">显示折叠记录卡片</span><br><span class="muted small" data-i18n="drawer.ledger.show.hint">开启：逐条列出被折叠的记录。关闭（默认）：只保留累计净省统计与一键清理，账本仍照常落盘、可还原。</span></span>
       <button class="st-toggle" id="s-ledgershow" role="switch" aria-checked="false" aria-label="List fold records"></button></div>
@@ -1465,7 +1465,7 @@
 <div class="st-modal" id="ws-modal" hidden role="dialog" aria-modal="true" aria-label="Choose a workspace" data-i18n-attr="aria-label:ws.choose">
   <div class="st-modal__card">
     <div class="st-modal__head"><span class="card-title" data-i18n="ws.title">Workspace</span>
-      <button class="st-btn st-btn--icon" id="ws-close" aria-label="Close" data-i18n-attr="aria-label:drawer.close">
+      <button class="st-btn st-btn--icon" id="ws-close" aria-label="Close" data-i18n-attr="aria-label:drawer.close,title:drawer.close">
         <svg class="st-icon st-icon--sm"><use href="web/sprite.svg#i-close"/></svg></button></div>
     <p class="muted small" data-i18n="ws.desc">The folder this task works in. The agent reads, writes, and runs commands here.</p>
     <div class="ws-field">
@@ -1524,7 +1524,7 @@
   <div class="st-modal__card ws-browse__card">
     <div class="st-modal__head">
       <span class="card-title" data-i18n="ws.browse.title">选择工作区文件夹</span>
-      <button class="st-btn st-btn--icon" id="ws-browse-close" aria-label="Close" data-i18n-attr="aria-label:drawer.close">
+      <button class="st-btn st-btn--icon" id="ws-browse-close" aria-label="Close" data-i18n-attr="aria-label:drawer.close,title:drawer.close">
         <svg class="st-icon st-icon--sm"><use href="web/sprite.svg#i-close"/></svg></button></div>
     <p class="muted small" data-i18n="ws.browse.desc">点选文件夹逐层进入，确认后使用它在本机上的完整路径作为工作区。</p>
     <div class="ws-browse__places" id="ws-browse-places"></div>
@@ -1547,7 +1547,7 @@
 <div class="st-modal" id="model-modal" hidden role="dialog" aria-modal="true" data-i18n-attr="aria-label:model.manage">
   <div class="st-modal__card model-modal__card">
     <div class="st-modal__head"><span class="card-title" data-i18n="model.manage">模型</span>
-      <button class="st-btn st-btn--icon" id="model-close" aria-label="Close" data-i18n-attr="aria-label:drawer.close">
+      <button class="st-btn st-btn--icon" id="model-close" aria-label="Close" data-i18n-attr="aria-label:drawer.close,title:drawer.close">
         <svg class="st-icon st-icon--sm"><use href="web/sprite.svg#i-close"/></svg></button></div>
     <p class="muted small" data-i18n="model.manage.desc">保存在 models.json，寄生与独立两个模式共用。</p>
     <div class="model-list" id="model-list"></div>
@@ -1644,7 +1644,7 @@
 <div class="st-modal" id="sched-modal" hidden role="dialog" aria-modal="true" aria-label="New schedule" data-i18n-attr="aria-label:sched.title">
   <div class="st-modal__card">
     <div class="st-modal__head"><span class="card-title" data-i18n="sched.title">New schedule</span>
-      <button class="st-btn st-btn--icon" id="sched-close" aria-label="Close" data-i18n-attr="aria-label:drawer.close">
+      <button class="st-btn st-btn--icon" id="sched-close" aria-label="Close" data-i18n-attr="aria-label:drawer.close,title:drawer.close">
         <svg class="st-icon st-icon--sm"><use href="web/sprite.svg#i-close"/></svg></button></div>
     <p class="muted small" data-i18n="sched.desc">A task the agent runs on a schedule. Takes effect when the scheduler daemon restarts.</p>
     <div class="ws-field">
@@ -1712,7 +1712,7 @@
 <div class="st-modal" id="sidebar-modal" hidden role="dialog" aria-modal="true" aria-label="显示设置" data-i18n-attr="aria-label:sidebar.settings.title">
   <div class="st-modal__card">
     <div class="st-modal__head"><span class="card-title" data-i18n="sidebar.settings.title">显示设置</span>
-      <button class="st-btn st-btn--icon" id="sidebar-settings-close" aria-label="关闭" data-i18n-attr="aria-label:drawer.close">
+      <button class="st-btn st-btn--icon" id="sidebar-settings-close" aria-label="关闭" data-i18n-attr="aria-label:drawer.close,title:drawer.close">
         <svg class="st-icon st-icon--sm"><use href="web/sprite.svg#i-close"/></svg></button></div>
     <p class="muted small" data-i18n="sidebar.settings.desc">选择在哪些标签页里显示左侧边栏（任务列表）。</p>
     <div class="sidebar-settings__list">
@@ -1788,7 +1788,7 @@
   <div class="img-viewer__card">
     <div class="img-viewer__head">
       <span class="img-viewer__name" id="img-modal-name"></span>
-      <button class="st-btn st-btn--icon" id="img-close" type="button" aria-label="Close" data-i18n-attr="aria-label:drawer.close">
+      <button class="st-btn st-btn--icon" id="img-close" type="button" aria-label="Close" data-i18n-attr="aria-label:drawer.close,title:drawer.close">
         <svg class="st-icon st-icon--sm"><use href="web/sprite.svg#i-close"/></svg></button>
     </div>
     <div class="img-viewer__body"><img id="img-modal-img" alt=""></div>
@@ -1800,7 +1800,7 @@
   <div class="st-modal__card">
     <div class="st-modal__head">
       <span class="card-title" data-i18n="ws.group">分组</span>
-      <button class="st-btn st-btn--icon" id="group-close" type="button" aria-label="Close" data-i18n-attr="aria-label:drawer.close">
+      <button class="st-btn st-btn--icon" id="group-close" type="button" aria-label="Close" data-i18n-attr="aria-label:drawer.close,title:drawer.close">
         <svg class="st-icon st-icon--sm"><use href="web/sprite.svg#i-close"/></svg></button>
     </div>
     <p class="muted small" id="group-path"></p>
@@ -1808,7 +1808,7 @@
     <label class="st-label" for="group-groupsel" data-i18n="mem.auto.group.panel.title">选择分组（同组共享规范 / 知识）：</label>
     <div class="mem-group-panel__row">
       <select class="st-input" id="group-groupsel" style="flex:1"></select>
-      <button class="st-btn st-btn--secondary" id="group-groupclear" data-i18n="mem.auto.group.panel.clear">清除分组（退出）</button>
+      <button class="st-btn st-btn--secondary" id="group-groupclear" data-i18n="mem.auto.group.panel.clear" data-i18n-attr="title:mem.auto.group.panel.clear.tip">清除分组（退出）</button>
     </div>
     <div class="mem-group-panel__row">
       <input class="st-input" id="group-groupnew" data-i18n-attr="placeholder:mem.auto.group.panel.new.ph" placeholder="新建分组名…" style="flex:1">
@@ -1823,7 +1823,7 @@
   <div class="st-modal__card">
     <div class="st-modal__head">
       <span class="card-title" data-i18n="mem.weekly.title">本周新增记忆</span>
-      <button class="st-btn st-btn--icon" id="weekly-close" type="button" aria-label="Close" data-i18n-attr="aria-label:drawer.close">
+      <button class="st-btn st-btn--icon" id="weekly-close" type="button" aria-label="Close" data-i18n-attr="aria-label:drawer.close,title:drawer.close">
         <svg class="st-icon st-icon--sm"><use href="web/sprite.svg#i-close"/></svg></button>
     </div>
     <p class="muted small" id="weekly-sub"></p>
@@ -1840,7 +1840,7 @@
   <div class="st-modal__card">
     <div class="st-modal__head">
       <span class="card-title" id="newentry-title" data-i18n="mem.ne.title">新建条目</span>
-      <button class="st-btn st-btn--icon" id="newentry-close" type="button" aria-label="Close" data-i18n-attr="aria-label:drawer.close">
+      <button class="st-btn st-btn--icon" id="newentry-close" type="button" aria-label="Close" data-i18n-attr="aria-label:drawer.close,title:drawer.close">
         <svg class="st-icon st-icon--sm"><use href="web/sprite.svg#i-close"/></svg></button>
     </div>
     <div class="st-field">
