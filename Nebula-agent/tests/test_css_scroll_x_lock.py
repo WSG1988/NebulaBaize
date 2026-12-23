@@ -54,8 +54,13 @@ X_ANY = re.compile(r"\boverflow-x\s*:", re.I)
 SHORT = re.compile(r"\boverflow\s*:", re.I)
 # Selectors the gate MUST find and lock (the fixed .chat-scroll + every container hardened in the
 # same pass). A missing one means a refactor deleted or renamed the rule -> the gate must go red.
+# NOTE 2026-12: '.sidebar-settings__list' was removed from REQUIRED. The display-settings
+# modal now scrolls ONLY on .st-modal__card, so the toggle list no longer self-scrolls (that
+# 50vh inner box + the card scroll made a double scrollbar). It is therefore no longer a vertical
+# scroller: G1 (offenders) skips it (no overflow-y), and G3 must not pin a rule that legitimately
+# carries no overflow-x. If a future change makes it scroll on its own again, re-add it.
 REQUIRED = [
-    ".chat-scroll", ".view--scroll", ".sidebar-settings__list", ".st-sidebar__list",
+    ".chat-scroll", ".view--scroll", ".st-sidebar__list",
     ".st-inspector", ".st-modal__card", ".ws-browse__list", ".kb-panel__list",
     "#adm-servers", "#adm-skills", ".st-composer .ce-input", ".sched-manage-list",
     ".arc-hist__body", ".img-seedbook",

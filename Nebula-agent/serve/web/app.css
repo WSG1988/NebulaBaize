@@ -554,7 +554,9 @@ main { flex: 1; min-height: 0; display: flex; }
               font-weight: var(--st-fw-medium); color: var(--st-ink-soft); }
 .toggle-row .st-toggle { flex: none; }   /* a long label must not squeeze the switch */
 .toggle-row--sub { padding-left: var(--st-s-3); }
-.sidebar-settings__list { max-height: 50vh; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: var(--st-s-2); }
+/* 显示设置: 标签页开关列表不再自身内滚（旧 max-height:50vh+overflow 会和弹窗卡片形成双层
+   滚动条）；列表自然展开，唯一滚动主=弹窗卡片 .st-modal__card（符合"同一区域统一一种滚动归属"）。 */
+.sidebar-settings__list { display: flex; flex-direction: column; gap: var(--st-s-2); }
 .sidebar-settings__list .toggle-row { font-size: var(--st-fs-base); }
 .st-storepath { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--st-line); }
 .st-storepath__title { font: 600 var(--st-fs-sm) var(--st-font-sans, inherit); color: var(--st-ink); margin-bottom: 4px; }
