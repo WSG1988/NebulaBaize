@@ -174,6 +174,8 @@ the gateway to forward; the frontend only ever sees `api_key_set: true` and neve
 
 ## Getting started
 
+> **Getting the code (recommended):** Nebula Baize runs without compilation, so just grab the green "Code ▾ → Download ZIP" source package on the repo home page — it is the latest; the zip on the Releases page is only an older snapshot.
+
 1. **Clone, then bootstrap the venv once** (a fresh clone has no `.venv`, so the launchers
    fail until this runs): `setup.bat` on Windows, or `bash setup.sh` on Linux/macOS.
    It creates `.venv`, installs the pinned deps (pillow/psutil/PySocks), rewrites config,

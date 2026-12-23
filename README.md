@@ -152,6 +152,8 @@
 
 ## 开始使用
 
+> **获取代码（推荐）：** 星云白泽无需编译即可运行，推荐直接下载仓库首页「Code ▾ → Download ZIP」的绿色源码包——它是最新版；Releases 页里的 zip 只是旧快照。
+
 1. **克隆后先引导一次 venv**（新克隆没有 `.venv`，不跑这步启动脚本会直接失败）：Windows 用
    `setup.bat`，Linux/macOS 用 `bash setup.sh`。它会创建 `.venv`、安装固定依赖（pillow/psutil/PySocks）、
    重写配置，并校验全部 servers + gateway 可导入。
