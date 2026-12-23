@@ -409,6 +409,5 @@ baseline 账本「速览最新回滚点」指针行正文绝不能含「上一�
 接「按引用缓存 flatten 结果」的原语到行级循环时，调用点读 settings 用 __SS().field（与同作用域既有 memCompactLLM 读法一致），勿臆造 getter 名
 éªè¯ãé»è®¤ OFF ç opt-in é¾æ°æ§ä¸è§¦åãç¨è¡ä¸ºçº§å·®åé¨ç¦ï¼ä»çå®æºç
 …[truncated to 60000 chars]
-(FULL output saved as tool-log id=tl_e5801b0c0300; call recall_tool_log("tl_e5801b0c0300") to read all 60478 chars)
-[frontend] 给同类、语义相同的多个控件补悬浮 title 时，用 1 个共享 title 键（具体名由兄弟 label 承载），别为每个控件造 N 个冗余键；且只对「旁无行内说明文字」的控件补，有 hint 的跳过避免冗余
-给 index.html 静态开关补 title 走 declarative data-i18n-attr（applyI18n 翻译）；标签页 label 键不是统一 tab.<id>——debug 标签页键是 debug.title，引用前务必读源码核对，否则 test_i18n「data-i18n* 引用的键均已定义」当场翻红
+(FULL output saved as tool-log id=tl_55e913dc3b1c; call recall_tool_log("tl_55e913dc3b1c") to read all 60434 chars)
+改 README 当前发布点徽章/句后必跑 test_disclaimer_parity 坐实中英一致；账本 release 节升版时把旧「（当前发布点）」标题改「（上一发布点）」消除双当前
